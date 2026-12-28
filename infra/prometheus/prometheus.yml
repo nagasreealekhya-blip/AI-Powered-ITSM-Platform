@@ -8,10 +8,10 @@ alerting:
   alertmanagers:
     - static_configs:
         - targets:
-          # - alertmanager:9093
+          - alertmanager:9093
 
 rule_files:
-  # - 'alert_rules.yml'
+  - '/etc/prometheus/alert_rules.yml'
 
 scrape_configs:
   - job_name: 'prometheus'
@@ -29,6 +29,10 @@ scrape_configs:
       - targets: ['ai:8000']
     metrics_path: '/metrics'
     scrape_interval: 10s
+
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['alertmanager:9093']
 
   - job_name: 'node-exporter'
     static_configs:

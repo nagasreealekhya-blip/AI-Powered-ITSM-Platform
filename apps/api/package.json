@@ -98,8 +98,21 @@
     "transform": {
       "^.+\\.(t|s)$": "ts-jest"
     },
-    "collectCoverageFrom": ["**/*.(t|s)s"],
+    "collectCoverageFrom": [
+      "**/*.(t|s)s",
+      "!**/*.spec.ts",
+      "!**/*.module.ts",
+      "!**/main.ts"
+    ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "coverageThreshold": {
+      "global": {
+        "branches": 70,
+        "functions": 70,
+        "lines": 70,
+        "statements": 70
+      }
+    }
   }
 }

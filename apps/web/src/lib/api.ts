@@ -14,24 +14,17 @@ async function request<T>(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<T> {
-  const token = localStorage.getItem('access_token');
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(init?.headers as Record<string, string> || {}),
-  };
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
   const res = await fetch(`${API_URL}${input.toString().startsWith('/') ? input : '/' + input}`, {
     ...init,
-    headers,
+    credentials: 'include', // Send HttpOnly auth cookies
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers as Record<string, string> || {}),
+    },
   });
 
   if (res.status === 401) {
-    localStorage.removeItem('access_token');
+    // Session expired or invalid — redirect to login
     localStorage.removeItem('user');
     window.location.href = '/login';
     throw new ApiError('Unauthorized', 401);

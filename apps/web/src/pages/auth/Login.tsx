@@ -164,6 +164,7 @@ export function RegisterPage() {
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -185,24 +186,20 @@ export function RegisterPage() {
       }
 
       const data = await res.json();
-      if (data.data?.requiresMfa) {
-        // MFA required after registration
-        navigateToMfa(data.data.mfaChallengeId);
+      if (data.requiresMfa) {
+        // MFA required after registration — store challenge and navigate
+        window.location.href = `/mfa?challengeId=${data.mfaChallengeId}`;
         return;
       }
 
-      localStorage.setItem('access_token', data.data.accessToken);
-      localStorage.setItem('user', JSON.stringify(data.data.user));
+      // Auto-login after registration (cookies set by login endpoint)
+      await login(email, password);
       window.location.href = '/dashboard';
     } catch (err: any) {
       setError(err.message || 'Registration failed');
     } finally {
       setLoading(false);
     }
-  };
-
-  const navigateToMfa = (challengeId: string) => {
-    window.location.href = `/mfa?challengeId=${challengeId}`;
   };
 
   return (

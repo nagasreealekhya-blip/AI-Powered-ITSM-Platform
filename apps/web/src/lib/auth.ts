@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from 'react';
 
 interface User {
   id: string;
@@ -17,12 +23,28 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   requireMfa: boolean;
   mfaChallengeId: string | null;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+async function fetchWithCredentials(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  return fetch(`${API_URL}${input.toString().startsWith('/') ? input : '/' + input}`, {
+    ...init,
+    credentials: 'include', // Send HttpOnly cookies
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers as Record<string, string> || {}),
+    },
+  });
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -31,23 +53,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [mfaChallengeId, setMfaChallengeId] = useState<string | null>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
-    const userStr = localStorage.getItem('user');
-    if (token && userStr) {
+    // On mount, validate session via HttpOnly cookie and fetch user profile
+    let cancelled = false;
+    (async () => {
       try {
-        setUser(JSON.parse(userStr));
+        const res = await fetchWithCredentials('/api/v1/auth/me');
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setUser(data.user || data);
+        }
       } catch {
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('user');
+        // Session invalid or expired — remain unauthenticated
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-    }
-    setIsLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/login`, {
+    const res = await fetchWithCredentials('/api/v1/auth/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
 
@@ -58,19 +86,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const data = await res.json();
 
-    if (data.data?.requiresMfa) {
+    if (data.requiresMfa) {
       setRequireMfa(true);
-      setMfaChallengeId(data.data.mfaChallengeId);
+      setMfaChallengeId(data.mfaChallengeId);
       return;
     }
 
-    setAuthData(data.data);
+    setUser(data.user);
+    setRequireMfa(false);
+    setMfaChallengeId(null);
   };
 
   const verifyMfa = async (totpCode: string) => {
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/v1/auth/mfa/verify`, {
+    const res = await fetchWithCredentials('/api/v1/auth/mfa/verify', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mfaChallengeId, totpCode }),
     });
 
@@ -80,22 +109,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const data = await res.json();
-    setRequireMfa(false);
-    setMfaChallengeId(null);
-    setAuthData(data.data);
-  };
-
-  const setAuthData = (data: any) => {
-    localStorage.setItem('access_token', data.accessToken);
-    localStorage.setItem('user', JSON.stringify(data.user));
     setUser(data.user);
     setRequireMfa(false);
     setMfaChallengeId(null);
   };
 
-  const logout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('user');
+  const logout = async () => {
+    try {
+      await fetchWithCredentials('/api/v1/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore logout errors — clear local state regardless
+    }
     setUser(null);
     setRequireMfa(false);
     setMfaChallengeId(null);

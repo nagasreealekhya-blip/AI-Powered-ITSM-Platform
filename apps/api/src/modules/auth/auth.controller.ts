@@ -13,7 +13,9 @@ import {
   Get,
   Patch,
   Param,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -54,11 +56,42 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(LocalAuthGuard)
-  @ApiOperation({ summary: 'Login with email + password' })
+  @ApiOperation({ summary: 'Login with email + password (sets HttpOnly cookies)' })
   @ApiBody({ type: LoginDto })
-  @ApiResponse({ status: 200, description: 'Tokens issued or MFA challenge', type: AuthResponseDto })
-  login(@Request() req: any, @Body() dto: LoginDto) {
-    return this.authService.login(req.user);
+  @ApiResponse({ status: 200, description: 'Tokens set as HttpOnly cookies or MFA challenge' })
+  login(@Request() req: any, @Res({ passthrough: true }) response: Response) {
+    const result = this.authService.login(req.user);
+
+    // If MFA is required, do not set cookies yet
+    if (result.requiresMfa) {
+      return result;
+    }
+
+    // Set HttpOnly Secure SameSite cookies
+    response.cookie('access_token', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 15 * 60 * 1000, // 15 minutes
+      path: '/',
+    });
+
+    response.cookie('refresh_token', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      path: '/',
+    });
+
+    // Return user info without tokens
+    return {
+      user: result.user,
+      roles: result.user?.roles || [],
+      permissions: result.permissions || [],
+      tenant: result.tenant,
+      requiresMfa: false,
+    };
   }
 
   // ------------------------------------------------------------------
@@ -96,11 +129,36 @@ export class AuthController {
 
   @Post('mfa/verify')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify TOTP MFA code and get tokens' })
+  @ApiOperation({ summary: 'Verify TOTP MFA code and set HttpOnly cookies' })
   @ApiBody({ type: VerifyMfaDto })
-  @ApiResponse({ status: 200, description: 'Tokens issued after MFA verification' })
-  verifyMfa(@Body() dto: VerifyMfaDto) {
-    return this.authService.verifyMfa(dto.mfaChallengeId, dto.totpCode);
+  @ApiResponse({ status: 200, description: 'Tokens set as HttpOnly cookies' })
+  verifyMfa(@Body() dto: VerifyMfaDto, @Res({ passthrough: true }) response: Response) {
+    const result = this.authService.verifyMfa(dto.mfaChallengeId, dto.totpCode);
+
+    // Set HttpOnly Secure SameSite cookies
+    response.cookie('access_token', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 15 * 60 * 1000,
+      path: '/',
+    });
+
+    response.cookie('refresh_token', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+
+    return {
+      user: result.user,
+      roles: result.user?.roles || [],
+      permissions: result.permissions || [],
+      tenant: result.tenant,
+      requiresMfa: false,
+    };
   }
 
   // ------------------------------------------------------------------
@@ -108,11 +166,37 @@ export class AuthController {
   // ------------------------------------------------------------------
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token using refresh token' })
-  @ApiBody({ type: RefreshDto })
-  @ApiResponse({ status: 200, description: 'New access + refresh tokens' })
-  refresh(@Body() dto: RefreshDto) {
-    return this.authService.refresh(dto.refreshToken);
+  @ApiOperation({ summary: 'Refresh access token using refresh token cookie' })
+  @ApiResponse({ status: 200, description: 'New access token set as HttpOnly cookie' })
+  refresh(
+    @Body() dto: RefreshDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = this.authService.refresh(dto.refreshToken);
+
+    response.cookie('access_token', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 15 * 60 * 1000,
+      path: '/',
+    });
+
+    response.cookie('refresh_token', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+
+    return {
+      user: result.user,
+      roles: result.user?.roles || [],
+      permissions: result.permissions || [],
+      tenant: result.tenant,
+      requiresMfa: false,
+    };
   }
 
   // ------------------------------------------------------------------
@@ -122,10 +206,19 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Logout — revoke all refresh tokens for user' })
-  @ApiResponse({ status: 200, description: 'Logged out' })
-  logout(@CurrentUser() user: any) {
-    return this.authService.logout(user.id);
+  @ApiOperation({ summary: 'Logout — clear HttpOnly cookies and revoke tokens' })
+  @ApiResponse({ status: 200, description: 'Logged out, cookies cleared' })
+  logout(
+    @Res({ passthrough: true }) response: Response,
+    @CurrentUser() user: any,
+  ) {
+    this.authService.logout(user.id);
+
+    // Clear HttpOnly cookies
+    response.clearCookie('access_token', { path: '/', httpOnly: true, sameSite: 'strict' });
+    response.clearCookie('refresh_token', { path: '/', httpOnly: true, sameSite: 'strict' });
+
+    return { success: true };
   }
 
   // ------------------------------------------------------------------

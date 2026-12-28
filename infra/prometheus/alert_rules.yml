@@ -1,0 +1,94 @@
+groups:
+  - name: itsm-api-alerts
+    rules:
+      - alert: HighErrorRate
+        expr: rate(itsm_http_requests_errors_total[5m]) > 0.01
+        for: 2m
+        labels:
+          severity: critical
+          service: itsm-api
+        annotations:
+          summary: "High error rate on ITSM API"
+          description: "Error rate is {{ $value | humanizePercentage }} over the last 5 minutes."
+
+      - alert: HighAPILatency
+        expr: histogram_quantile(0.95, rate(itsm_http_request_duration_seconds_bucket[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: itsm-api
+        annotations:
+          summary: "High API latency"
+          description: "p95 latency is {{ $value }}s over the last 5 minutes."
+
+      - alert: APIDown
+        expr: up{job="itsm-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: itsm-api
+        annotations:
+          summary: "ITSM API is down"
+          description: "The ITSM API has been down for more than 1 minute."
+
+      - alert: SLAHighBreachRate
+        expr: sum(itsm_sla_breaches_total) / sum(itsm_tickets_created_total) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: itsm-api
+        annotations:
+          summary: "High SLA breach rate"
+          description: "More than 10% of tickets have breached SLA."
+
+      - alert: AIFallbackSpike
+        expr: rate(itsm_ai_fallback_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: itsm-ai
+        annotations:
+          summary: "AI fallback spike"
+          description: "AI service fallback rate is {{ $value | humanizePercentage }} — triage may be degraded."
+
+      - alert: AIServiceDown
+        expr: up{job="itsm-ai"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: itsm-ai
+        annotations:
+          summary: "AI Service is down"
+          description: "The AI microservice has been down for more than 1 minute."
+
+      - alert: DatabaseDown
+        expr: up{job="itsm-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: postgresql
+        annotations:
+          summary: "Database connectivity issue"
+          description: "Cannot reach PostgreSQL from the API."
+
+  - name: itsm-infrastructure-alerts
+    rules:
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "Low disk space"
+          description: "Root filesystem has less than 10% free."
+
+      - alert: MemoryHigh
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: infrastructure
+        annotations:
+          summary: "High memory usage"
+          description: "Available memory is less than 10%."
