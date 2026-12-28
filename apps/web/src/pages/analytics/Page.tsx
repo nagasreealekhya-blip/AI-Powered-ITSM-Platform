@@ -1,32 +1,44 @@
+/**
+ * Analytics Page — executive dashboard metrics, SLA compliance, trends.
+ */
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
-import { BarChart3, Users, Ticket, ShieldAlert } from 'lucide-react';
+import { Ticket, ShieldCheck, Clock, AlertCircle, BarChart3 } from 'lucide-react';
+
+interface DashboardMetrics {
+  totalTickets: number;
+  openTickets: number;
+  closedTickets: number;
+  resolvedTickets: number;
+  breachedTickets: number;
+  slaCompliancePercent: number;
+  avgResolutionHours: number;
+  avgResponseHours: number;
+  ticketVolumeByPriority: { priority: string; count: number }[];
+  ticketVolumeByCategory: { category: string; count: number }[];
+  generatedAt: string;
+}
 
 export function AnalyticsPage() {
-  const [metrics, setMetrics] = useState<any>(null);
-  const [sla, setSla] = useState<any>(null);
-  const [agents, setAgents] = useState<any[]>([]);
+  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      api.get('/api/v1/analytics/dashboard'),
-      api.get('/api/v1/analytics/sla/compliance'),
-      api.get('/api/v1/analytics/agents/performance'),
-    ])
-      .then(([d, s, a]) => {
-        setMetrics(d.data.data);
-        setSla(s.data.data);
-        setAgents(a.data.data);
-      })
+    const url = dateFilter
+      ? `/api/v1/analytics/dashboard?date=${dateFilter}`
+      : '/api/v1/analytics/dashboard';
+    api
+      .get(url)
+      .then((res: any) => setMetrics(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [dateFilter]);
 
   if (loading) {
     return (
@@ -46,66 +58,86 @@ export function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Analytics &amp; Reporting</h1>
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Analytics &amp; Reporting</h1>
+          <p className="text-sm text-gray-500">
+            Executive dashboard, SLA compliance, and ticket trends
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-gray-600">Date:</label>
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className="px-2 py-1 border border-gray-300 rounded-md text-sm"
+          />
+        </div>
+      </div>
 
+      {error && <Alert variant="error">{error}</Alert>}
+
+      {/* Metric cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-medium">Overall SLA Compliance</CardTitle>
-            <ShieldAlert className="h-4 w-4 text-gray-400" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">{sla?.overallCompliancePercent ?? 0}%</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Total Tickets</CardTitle>
-            <Ticket className="h-4 w-4 text-gray-400" />
+            <Ticket className="h-5 w-5 text-blue-600" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold">{metrics?.totalTickets ?? 0}</div>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-medium">Avg Resolution Time</CardTitle>
-            <ClockIcon className="h-4 w-4 text-gray-400" />
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
+            <AlertCircle className="h-5 w-5 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{metrics?.avgResolutionHours ?? 0}h</div>
+            <div className="text-3xl font-bold text-orange-600">
+              {metrics?.openTickets ?? 0}
+            </div>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-sm font-medium">Breached Tickets</CardTitle>
-            <ShieldAlert className="h-4 w-4 text-gray-400" />
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">SLA Compliance</CardTitle>
+            <ShieldCheck className="h-5 w-5 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold text-destructive">{sla?.breachedTickets ?? 0}</div>
+            <div className="text-3xl font-bold text-green-600">
+              {metrics?.slaCompliancePercent ?? 0}%
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Avg Resolution</CardTitle>
+            <Clock className="h-5 w-5 text-purple-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold text-purple-600">
+              {metrics?.avgResolutionHours ?? 0}h
+            </div>
           </CardContent>
         </Card>
       </div>
 
+      {/* Charts / breakdowns */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
-            <CardTitle>SLA Compliance by Priority</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4" /> Tickets by Priority
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {sla?.byPriority?.map((item: any) => (
-                <div key={item.priority} className="flex justify-between items-center">
+              {(metrics?.ticketVolumeByPriority || []).map((item) => (
+                <div key={item.priority} className="flex items-center justify-between">
                   <span className="text-sm">{item.priority}</span>
-                  <div className="flex-1 h-2 bg-gray-200 rounded-full overflow-hidden ml-4">
-                    <div
-                      className="h-full bg-blue-600"
-                      style={{ width: `${item.compliancePercent}%` }}
-                    ></div>
-                  </div>
-                  <Badge variant="secondary" className="text-xs">
-                    {item.compliancePercent}%
-                  </Badge>
+                  <Badge variant="secondary">{item.count}</Badge>
                 </div>
               ))}
             </div>
@@ -114,47 +146,26 @@ export function AnalyticsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Agent Performance</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-4 w-4" /> Tickets by Category
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {agents?.map((agent: any) => (
-                <div key={agent.agentId} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
-                  <div>
-                    <p className="text-sm font-medium">{agent.agentName}</p>
-                    <p className="text-xs text-gray-500">
-                      {agent.ticketsResolved} resolved
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="text-xs">
-                    {agent.slaCompliancePercent}% SLA
-                  </Badge>
+              {(metrics?.ticketVolumeByCategory || []).map((item) => (
+                <div key={item.category} className="flex items-center justify-between">
+                  <span className="text-sm">{item.category}</span>
+                  <Badge variant="outline">{item.count}</Badge>
                 </div>
               ))}
             </div>
           </CardContent>
         </Card>
       </div>
-    </div>
-  );
-}
 
-function ClockIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
+      <div className="text-xs text-gray-400 text-center mt-4">
+        Generated at: {metrics?.generatedAt ?? '—'}
+      </div>
+    </div>
   );
 }

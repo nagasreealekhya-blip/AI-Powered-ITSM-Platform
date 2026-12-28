@@ -1,0 +1,66 @@
+{
+  "id": null,
+  "title": "ITSM Executive Dashboard",
+  "timezone": "browser",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Total Tickets",
+      "gridPos": { "x": 0, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "sum(increase(itsm_tickets_created_total[24h]))", "legendFormat": "Created (24h)" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Open Tickets",
+      "gridPos": { "x": 3, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "itsm_tickets_open", "legendFormat": "Open" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "SLA Compliance",
+      "gridPos": { "x": 6, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "itsm_sla_compliance_percent", "legendFormat": "Compliance %" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Avg Resolution (h)",
+      "gridPos": { "x": 9, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "itsm_avg_resolution_hours", "legendFormat": "Hours" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ticket Volume by Priority",
+      "gridPos": { "x": 0, "y": 2, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "sum by (priority) (itsm_tickets_created_total)", "legendFormat": "{{priority}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "SLA Breaches",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "sum by (priority) (itsm_sla_breaches_total)", "legendFormat": "{{priority}} breaches" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "AI Triage Confidence",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "avg by (model) (itsm_ai_triage_confidence)", "legendFormat": "{{model}} confidence" }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "version": 1
+}

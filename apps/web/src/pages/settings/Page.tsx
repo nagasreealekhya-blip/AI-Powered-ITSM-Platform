@@ -1,145 +1,261 @@
+/**
+ * Settings Page — user profile, MFA, notification preferences.
+ */
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
-import { Bell, Mail, User as UserIcon, ShieldAlert } from 'lucide-react';
+import { User, ShieldCheck, Bell, Loader2 } from 'lucide-react';
+
+interface UserProfile {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  roles: string[];
+  permissions: string[];
+  tenantId: string;
+  isVerified: boolean;
+  mfaEnabled: boolean;
+}
 
 export function SettingsPage() {
-  const { user, logout } = useAuth();
-  const [prefs, setPrefs] = useState<any[]>([]);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [mfaSetup, setMfaSetup] = useState<{ secret: string; qrCode: string } | null>(
+    null,
+  );
+  const { user, logout, mfaEnabled, requireMfa } = useAuth();
 
   useEffect(() => {
     api
-      .get('/api/v1/notifications/preferences')
-      .then((res: any) => setPrefs(res.data.data))
+      .get('/api/v1/auth/me')
+      .then((res: any) => setProfile(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
-  const updatePref = async (type: string, field: string, value: boolean) => {
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError('');
     try {
-      await api.patch(`/api/v1/notifications/preferences/${type}`, {
-        [field]: value,
-      });
-      setSuccess('Preferences updated');
-      setTimeout(() => setSuccess(''), 3000);
+      // TODO: Call update profile endpoint
+      alert('Profile update — coming in next sprint');
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'Failed to update profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleMfaSetup = async () => {
+    try {
+      const res = await api.post('/api/v1/auth/mfa/setup');
+      setMfaSetup(res.data);
+    } catch (err: any) {
+      setError(err.message || 'Failed to setup MFA');
+    }
+  };
+
+  const handleMfaEnable = async (code: string) => {
+    try {
+      await api.post('/api/v1/auth/mfa/enable', { totpCode: code });
+      setMfaSetup(null);
+      setError('');
+      // Refresh profile
+      const res = await api.get('/api/v1/auth/me');
+      setProfile(res.data || res);
+    } catch (err: any) {
+      setError(err.message || 'MFA enable failed');
     }
   };
 
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-4">
+        <Alert variant="error">{error}</Alert>
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold">Settings</h1>
+      <div>
+        <h1 className="text-2xl font-bold">Settings</h1>
+        <p className="text-sm text-gray-500">
+          Manage your profile, security, and notification preferences
+        </p>
+      </div>
 
+      {/* Profile card */}
       <Card>
         <CardHeader>
-          <CardTitle>Profile</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <User className="h-5 w-5" /> Profile
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <form onSubmit={handleUpdate} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="firstName">First Name</Label>
+                <Input
+                  id="firstName"
+                  defaultValue={profile?.firstName}
+                  disabled
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="lastName">Last Name</Label>
+                <Input
+                  id="lastName"
+                  defaultValue={profile?.lastName}
+                  disabled
+                />
+              </div>
+            </div>
             <div className="space-y-2">
-              <Label>Full Name</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
-                defaultValue={`${user?.firstName ?? ''} ${user?.lastName ?? ''}`}
+                id="email"
+                type="email"
+                defaultValue={profile?.email}
                 disabled
               />
+              <p className="text-xs text-gray-500">
+                Email cannot be changed from this screen
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label>Email</Label>
-              <Input defaultValue={user?.email} disabled />
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-600">
+                {profile?.isVerified ? 'Verified' : 'Unverified'}
+              </span>
+              {profile?.isVerified ? (
+                <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">
+                  Verified
+                </span>
+              ) : (
+                <span className="text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded">
+                  Unverified
+                </span>
+              )}
             </div>
-            <div className="space-y-2">
-              <Label>Role</Label>
-              <Input
-                defaultValue={user?.roles?.join(', ')}
-                disabled
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Tenant</Label>
-              <Input defaultValue={user?.tenantId} disabled />
-            </div>
-          </div>
-          <Button variant="outline" onClick={logout} className="w-full">
-            <UserIcon className="mr-2 h-4 w-5" />
-            Sign out
-          </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'Saving...' : 'Save Changes'}
+            </Button>
+          </form>
         </CardContent>
       </Card>
 
+      {/* Security / MFA card */}
       <Card>
         <CardHeader>
-          <CardTitle>Notification Preferences</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5" /> Security &amp; MFA
+          </CardTitle>
         </CardHeader>
-        <CardContent>
-          {error && <Alert variant="error">{error}</Alert>}
-          {success && <Alert variant="success">{success}</Alert>}
-          <div className="space-y-4">
-            {prefs.map((p) => (
-              <Card key={p.type} className="border-t-0">
-                <CardContent className="pt-4 pb-2">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">{p.type.replace(/_/g, ' ')}</p>
-                      <p className="text-xs text-gray-500">
-                        Configure how you receive {p.type} notifications
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={p.emailEnabled}
-                          onChange={() =>
-                            updatePref(p.type, 'emailEnabled', !p.emailEnabled)
-                          }
-                        />
-                        <Label>Email</Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={p.inAppEnabled}
-                          onChange={() =>
-                            updatePref(p.type, 'inAppEnabled', !p.inAppEnabled)
-                          }
-                        />
-                        <Label>In-app</Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={p.webhookEnabled}
-                          onChange={() =>
-                            updatePref(p.type, 'webhookEnabled', !p.webhookEnabled)
-                          }
-                        />
-                        <Label>Webhook</Label>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-medium">Two-Factor Authentication</h3>
+              <p className="text-xs text-gray-500">
+                Add an extra layer of security to your account
+              </p>
+            </div>
+            <Badge
+              variant={mfaEnabled ? 'success' : 'outline'}
+              className="text-xs"
+            >
+              {mfaEnabled ? 'Enabled' : 'Disabled'}
+            </Badge>
+          </div>
+
+          {!mfaEnabled && (
+            <div className="pt-4">
+              <Button
+                onClick={handleMfaSetup}
+                variant="outline"
+                disabled={mfaSetup !== null}
+              >
+                {mfaSetup ? 'Setup Complete — Verify' : 'Setup MFA'}
+              </Button>
+            </div>
+          )}
+
+          {mfaSetup && (
+            <div className="bg-amber-50 p-4 rounded-lg space-y-3">
+              <div className="flex items-center justify-center">
+                <img
+                  src={mfaSetup.qrCode}
+                  alt="MFA QR Code"
+                  className="w-32 h-32"
+                />
+              </div>
+              <div className="bg-white p-3 rounded border border-amber-200 font-mono text-sm text-amber-900 break-all">
+                {mfaSetup.secret}
+              </div>
+              <p className="text-xs text-amber-700">
+                Scan the QR code with your authenticator app, then enter the 6-digit
+                code below to enable MFA.
+              </p>
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                const code = (e.target as HTMLFormElement).elements.namedItem('code') as HTMLInputElement;
+                handleMfaEnable(code.value);
+              }} className="space-y-2">
+                <Input
+                  name="code"
+                  type="text"
+                  maxLength="6"
+                  placeholder="123456"
+                  className="w-full"
+                />
+                <Button type="submit" className="w-full">
+                  Enable MFA
+                </Button>
+              </form>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Notifications card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bell className="h-5 w-5" /> Notifications
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Configure how you receive notifications for tickets, changes, and alerts.
+          </p>
+          <div className="text-xs text-gray-500">
+            Notification preferences — coming in next sprint
           </div>
         </CardContent>
       </Card>
+
+      {/* Sign out */}
+      <Button variant="destructive" onClick={logout} className="w-full">
+        Sign out
+      </Button>
     </div>
   );
 }

@@ -45,12 +45,12 @@ export function LoginPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <Alert variant="destructive">
-              <AlertCircle className="mr-2 h-4 w-4" />
+            <Alert variant="destructive" role="alert">
+              <AlertCircle className="mr-2 h-4 w-4" aria-hidden="true" />
               {error}
             </Alert>
           )}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" aria-label="Sign in form">
             <div className="space-y-2">
               <Label htmlFor="email">Email address</Label>
               <Input
@@ -58,9 +58,14 @@ export function LoginPage() {
                 type="email"
                 placeholder="samira@corp.com"
                 required
+                aria-required="true"
+                aria-describedby="email-hint"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
+              <p id="email-hint" className="text-xs text-gray-500">
+                We'll never share your email with anyone else.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
@@ -69,11 +74,12 @@ export function LoginPage() {
                 type="password"
                 placeholder="••••••••"
                 required
+                aria-required="true"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" disabled={loading} aria-busy={loading}>
               {loading ? 'Signing in...' : 'Sign in'}
             </Button>
           </form>

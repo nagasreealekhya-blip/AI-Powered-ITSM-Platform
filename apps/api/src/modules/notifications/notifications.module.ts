@@ -6,6 +6,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { NotificationsController } from './notifications.controller';
 import { NotificationService } from './services/notification.service';
+import { EmailService } from './email.service';
+import { NotificationsGateway } from './notifications.gateway';
 import { NotificationRepository } from './repositories/notification.repository';
 import { NotificationPreferenceRepository } from './repositories/notification-preference.repository';
 import { WebhookEndpointRepository } from './repositories/webhook-endpoint.repository';
@@ -28,10 +30,12 @@ import {
   controllers: [NotificationsController],
   providers: [
     NotificationService,
+    EmailService,
+    NotificationsGateway,
     NotificationRepository,
     NotificationPreferenceRepository,
     WebhookEndpointRepository,
   ],
-  exports: [NotificationService],
+  exports: [NotificationService, EmailService, NotificationsGateway],
 })
 export class NotificationsModule {}

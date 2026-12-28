@@ -1,6 +1,6 @@
 /**
  * AI-Powered ITSM Platform — NestJS Backend Entry Point
- * Enterprise-grade API with modular architecture, security guards, and OpenAPI docs.
+ * Enterprise-grade API with modular architecture, security guards, OpenAPI docs, and OpenTelemetry tracing.
  */
 
 import { NestFactory } from '@nestjs/core';
@@ -12,11 +12,53 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { multerConfig } from './common/config/multer.config';
+import { MetricsService } from './common/services/metrics.service';
+import { HttpMetricsMiddleware } from './common/middleware/http-metrics.middleware';
+
+// OpenTelemetry tracing setup
+function initTracing() {
+  if (process.env.NODE_ENV === 'development') {
+    return; // Skip auto-instrumentation in dev to avoid conflicts with --watch
+  }
+  try {
+    const { NodeSDK } = require('@opentelemetry/sdk-node');
+    const { getNodeAutoInstrumentations } = require('@opentelemetry/auto-instrumentations-node');
+    const { OTLPTraceExporter } = require('@opentelemetry/exporter-trace-otlp-http');
+    const { Resource } = require('@opentelemetry/resources');
+    const { SemanticResourceAttributes } = require('@opentelemetry/semantic-conventions');
+
+    const traceExporter = new OTLPTraceExporter({
+      url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT ?? 'http://localhost:4318/v1/traces',
+    });
+
+    const sdk = new NodeSDK({
+      resource: new Resource({
+        [SemanticResourceAttributes.SERVICE_NAME]: 'itsm-api',
+        [SemanticResourceAttributes.SERVICE_VERSION]: '1.0.0',
+        [SemanticResourceAttributes.DEPLOYMENT_ENVIRONMENT]: process.env.NODE_ENV ?? 'development',
+      }),
+      traceExporter,
+      instrumentations: [getNodeAutoInstrumentations()],
+    });
+
+    sdk.start();
+    console.log('📡 OpenTelemetry tracing initialized');
+  } catch (error) {
+    console.warn('OpenTelemetry tracing not available:', (error as Error).message);
+  }
+}
+
+initTracing();
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ['log', 'error', 'warn', 'debug', 'verbose'],
   });
+
+  // Register HTTP metrics middleware
+  const metricsService = app.get(MetricsService);
+  const httpMetricsMiddleware = new HttpMetricsMiddleware(metricsService);
+  app.use((req, res, next) => httpMetricsMiddleware.use(req, res, next));
 
   // Multer for file uploads (ticket attachments)
   app.use(multerConfig.multer.single('file'));

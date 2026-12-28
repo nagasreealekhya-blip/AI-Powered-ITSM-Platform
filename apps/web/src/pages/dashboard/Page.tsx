@@ -12,14 +12,15 @@ interface MetricCardProps {
   change?: string;
   changeType?: 'positive' | 'negative' | 'neutral';
   icon: React.ReactNode;
+  ariaLabel?: string;
 }
 
-function MetricCard({ title, value, change, changeType = 'neutral', icon }: MetricCardProps) {
+function MetricCard({ title, value, change, changeType = 'neutral', icon, ariaLabel }: MetricCardProps) {
   return (
-    <Card>
+    <Card aria-label={ariaLabel || title}>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <div className="text-gray-400">{icon}</div>
+        <div className="text-gray-400" aria-hidden="true">{icon}</div>
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
@@ -86,26 +87,30 @@ export function DashboardPage() {
         <MetricCard
           title="Total Tickets"
           value={metrics?.totalTickets ?? 0}
-          icon={<Ticket className="h-5 w-5" />}
+          icon={<Ticket className="h-5 w-5" aria-hidden="true" />}
+          ariaLabel="Total number of tickets in the system"
         />
         <MetricCard
           title="Open Tickets"
           value={metrics?.openTickets ?? 0}
           change="+12%"
           changeType="negative"
-          icon={<AlertCircle className="h-5 w-5" />}
+          icon={<AlertCircle className="h-5 w-5" aria-hidden="true" />}
+          ariaLabel="Number of open tickets requiring attention"
         />
         <MetricCard
           title="SLA Compliance"
           value={`${metrics?.slaCompliancePercent ?? 0}%`}
           change="+2.4%"
           changeType="positive"
-          icon={<ShieldCheck className="h-5 w-5" />}
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+          ariaLabel="SLA compliance percentage"
         />
         <MetricCard
           title="Avg Resolution"
           value={`${metrics?.avgResolutionHours ?? 0}h`}
-          icon={<Clock className="h-5 w-5" />}
+          icon={<Clock className="h-5 w-5" aria-hidden="true" />}
+          ariaLabel="Average ticket resolution time in hours"
         />
       </div>
 

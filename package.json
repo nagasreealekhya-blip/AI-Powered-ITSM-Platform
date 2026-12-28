@@ -1,0 +1,21 @@
+{
+  "name": "itsm-platform",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AI-Powered IT Service Management & Incident Resolution Platform",
+  "license": "MIT",
+  "scripts": {
+    "prepare": "husky",
+    "lint": "npm run lint --workspace=apps/api && npm run lint --workspace=apps/web",
+    "test": "npm run test --workspace=apps/api && npm run test --workspace=apps/web && npm run test --workspace=apps/ai",
+    "test:unit": "npm run test:unit --workspace=apps/api && npm run test:unit --workspace=apps/web && npm run test --workspace=apps/ai",
+    "test:integration": "npm run test:integration --workspace=apps/api",
+    "test:e2e": "npm run test:e2e --workspace=apps/web",
+    "seed": "npm run seed --workspace=apps/api",
+    "migration:run": "npm run migration:run --workspace=apps/api"
+  },
+  "devDependencies": {
+    "husky": "^9.0.0",
+    "lint-staged": "^15.0.0"
+  }
+}

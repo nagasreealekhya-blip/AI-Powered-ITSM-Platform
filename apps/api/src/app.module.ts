@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TerminusModule } from '@nestjs/terminus';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './modules/auth/auth.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
 import { AiClientModule } from './modules/ai-client/ai-client.module';
@@ -13,9 +14,12 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { KBModule } from './modules/kb/kb.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { EventModule } from './modules/events/event.module';
+import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { configuration } from './config/configuration';
 import { validationSchema } from './config/validation';
 import { HealthController } from './common/controllers/health.controller';
+import { MetricsController } from './common/controllers/metrics.controller';
 
 @Module({
   imports: [
@@ -55,6 +59,9 @@ import { HealthController } from './common/controllers/health.controller';
     // Health checks
     TerminusModule,
 
+    // Event bus (RabbitMQ) — global
+    EventModule,
+
     // Feature modules
     AuthModule,
     IncidentsModule,
@@ -67,6 +74,12 @@ import { HealthController } from './common/controllers/health.controller';
     AnalyticsModule,
     NotificationsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, MetricsController],
+  providers: [
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: AuditInterceptor,
+    },
+  ],
 })
 export class AppModule {}

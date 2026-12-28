@@ -74,16 +74,18 @@ export function IncidentsListPage() {
           <CardTitle>Tickets</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table aria-label="Tickets list">
             <TableHeader>
               <TableRow>
-                <TableHead>Ticket #</TableHead>
-                <TableHead>Title</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Priority</TableHead>
-                <TableHead>Assignee</TableHead>
-                <TableHead>SLA</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead scope="col">Ticket #</TableHead>
+                <TableHead scope="col">Title</TableHead>
+                <TableHead scope="col">Status</TableHead>
+                <TableHead scope="col">Priority</TableHead>
+                <TableHead scope="col">Assignee</TableHead>
+                <TableHead scope="col">SLA</TableHead>
+                <TableHead scope="col" className="text-right">
+                  Actions
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -91,6 +93,12 @@ export function IncidentsListPage() {
                 <TableRow
                   key={ticket.id}
                   onClick={() => navigate(`/incidents/${ticket.id}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') navigate(`/incidents/${ticket.id}`);
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View ticket ${ticket.ticketNumber}: ${ticket.title}`}
                   className="cursor-pointer hover:bg-muted/50"
                 >
                   <TableCell className="font-mono text-sm font-medium">{ticket.ticketNumber}</TableCell>
@@ -119,7 +127,12 @@ export function IncidentsListPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <Badge variant="outline" asChild size="sm">
-                      <button onClick={(e) => { e.stopPropagation(); navigate(`/incidents/${ticket.id}`); }}>View</button>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); navigate(`/incidents/${ticket.id}`); }}
+                        aria-label={`View details for ${ticket.ticketNumber}`}
+                      >
+                        View
+                      </button>
                     </Badge>
                   </TableCell>
                 </TableRow>

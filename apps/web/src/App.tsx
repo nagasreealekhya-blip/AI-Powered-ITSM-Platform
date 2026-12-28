@@ -9,11 +9,17 @@ import { DashboardPage } from '@/pages/dashboard/Page';
 import { IncidentsListPage } from '@/pages/incidents/List';
 import { IncidentDetailPage } from '@/pages/incidents/Detail';
 import { IncidentsCreatePage } from '@/pages/incidents/Create';
+import { IncidentEditPage } from '@/pages/incidents/Edit';
+import { ErrorBoundary } from '@/components/incidents/ErrorBoundary';
 import { CatalogPage } from '@/pages/catalog/Page';
 import { KbPage } from '@/pages/kb/Page';
 import { AnalyticsPage } from '@/pages/analytics/Page';
 import { NotificationsPage } from '@/pages/notifications/Page';
 import { SettingsPage } from '@/pages/settings/Page';
+import { ProblemsPage } from '@/pages/problems/Page';
+import { ChangesPage } from '@/pages/changes/Page';
+import { AdminUsersPage } from '@/pages/admin/Users';
+import { AdminRolesPage } from '@/pages/admin/Roles';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -75,7 +81,9 @@ export default function App() {
             <Route
               element={
                 <RequireAuth>
-                  <Layout />
+                  <ErrorBoundary>
+                    <Layout />
+                  </ErrorBoundary>
                 </RequireAuth>
               }
             >
@@ -84,11 +92,30 @@ export default function App() {
               <Route path="/incidents" element={<IncidentsListPage />} />
               <Route path="/incidents/new" element={<IncidentsCreatePage />} />
               <Route path="/incidents/:id" element={<IncidentDetailPage />} />
+              <Route path="/incidents/:id/edit" element={<IncidentEditPage />} />
               <Route path="/catalog" element={<CatalogPage />} />
               <Route path="/kb" element={<KbPage />} />
               <Route path="/analytics" element={<RequireRole roles={['admin', 'manager', 'technician', 'viewer']}><AnalyticsPage /></RequireRole>} />
+              <Route path="/problems" element={<ProblemsPage />} />
+              <Route path="/changes" element={<ChangesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route
+                path="/admin/users"
+                element={
+                  <RequireRole roles={['admin']}>
+                    <AdminUsersPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/admin/roles"
+                element={
+                  <RequireRole roles={['admin']}>
+                    <AdminRolesPage />
+                  </RequireRole>
+                }
+              />
             </Route>
           </Routes>
         </BrowserRouter>

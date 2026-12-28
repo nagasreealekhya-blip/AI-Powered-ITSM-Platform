@@ -12,6 +12,7 @@ import {
   Request,
   Get,
   Patch,
+  Param,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -151,5 +152,76 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'User profile' })
   me(@CurrentUser() user: any) {
     return this.authService.getProfile(user.id);
+  }
+
+  // ------------------------------------------------------------------
+  // User Management (admin only)
+  // ------------------------------------------------------------------
+  @Get('users')
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('admin')
+  @Permissions('users:read')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'List all users (admin only)' })
+  @ApiResponse({ status: 200, description: 'Paginated user list' })
+  listUsers(@CurrentUser() user: User) {
+    return this.authService.listUsers(user.tenantId);
+  }
+
+  @Post('users')
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('admin')
+  @Permissions('users:manage')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Create a new user (admin only)' })
+  @ApiResponse({ status: 201, description: 'User created' })
+  createUser(@Body() dto: any, @CurrentUser() user: User) {
+    return this.authService.createUser(dto, user.tenantId, user.id);
+  }
+
+  @Patch('users/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('admin')
+  @Permissions('users:manage')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Update a user (admin only)' })
+  @ApiResponse({ status: 200, description: 'User updated' })
+  updateUser(
+    @Param('id') id: string,
+    @Body() dto: any,
+    @CurrentUser() user: User,
+  ) {
+    return this.authService.updateUser(id, dto, user.tenantId);
+  }
+
+  // ------------------------------------------------------------------
+  // Password Reset
+  // ------------------------------------------------------------------
+  @Post('password-reset/request')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request password reset (sends reset token via email)' })
+  @ApiResponse({ status: 200, description: 'Reset requested' })
+  requestPasswordReset(@Body() body: { email: string }) {
+    return this.authService.requestPasswordReset(body.email);
+  }
+
+  @Post('password-reset/confirm')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Confirm password reset with token' })
+  @ApiResponse({ status: 200, description: 'Password reset' })
+  confirmPasswordReset(@Body() dto: { token: string; newPassword: string }) {
+    return this.authService.confirmPasswordReset(dto.token, dto.newPassword);
+  }
+
+  // ------------------------------------------------------------------
+  // Email Verification
+  // ------------------------------------------------------------------
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify email with verification token' })
+  @ApiResponse({ status: 200, description: 'Email verified' })
+  verifyEmail(@Body() body: { token: string }) {
+    return this.authService.verifyEmail(body.token);
   }
 }

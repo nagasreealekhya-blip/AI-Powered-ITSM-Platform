@@ -21,7 +21,8 @@
     "migration:run": "npx typeorm migration:run",
     "migration:create": "npx typeorm migration:create",
     "migration:revert": "npx typeorm migration:revert",
-    "seed": "ts-node scripts/seed.ts"
+    "seed": "ts-node scripts/seed.ts",
+    "sla:worker": "ts-node src/modules/sla/sla-worker.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",
@@ -55,7 +56,14 @@
     "csv-stringify": "^6.4.0",
     "@types/csv-stringify": "^1.5.0",
     "nodemailer": "^6.9.0",
-    "@types/nodemailer": "^6.4.0"
+    "@types/nodemailer": "^6.4.0",
+    "@opentelemetry/api": "^1.8.0",
+    "@opentelemetry/sdk-node": "^0.52.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.47.0",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.52.0",
+    "@opentelemetry/resources": "^1.25.0",
+    "@opentelemetry/semantic-conventions": "^1.27.0",
+    "prom-client": "^15.1.0"
   },
   "devDependencies": {
     "@nestjs/cli": "^10.0.0",

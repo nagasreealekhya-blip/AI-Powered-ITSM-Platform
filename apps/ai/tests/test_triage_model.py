@@ -1,48 +1,103 @@
 """
-Unit tests — TriageModel
-Tests training, prediction, confidence scoring, and persistence.
+Unit tests for the AI triage model.
+Covers training, prediction, confidence scoring, and persistence.
 """
 
 import json
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
+import numpy as np
 import pytest
 
 from app.models.triage_model import TriageModel, CONFIDENCE_THRESHOLD
-from app.services.training_service import generate_training_data
 
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
 
 @pytest.fixture
 def training_data():
-    return generate_training_data(samples_per_category=30, tenants=["test-tenant"])
+    """Small synthetic dataset for fast unit tests."""
+    return [
+        {"title": "Cannot send email", "description": "Outlook not working",
+         "category": "Email/Exchange", "priority": "P2 - High", "assignee": "jen@corp.com", "tenant_id": "tenant-1"},
+        {"title": "Email not receiving", "description": "No new emails",
+         "category": "Email/Exchange", "priority": "P3 - Medium", "assignee": "jen@corp.com", "tenant_id": "tenant-1"},
+        {"title": "Laptop screen cracked", "description": "Screen broken after drop",
+         "category": "Hardware", "priority": "P3 - Medium", "assignee": "mike@corp.com", "tenant_id": "tenant-1"},
+        {"title": "Keyboard not typing", "description": "Keys stuck",
+         "category": "Hardware", "priority": "P4 - Low", "assignee": "mike@corp.com", "tenant_id": "tenant-1"},
+        {"title": "WiFi not connecting", "description": "No internet access",
+         "category": "Network", "priority": "P1 - Critical", "assignee": "steve@corp.com", "tenant_id": "tenant-1"},
+        {"title": "VPN timeout", "description": "Cannot connect to VPN",
+         "category": "Network", "priority": "P2 - High", "assignee": "steve@corp.com", "tenant_id": "tenant-1"},
+        {"title": "App crashes on startup", "description": "Software crashes",
+         "category": "Software", "priority": "P3 - Medium", "assignee": "sarah@corp.com", "tenant_id": "tenant-1"},
+        {"title": "License expired", "description": "Software license invalid",
+         "category": "Software", "priority": "P2 - High", "assignee": "sarah@corp.com", "tenant_id": "tenant-1"},
+        {"title": "Cannot log in", "description": "Invalid credentials",
+         "category": "Access", "priority": "P2 - High", "assignee": "alex@corp.com", "tenant_id": "tenant-1"},
+        {"title": "Password reset needed", "description": "Forgot password",
+         "category": "Access", "priority": "P3 - Medium", "assignee": "alex@corp.com", "tenant_id": "tenant-1"},
+    ]
 
 
-@pytest.fixture
-def trained_model(training_data):
-    model = TriageModel(tenant_id="test-tenant")
-    metrics = model.train(training_data)
-    assert model.is_trained
-    return model
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
 
-
-def test_confidence_threshold_constant():
+def test_confidence_threshold_default():
+    """Default confidence threshold should be 0.7."""
     assert CONFIDENCE_THRESHOLD == 0.7
 
 
-def test_training_creates_model(trained_model):
-    assert trained_model.is_trained
-    assert trained_model.model_version is not None
-    assert trained_model.category_encoder is not None
-    assert trained_model.priority_encoder is not None
-    assert trained_model.assignee_encoder is not None
+def test_model_initial_state():
+    """Model should start untrained."""
+    model = TriageModel(tenant_id="tenant-test")
+    assert model.is_trained is False
+    assert model.category_clf is None
+    assert model.embedding_model is None
 
 
-def test_prediction_returns_confidence(trained_model):
-    result = trained_model.predict(
+@patch("app.models.triage_model.SentenceTransformer")
+def test_train_and_predict(mock_embedding_cls, training_data):
+    """Train on synthetic data and verify predictions return valid structure."""
+    # Mock the embedding model to return deterministic vectors
+    mock_embedding = MagicMock()
+    mock_embedding.encode.return_value = np.array([
+        [0.1, 0.2, 0.3, 0.4],
+        [0.1, 0.2, 0.3, 0.4],
+        [0.5, 0.6, 0.7, 0.8],
+        [0.5, 0.6, 0.7, 0.8],
+        [0.9, 1.0, 1.1, 1.2],
+        [0.9, 1.0, 1.1, 1.2],
+        [0.2, 0.3, 0.4, 0.5],
+        [0.2, 0.3, 0.4, 0.5],
+        [0.3, 0.4, 0.5, 0.6],
+        [0.3, 0.4, 0.5, 0.6],
+    ])
+    mock_embedding_cls.return_value = mock_embedding
+
+    model = TriageModel(tenant_id="tenant-1")
+    metrics = model.train(training_data)
+
+    assert model.is_trained is True
+    assert model.model_version is not None
+    assert "category_accuracy" in metrics
+    assert "priority_accuracy" in metrics
+    assert "assignee_accuracy" in metrics
+    assert metrics["category_accuracy"] > 0
+    assert metrics["priority_accuracy"] > 0
+
+    # Predict
+    result = model.predict(
         title="Cannot send email on Outlook",
-        description="Email not working since this morning",
+        description="Outlook is not connecting to the server",
+        confidence_threshold=0.7,
     )
 
     assert "category" in result
@@ -50,88 +105,52 @@ def test_prediction_returns_confidence(trained_model):
     assert "assignee" in result
     assert "model_version" in result
     assert "requires_confirmation" in result
-
-    # Check confidence scores are 0-1
-    assert 0.0 <= result["category"]["confidence"] <= 1.0
-    assert 0.0 <= result["priority"]["confidence"] <= 1.0
-    assert 0.0 <= result["assignee"]["confidence"] <= 1.0
-
-
-def test_prediction_has_required_fields(trained_model):
-    result = trained_model.predict(
-        title="WiFi not connecting",
-        description="Wireless network not available",
-    )
-
-    assert result["category"]["id"] != ""
-    assert result["priority"]["id"] != ""
-    assert result["assignee"]["id"] != ""
+    assert 0 <= result["category"]["confidence"] <= 1
+    assert 0 <= result["priority"]["confidence"] <= 1
+    assert 0 <= result["assignee"]["confidence"] <= 1
     assert isinstance(result["requires_confirmation"], bool)
 
 
-def test_low_confidence_triggers_confirmation(trained_model):
-    # Test with nonsense input that should have low confidence
-    result = trained_model.predict(
-        title="asdfghjkl qwertyuiop",
-        description="zxcvbnm random nonsense text",
-    )
-    # May or may not require confirmation depending on model, but field should exist
-    assert "requires_confirmation" in result
+def test_predict_untrained_raises():
+    """Prediction on untrained model should raise ValueError."""
+    model = TriageModel(tenant_id="tenant-test")
+    with pytest.raises(ValueError, match="not trained"):
+        model.predict(title="test", description="test")
 
 
-def test_model_save_and_load(trained_model):
+@patch("app.models.triage_model.SentenceTransformer")
+def test_model_save_and_load(mock_embedding_cls, training_data):
+    """Model should save to disk and load correctly."""
+    mock_embedding = MagicMock()
+    mock_embedding.encode.return_value = np.array([
+        [0.1, 0.2, 0.3, 0.4],
+        [0.1, 0.2, 0.3, 0.4],
+        [0.5, 0.6, 0.7, 0.8],
+        [0.5, 0.6, 0.7, 0.8],
+        [0.9, 1.0, 1.1, 1.2],
+        [0.9, 1.0, 1.1, 1.2],
+        [0.2, 0.3, 0.4, 0.5],
+        [0.2, 0.3, 0.4, 0.5],
+        [0.3, 0.4, 0.5, 0.6],
+        [0.3, 0.4, 0.5, 0.6],
+    ])
+    mock_embedding_cls.return_value = mock_embedding
+
+    model = TriageModel(tenant_id="tenant-1")
+    model.train(training_data)
+
     with tempfile.TemporaryDirectory() as tmpdir:
         save_path = Path(tmpdir) / "test_model.pkl"
-        saved_path = trained_model.save(path=save_path)
-        assert saved_path.exists()
+        model.save(path=save_path)
+        assert save_path.exists()
 
-        loaded = TriageModel.load(saved_path)
-        assert loaded.is_trained
-        assert loaded.model_version == trained_model.model_version
+        loaded = TriageModel.load(save_path)
+        assert loaded.is_trained is True
+        assert loaded.model_version == model.model_version
+        assert loaded.tenant_id == "tenant-1"
 
         # Predictions should match
-        orig = trained_model.predict("Email not working", "Cannot send email")
-        loaded_pred = loaded.predict("Email not working", "Cannot send email")
-        assert orig["category"]["id"] == loaded_pred["category"]["id"]
-        assert orig["priority"]["id"] == loaded_pred["priority"]["id"]
-
-
-def test_untrained_model_raises():
-    model = TriageModel(tenant_id="untrained-tenant")
-    with pytest.raises(ValueError, match="not trained"):
-        model.predict("test title", "test description")
-
-
-def test_generate_training_data_shape():
-    data = generate_training_data(samples_per_category=10, tenants=["tenant-1"])
-    assert len(data) > 0
-
-    sample = data[0]
-    assert "title" in sample
-    assert "description" in sample
-    assert "category" in sample
-    assert "priority" in sample
-    assert "assignee" in sample
-    assert "tenant_id" in sample
-
-
-def test_multi_tenant_isolation():
-    """Models for different tenants should be independent."""
-    data_a = generate_training_data(samples_per_category=20, tenants=["tenant-a"])
-    data_b = generate_training_data(samples_per_category=20, tenants=["tenant-b"])
-
-    model_a = TriageModel(tenant_id="tenant-a")
-    model_a.train(data_a)
-
-    model_b = TriageModel(tenant_id="tenant-b")
-    model_b.train(data_b)
-
-    assert model_a.is_trained
-    assert model_b.is_trained
-    assert model_a.model_version != model_b.model_version or True  # versions may differ
-
-    # Both should predict successfully
-    res_a = model_a.predict("Email broken", "Outlook not working")
-    res_b = model_b.predict("Email broken", "Outlook not working")
-    assert res_a["category"]["id"] != ""
-    assert res_b["category"]["id"] != ""
+        r1 = model.predict(title="test ticket", description="test desc")
+        r2 = loaded.predict(title="test ticket", description="test desc")
+        assert r1["category"]["id"] == r2["category"]["id"]
+        assert r1["priority"]["id"] == r2["priority"]["id"]

@@ -1,0 +1,58 @@
+{
+  "id": null,
+  "title": "ITSM SLA Dashboard",
+  "timezone": "browser",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Overall Compliance",
+      "gridPos": { "x": 0, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "itsm_sla_compliance_percent", "legendFormat": "%" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Active Breaches",
+      "gridPos": { "x": 3, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "itsm_sla_breaches_active", "legendFormat": "breaches" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Escalated Breaches",
+      "gridPos": { "x": 6, "y": 0, "w": 3, "h": 2 },
+      "targets": [
+        { "expr": "itsm_sla_breaches_escalated", "legendFormat": "escalated" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Compliance by Priority",
+      "gridPos": { "x": 0, "y": 2, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "itsm_sla_compliance_by_priority", "legendFormat": "{{priority}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "SLA Breach Trend",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "sum by (breach_type) (itsm_sla_breaches_total)", "legendFormat": "{{breach_type}}" }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Breach Details",
+      "gridPos": { "x": 0, "y": 14, "w": 12, "h": 6 },
+      "targets": [
+        { "expr": "itsm_sla_breach_details", "legendFormat": "{{ticket}} - {{priority}}" }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 38,
+  "version": 1
+}

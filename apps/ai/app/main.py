@@ -14,6 +14,7 @@ confidence score; low-confidence results require human confirmation.
 
 import os
 import logging
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,8 +25,50 @@ from app.services.model_registry import model_registry
 from app.services.training_service import seed_and_train
 from app.services.evaluation_service import evaluate_all_tenants
 
+# Prometheus metrics
+from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
+from starlette.responses import Response
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("itsm-ai")
+
+# AI metrics
+AI_TRIAGE_REQUESTS = Counter('itsm_ai_triage_requests_total', 'Total AI triage requests')
+AI_TRIAGE_DURATION = Histogram('itsm_ai_triage_duration_seconds', 'AI triage duration')
+AI_TRIAGE_CONFIDENCE = Histogram('itsm_ai_triage_confidence', 'AI triage confidence scores')
+AI_FALLBACK_TOTAL = Counter('itsm_ai_fallback_total', 'Total AI fallback events')
+AI_PREDICTION_ACCURACY = Gauge('itsm_ai_prediction_accuracy', 'AI prediction accuracy')
+AI_ANOMALY_SCORE = Gauge('itsm_ai_anomaly_score', 'AI anomaly score')
+
+# OpenTelemetry tracing setup
+def init_tracing():
+    if os.getenv("NODE_ENV") == "development":
+        return
+    try:
+        from opentelemetry import trace
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+
+        resource = Resource.create({
+            "service.name": "itsm-ai",
+            "service.version": "1.0.0",
+            "deployment.environment": os.getenv("NODE_ENV", "development"),
+        })
+
+        provider = TracerProvider(resource=resource)
+        exporter = OTLPSpanExporter(
+            endpoint=os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318/v1/traces")
+        )
+        provider.add_span_processor(BatchSpanProcessor(exporter))
+        trace.set_tracer_provider(provider)
+        logger.info("📡 OpenTelemetry tracing initialized for AI service")
+    except Exception as exc:
+        logger.warning(f"OpenTelemetry tracing not available: {exc}")
+
+init_tracing()
 
 TRAIN_ON_STARTUP = os.getenv("AI_TRAIN_ON_STARTUP", "true").lower() == "true"
 
@@ -69,6 +112,13 @@ app.add_middleware(
 
 app.include_router(v1_router, prefix="/api/v1")
 
+# Instrument FastAPI for OpenTelemetry
+try:
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    FastAPIInstrumentor.instrument_app(app)
+except Exception as exc:
+    logger.warning(f"FastAPI instrumentation not available: {exc}")
+
 
 @app.get("/health")
 async def health():
@@ -88,7 +138,16 @@ async def root():
         "version": "1.0.0",
         "docs": "/docs",
         "health": "/health",
+        "metrics": "/metrics",
     }
+
+
+@app.get("/metrics")
+async def metrics():
+    return Response(
+        content=generate_latest(),
+        media_type=CONTENT_TYPE_LATEST,
+    )
 
 
 # ------------------------------------------------------------------

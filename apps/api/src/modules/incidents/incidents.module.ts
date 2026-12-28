@@ -17,6 +17,8 @@ import {
 } from './entities';
 import { AuthModule } from '../auth/auth.module';
 import { AiClientModule } from '../ai-client/ai-client.module';
+import { AttachmentsService } from '../attachments/attachments.service';
+import { EventModule } from '../events/event.module';
 
 @Module({
   imports: [
@@ -30,9 +32,10 @@ import { AiClientModule } from '../ai-client/ai-client.module';
     ]),
     AuthModule,
     AiClientModule,
+    EventModule,
   ],
   controllers: [IncidentsController],
-  providers: [IncidentsService, TicketRepository],
-  exports: [IncidentsService],
+  providers: [IncidentsService, TicketRepository, AttachmentsService],
+  exports: [IncidentsService, AttachmentsService],
 })
 export class IncidentsModule {}

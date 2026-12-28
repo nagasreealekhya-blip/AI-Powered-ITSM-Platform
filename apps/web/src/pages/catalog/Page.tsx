@@ -1,3 +1,6 @@
+/**
+ * Service Catalog Page — browse services and submit service requests.
+ */
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
@@ -5,29 +8,69 @@ import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
+import { Plus, FileText, Ticket, Clock } from 'lucide-react';
+
+interface Service {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  category: string;
+  fulfillmentGroup: string;
+  costCenter: string | null;
+  formSchema: any;
+  requiresApproval: boolean;
+  isActive: boolean;
+  createdAt: string;
+}
 
 export function CatalogPage() {
-  const [services, setServices] = useState<any[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
-  const navigate = useNavigate();
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   useEffect(() => {
     api
       .get('/api/v1/catalog/services')
-      .then((res: any) => setServices(res.data.data))
+      .then((res: any) => setServices(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = services.filter(
-    (s) =>
-      s.name.toLowerCase().includes(search.toLowerCase()) ||
-      s.description.toLowerCase().includes(search.toLowerCase()),
-  );
+  const handleSubmitRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitError('');
+    setSubmitting(true);
+    try {
+      const formData: Record<string, unknown> = {};
+      const form = e.target as HTMLFormElement;
+      const formElements = Array.from(form.elements) as HTMLInputElement[];
+      for (const el of formElements) {
+        if (el.name && el.value) {
+          formData[el.name] = el.value;
+        }
+      }
+
+      await api.post('/api/v1/catalog/requests', {
+        serviceId: selectedService!.id,
+        formData,
+      });
+
+      setSelectedService(null);
+      setSubmitting(false);
+      navigate('/catalog');
+    } catch (err: any) {
+      setSubmitError(err.message || 'Failed to submit service request');
+      setSubmitting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -42,63 +85,93 @@ export function CatalogPage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Service Catalog</h1>
-          <p className="text-sm text-gray-500">Browse and request IT services</p>
+          <p className="text-sm text-gray-500">
+            Browse available services and submit requests
+          </p>
         </div>
-        {!user?.roles?.includes('requester') && (
-          <Button variant="outline" onClick={() => navigate('/admin/catalog')}>
-            Manage Catalog
-          </Button>
-        )}
+        <Button onClick={() => navigate('/dashboard')} variant="outline">
+          <FileText className="mr-2 h-4 w-5" />
+          Back to dashboard
+        </Button>
       </div>
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      <div className="space-y-4">
-        <Input
-          placeholder="Search services..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((service) => (
-            <Card key={service.id} className="cursor-pointer hover:border-blue-300 transition-border">
-              <CardContent className="pt-6 pb-4">
-                <h3 className="font-semibold text-lg">{service.name}</h3>
-                <p className="text-sm text-gray-600 mt-1">{service.description}</p>
-                <div className="mt-4 flex items-center justify-between">
-                  <Badge variant="outline" className="text-xs">
-                    {service.category}
-                  </Badge>
-                  <span className="text-xs text-gray-500">{service.fulfillmentGroup}</span>
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button
-                  onClick={() => requestService(service.id)}
-                  className="w-full"
-                  disabled={service.requiresApproval}
+      {/* Service grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {services.map((service) => (
+          <Card key={service.id} className="hover:shadow-md transition-shadow cursor-pointer">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">{service.name}</CardTitle>
+              <p className="text-xs text-gray-500">{service.category}</p>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-gray-600">{service.description}</p>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-gray-400">
+                  {service.fulfillmentGroup}
+                </span>
+                <Badge
+                  variant={service.requiresApproval ? 'warning' : 'success'}
+                  className="text-xs"
                 >
-                  Request {service.requiresApproval ? '(Approval Req.)' : ''}
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
+                  {service.requiresApproval ? 'Needs Approval' : 'Auto-approve'}
+                </Badge>
+              </div>
+              <Button
+                onClick={() => setSelectedService(service)}
+                className="w-full"
+                disabled={!service.isActive}
+              >
+                {service.isActive ? 'Request Service' : 'Unavailable'}
+              </Button>
+            </CardContent>
+          </Card>
+        ))}
       </div>
+
+      {/* Request form modal (inline) */}
+      {selectedService && (
+        <Card className="max-w-lg mx-auto mt-8">
+          <CardHeader>
+            <CardTitle>Request: {selectedService.name}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {submitError && <Alert variant="destructive">{submitError}</Alert>}
+            <form onSubmit={handleSubmitRequest} className="space-y-4">
+              {selectedService.formSchema.fields.map((field: any, idx: number) => (
+                <div key={idx} className="space-y-1">
+                  <label className="text-sm font-medium text-gray-700">
+                    {field.label}
+                  </label>
+                  <input
+                    name={field.name}
+                    type={field.type === 'select' ? 'text' : field.type}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                    placeholder={field.type === 'select'
+                      ? `Select ${field.label} (${field.options?.join(', ')})`
+                      : field.label}
+                    required={field.required}
+                  />
+                </div>
+              ))}
+              <div className="flex justify-end gap-2 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setSelectedService(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  <Clock className="mr-2 h-4 w-5" />
+                  {submitting ? 'Submitting...' : 'Submit Request'}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
-
-  function requestService(serviceId: string) {
-    const formData = prompt('Please enter any additional details for this request:');
-    if (formData === null) return;
-    api
-      .post('/api/v1/catalog/requests', { serviceId, formData: { details: formData } })
-      .then(() => {
-        alert('Service request submitted successfully!');
-        navigate('/catalog/requests');
-      })
-      .catch((err) => alert(err.message || 'Failed to submit request'));
-  }
-
-  import { Badge } from '@/components/ui/Badge';
 }

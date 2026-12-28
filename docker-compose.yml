@@ -130,6 +130,7 @@ services:
       CORS_ORIGINS: http://localhost:5173
       TENANT_ISOLATION_ENABLED: "true"
       LOG_LEVEL: debug
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
       - "3000:3000"
     volumes:
@@ -153,6 +154,7 @@ services:
       REDIS_URL: redis://redis:6379
       AI_ENABLE_LLM: "false"
       MODEL_PATH: /app/models
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
       - "8000:8000"
     volumes:
@@ -212,8 +214,10 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
     volumes:
       - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
     networks:
@@ -228,6 +232,22 @@ services:
     ports:
       - "3100:3100"
     command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # OBSERVABILITY — Jaeger (distributed tracing)
+  # ---------------------------------------------------------------------------
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    container_name: itsm-jaeger
+    ports:
+      - "16686:16686"
+      - "14268:14268"
+      - "6831:6831/udp"
+      - "4318:4318"
+    environment:
+      COLLECTOR_ZIPKIN_HOST_PORT: :9411
     networks:
       - itsm-net
 

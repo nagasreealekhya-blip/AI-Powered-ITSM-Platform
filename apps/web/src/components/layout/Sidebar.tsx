@@ -12,10 +12,14 @@ import {
   X,
   Logout,
   BookOpen,
-  Bell,
+  ShieldCheck,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/lib/auth';
+import { NotificationBell } from '../incidents/NotificationBell';
 
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -32,7 +36,7 @@ const navItems = [
 const roleMenuItems = {
   admin: [
     { name: 'Users', href: '/admin/users', icon: Users },
-    { name: 'Roles', href: '/admin/roles', icon: ShieldAlert },
+    { name: 'Roles', href: '/admin/roles', icon: ShieldCheck },
   ],
   manager: [
     { name: 'SLA Policies', href: '/admin/sla', icon: ShieldAlert },
@@ -43,6 +47,14 @@ const roleMenuItems = {
 export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const userRoles = user?.roles ?? [];
+  const isAdmin = userRoles.includes('admin');
+  const isManager = userRoles.includes('manager');
+
+  const adminItems = isAdmin ? roleMenuItems.admin : [];
+  const managerItems = isManager ? roleMenuItems.manager : [];
 
   return (
     <aside
@@ -58,7 +70,7 @@ export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
         </button>
       </div>
 
-      <nav className="mt-4 space-y-1 px-3">
+      <nav className="mt-4 space-y-1 px-3" aria-label="Main navigation">
         {navItems.map((item) => {
           const isActive = location.pathname === item.href;
           return (
@@ -71,8 +83,29 @@ export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
                   ? 'bg-blue-50 text-blue-600'
                   : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
               )}
+              aria-current={isActive ? 'page' : undefined}
             >
-              <item.icon className="mr-3 h-4 w-5" />
+              <item.icon className="mr-3 h-4 w-5" aria-hidden="true" />
+              <span className="sr-only sm:sr-only">{item.name}</span>
+              {item.name}
+            </Link>
+          );
+        })}
+        {[...adminItems, ...managerItems].map((item) => {
+          const isActive = location.pathname === item.href;
+          return (
+            <Link
+              key={item.name}
+              to={item.href}
+              className={cn(
+                'flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                isActive
+                  ? 'bg-blue-50 text-blue-600'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+              )}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <item.icon className="mr-3 h-4 w-5" aria-hidden="true" />
               {item.name}
             </Link>
           );
@@ -94,24 +127,43 @@ export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
   );
 }
 
-export function Navbar({ isSidebarOpen, setIsSidebarOpen }: { isSidebarOpen: boolean; setIsSidebarOpen: (v: boolean) => void }) {
+export function Navbar({
+  isSidebarOpen,
+  setIsSidebarOpen,
+  isDark,
+  toggleDarkMode,
+}: {
+  isSidebarOpen: boolean;
+  setIsSidebarOpen: (v: boolean) => void;
+  isDark: boolean;
+  toggleDarkMode: () => void;
+}) {
   return (
-    <nav className="sticky top-0 z-40 flex h-12 items-center justify-between px-4 border-b border-gray-200 bg-white">
+    <nav className="sticky top-0 z-40 flex h-12 items-center justify-between px-4 border-b border-gray-200 bg-white dark:bg-gray-800 dark:border-gray-700">
       <div className="flex items-center gap-4">
         <button
           onClick={() => setIsSidebarOpen(true)}
-          className="text-gray-400 hover:text-gray-600 md:hidden"
+          className="text-gray-400 hover:text-gray-600 md:hidden dark:text-gray-400"
+          aria-label="Toggle navigation menu"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <span className="font-semibold text-gray-700 hidden md:block">ITSM Platform</span>
+        <span className="font-semibold text-gray-700 hidden md:block dark:text-gray-300">ITSM Platform</span>
       </div>
 
       <div className="flex items-center gap-3">
-        <span className="hidden sm:block text-sm text-gray-600">Welcome back</span>
-        <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
-          <span className="hidden sm:block text-sm font-medium text-gray-900">Jordan Reyes</span>
-          <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-medium text-sm">JR</div>
+        <button
+          onClick={toggleDarkMode}
+          className="p-2 rounded-md text-gray-400 hover:text-gray-600 dark:text-gray-400 dark:hover:text-blue-400 transition-colors"
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+        </button>
+        <NotificationBell />
+        <span className="hidden sm:block text-sm text-gray-600 dark:text-gray-400">Welcome back</span>
+        <div className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-gray-700">
+          <span className="hidden sm:block text-sm font-medium text-gray-900 dark:text-gray-100">Jordan Reyes</span>
+          <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center text-blue-700 dark:text-blue-400 font-medium text-sm">JR</div>
         </div>
       </div>
     </nav>

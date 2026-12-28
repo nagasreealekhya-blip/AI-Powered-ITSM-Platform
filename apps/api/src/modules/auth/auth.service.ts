@@ -13,6 +13,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
+import { EmailService } from '../notifications/email.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { User } from './entities/user.entity';
@@ -63,6 +64,7 @@ export class AuthService {
     private config: ConfigService,
     private dataSource: DataSource,
     private mfaService: MfaService,
+    private emailService: EmailService,
   ) {}
 
   // ------------------------------------------------------------------
@@ -308,6 +310,96 @@ export class AuthService {
   }
 
   // ------------------------------------------------------------------
+  // Password Reset
+  // ------------------------------------------------------------------
+  private passwordResetTokens = new Map<string, { userId: string; expiresAt: Date }>();
+
+  async requestPasswordReset(email: string) {
+    const user = await this.userRepo.findOne({
+      where: { email, deletedAt: null },
+    });
+    if (!user || !user.passwordHash) {
+      // Don't reveal whether the email exists
+      return { success: true, message: 'If an account exists, a reset link has been sent.' };
+    }
+
+    const token = require('crypto').randomBytes(32).toString('hex');
+    this.passwordResetTokens.set(token, {
+      userId: user.id,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour
+    });
+
+    // Cleanup old tokens
+    if (this.passwordResetTokens.size > 10000) {
+      const firstKey = this.passwordResetTokens.keys().next().value;
+      this.passwordResetTokens.delete(firstKey);
+    }
+
+    await this.emailService.sendEmail({
+      to: email,
+      subject: 'Password Reset Request',
+      text: `You requested a password reset. Use this token: ${token}`,
+      html: `<p>Use this token to reset your password: <strong>${token}</strong></p>`,
+    });
+
+    this.logger.log(`Password reset requested for user: ${user.id}`);
+    return { success: true, message: 'If an account exists, a reset link has been sent.' };
+  }
+
+  async confirmPasswordReset(token: string, newPassword: string) {
+    const resetData = this.passwordResetTokens.get(token);
+    if (!resetData) {
+      throw new BadRequestException('Invalid or expired reset token');
+    }
+    if (new Date() > resetData.expiresAt) {
+      this.passwordResetTokens.delete(token);
+      throw new BadRequestException('Reset token has expired');
+    }
+
+    const user = await this.userRepo.findOne({ where: { id: resetData.userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const newHash = await this.hashPassword(newPassword);
+    await this.userRepo.update(user.id, { passwordHash: newHash });
+    this.passwordResetTokens.delete(token);
+
+    // Revoke all sessions on password reset
+    await this.sessionRepo.delete({ userId: user.id });
+
+    this.logger.log(`Password reset confirmed for user: ${user.id}`);
+    return { success: true };
+  }
+
+  // ------------------------------------------------------------------
+  // Email Verification
+  // ------------------------------------------------------------------
+  private emailVerificationTokens = new Map<string, { userId: string; expiresAt: Date }>();
+
+  async verifyEmail(token: string) {
+    const verificationData = this.emailVerificationTokens.get(token);
+    if (!verificationData) {
+      throw new BadRequestException('Invalid or expired verification token');
+    }
+    if (new Date() > verificationData.expiresAt) {
+      this.emailVerificationTokens.delete(token);
+      throw new BadRequestException('Verification token has expired');
+    }
+
+    const user = await this.userRepo.findOne({ where: { id: verificationData.userId } });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    await this.userRepo.update(user.id, { isVerified: true });
+    this.emailVerificationTokens.delete(token);
+
+    this.logger.log(`Email verified for user: ${user.id}`);
+    return { success: true };
+  }
+
+  // ------------------------------------------------------------------
   // Validate User (used by LocalStrategy)
   // ------------------------------------------------------------------
   async validateUser(email: string, password: string): Promise<User | null> {
@@ -339,6 +431,116 @@ export class AuthService {
     }
 
     return user;
+  }
+
+  // ------------------------------------------------------------------
+  // User Management (admin)
+  // ------------------------------------------------------------------
+  async listUsers(tenantId: string) {
+    const users = await this.userRepo.find({
+      where: { tenantId, deletedAt: null },
+      select: [
+        'id', 'email', 'firstName', 'lastName', 'isActive', 'mfaEnabled',
+        'lastLoginAt', 'createdAt', 'updatedAt',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+
+    // Enrich with roles
+    const result = [];
+    for (const u of users) {
+      const userRoles = await this.userRoleRepo.find({
+        where: { userId: u.id, tenantId },
+        relations: ['role'],
+      });
+      result.push({
+        id: u.id,
+        email: u.email,
+        firstName: u.firstName,
+        lastName: u.lastName,
+        fullName: u.fullName,
+        roles: userRoles.map((ur) => ur.role.name),
+        isActive: u.isActive,
+        mfaEnabled: u.mfaEnabled,
+        lastLoginAt: u.lastLoginAt,
+        tenantId: u.tenantId,
+      });
+    }
+    return result;
+  }
+
+  async createUser(
+    dto: { email: string; password: string; firstName: string; lastName: string },
+    tenantId: string,
+    createdBy: string,
+  ) {
+    const existing = await this.userRepo.findOne({
+      where: { email: dto.email, deletedAt: null },
+    });
+    if (existing) {
+      throw new ConflictException('User with this email already exists');
+    }
+
+    const passwordHash = await this.hashPassword(dto.password);
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const user = this.userRepo.create({
+        tenantId,
+        email: dto.email,
+        passwordHash,
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        isVerified: true,
+        isActive: true,
+        mfaEnabled: false,
+        failedLoginAttempts: 0,
+      });
+
+      const savedUser = await queryRunner.manager.save(user);
+
+      // Assign requester role by default
+      const requesterRole = await this.roleRepo.findOne({
+        where: { name: 'requester', isSystem: true },
+      });
+      if (requesterRole) {
+        await queryRunner.manager.save(UserRole, {
+          userId: savedUser.id,
+          roleId: requesterRole.id,
+          tenantId,
+          assignedAt: new Date(),
+          assignedBy: createdBy,
+        });
+      }
+
+      await queryRunner.commitTransaction();
+      return { success: true, userId: savedUser.id };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  async updateUser(
+    id: string,
+    dto: { isActive?: boolean },
+    tenantId: string,
+  ) {
+    const user = await this.userRepo.findOne({
+      where: { id, tenantId, deletedAt: null },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (dto.isActive !== undefined) {
+      user.isActive = dto.isActive;
+      await this.userRepo.update(id, { isActive: dto.isActive });
+    }
+
+    return { success: true };
   }
 
   // ------------------------------------------------------------------

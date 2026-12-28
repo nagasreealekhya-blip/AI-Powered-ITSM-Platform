@@ -1,0 +1,16 @@
+{
+  "apps/api/src/**/*.ts": [
+    "npx eslint --fix",
+    "npx prettier --write",
+    "npx tsc --noEmit -p apps/api/tsconfig.json"
+  ],
+  "apps/web/src/**/*.{ts,tsx}": [
+    "npx eslint --fix",
+    "npx prettier --write",
+    "npx tsc --noEmit -p apps/web/tsconfig.json"
+  ],
+  "apps/ai/**/*.py": [
+    "ruff check --fix",
+    "black --format"
+  ]
+}

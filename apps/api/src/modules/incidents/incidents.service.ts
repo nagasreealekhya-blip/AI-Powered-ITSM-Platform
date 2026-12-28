@@ -28,6 +28,8 @@ import { IncidentResponseDto } from './dto/incident-response.dto';
 import { PaginatedIncidentResponseDto } from './dto/paginated-incident-response.dto';
 import { AiClientService, AITriageResult } from '../ai-client/ai-client.service';
 import { User } from '../auth/entities/user.entity';
+import { EventService, TicketCreatedEvent } from '../../events/event.service';
+import { AttachmentsService } from '../attachments/attachments.service';
 
 interface TicketFieldChange {
   field: string;
@@ -56,6 +58,8 @@ export class IncidentsService {
     private readonly userRepo: Repository<User>,
     private readonly aiClient: AiClientService,
     private readonly dataSource: DataSource,
+    private readonly eventService: EventService,
+    private readonly attachmentsService: AttachmentsService,
   ) {}
 
   // ------------------------------------------------------------------
@@ -147,6 +151,24 @@ export class IncidentsService {
         .catch((err) => {
           this.logger.warn(`AI triage call failed: ${err.message}`);
         });
+
+      // Publish ticket created event for async consumers (AI, notifications, SLA)
+      this.eventService
+        .publishTicketCreated({
+          ticketId: savedTicket.id,
+          ticketNumber: savedTicket.ticketNumber,
+          title: savedTicket.title,
+          description: savedTicket.description ?? '',
+          requesterId: savedTicket.requesterId,
+          requesterEmail: savedTicket.requester?.email ?? '',
+          categoryId: savedTicket.categoryId ?? null,
+          priorityId: savedTicket.priorityId ?? null,
+          tenantId: savedTicket.tenantId,
+          slaDueAt: savedTicket.slaDueAt?.toISOString() ?? '',
+          createdAt: savedTicket.createdAt.toISOString(),
+          source: savedTicket.source,
+        })
+        .catch((err) => this.logger.warn(`Event publish failed: ${err.message}`));
 
       return this.mapToResponse(savedTicket);
     } catch (error) {
@@ -386,7 +408,7 @@ export class IncidentsService {
   }
 
   // ------------------------------------------------------------------
-  // Upload Attachment (metadata only; file stored by controller via MinIO)
+  // Upload Attachment — streams file to MinIO + saves metadata
   // ------------------------------------------------------------------
   async uploadAttachment(
     ticketId: string,
@@ -406,18 +428,36 @@ export class IncidentsService {
       throw new BadRequestException('File exceeds 25MB limit');
     }
 
+    // Stream file to MinIO
+    const storagePath = `attachments/${ticketId}/${file.filename}`;
+    const uploadResult = await this.attachmentsService.uploadFile(
+      require('fs').createReadStream(file.path),
+      file.size,
+      storagePath,
+      file.mimetype,
+    );
+
+    // Virus scan
+    const virusStatus = await this.attachmentsService.scanForViruses(storagePath);
+
     const attachment = this.attachmentRepo.create({
       ticketId,
       uploaderId: uploader.id,
-      filename: file.filename,
+      filename: uploadResult.filename,
       originalFilename: file.originalname,
       mimeType: file.mimetype,
       sizeBytes: file.size,
-      storagePath: `attachments/${ticketId}/${file.filename}`,
-      virusScanStatus: 'clean', // In production, integrate with virus scanner
+      storagePath: uploadResult.storagePath,
+      virusScanStatus: virusStatus,
     });
 
-    return this.attachmentRepo.save(attachment);
+    const saved = await this.attachmentRepo.save(attachment);
+
+    this.logger.log(
+      `Attachment uploaded: ${saved.originalFilename} to ticket ${ticketId}`,
+    );
+
+    return saved;
   }
 
   // ------------------------------------------------------------------
