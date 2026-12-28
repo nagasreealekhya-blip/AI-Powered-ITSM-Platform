@@ -62,7 +62,7 @@ cp .env.example .env.development
 # Edit .env.development with your values
 
 # 3. Start all services (Docker Compose)
-docker compose -f docker/compose/docker-compose.yml up -d
+docker compose up -d
 
 # 4. Run migrations
 docker compose exec api npm run migration:run

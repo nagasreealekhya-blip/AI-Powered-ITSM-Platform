@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sun,
   Moon,
+  MessageCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,7 @@ import { NotificationBell } from '../incidents/NotificationBell';
 const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Incidents', href: '/incidents', icon: Ticket },
+  { name: 'AI Chatbot', href: '/chatbot', icon: MessageCircle },
   { name: 'Service Catalog', href: '/catalog', icon: FileText },
   { name: 'Knowledge Base', href: '/kb', icon: BookOpen },
   { name: 'Analytics', href: '/analytics', icon: BarChart3 },

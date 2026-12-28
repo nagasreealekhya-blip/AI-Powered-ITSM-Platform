@@ -1,13 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { useQuery } from '@tanstack/react-query';
+import { incidentsService } from '@/services';
+import { useIncidentStore } from '@/store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
-import { Ticket, Plus, Clock, AlertTriangle } from 'lucide-react';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { Ticket, Plus, Clock, AlertTriangle, Search, Filter } from 'lucide-react';
 
 const PRIORITY_BADGE: Record<string, string> = {
   'P1 - Critical': 'destructive',
@@ -27,21 +31,67 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 export function IncidentsListPage() {
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  useEffect(() => {
-    api
-      .get('/api/v1/incidents')
-      .then((res: any) => setTickets(res.data.data))
-      .catch((err: any) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
+  // --- Zustand store for UI/filter state ---
+  const filter = useIncidentStore((s) => s.filter);
+  const setFilter = useIncidentStore((s) => s.setFilter);
+  const resetFilter = useIncidentStore((s) => s.resetFilter);
+  const refreshing = useIncidentStore((s) => s.refreshing);
+  const setRefreshing = useIncidentStore((s) => s.setRefreshing);
 
-  if (loading) {
+  // --- Local UI state ---
+  const [error, setError] = useState('');
+
+  // --- TanStack Query: server state ---
+  const {
+    data: response,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['incidents', filter],
+    queryFn: () =>
+      incidentsService.list({
+        page: filter.page,
+        limit: filter.limit,
+        status: filter.status,
+        assigneeId: filter.assigneeId,
+        categoryId: filter.categoryId,
+        priorityId: filter.priorityId,
+        search: filter.search,
+        sortBy: filter.sortBy,
+        sortOrder: filter.sortOrder,
+      }),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const tickets = response?.data ?? [];
+  const meta = response?.meta;
+
+  const handleFilterChange = (key: string, value: string | undefined) => {
+    setFilter({ [key]: value } as any);
+    // Reset to page 1 when filtering
+    setFilter({ page: 1 });
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFilter({ page: 1 });
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -54,20 +104,128 @@ export function IncidentsListPage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Incident Queue</h1>
-          <p className="text-sm text-gray-500">Manage and track all incident tickets</p>
+          <p className="text-sm text-gray-500">
+            Manage and track all incident tickets
+          </p>
         </div>
         <div className="flex gap-2">
           <Button
             onClick={() => navigate('/incidents/new')}
             className="flex items-center"
           >
-            <Plus className="mr-2 h-4 w-5" />
+            <Ticket className="mr-2 h-4 w-5" />
             New Ticket
           </Button>
         </div>
       </div>
 
+      {/* Filter bar */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-4 w-4" /> Filters
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4">
+          <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-600">Search</label>
+              <Input
+                value={filter.search ?? ''}
+                onChange={(e) =>
+                  handleFilterChange('search', e.target.value || undefined)
+                }
+                placeholder="Search tickets..."
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-600">Status</label>
+              <Select
+                value={filter.status ?? ''}
+                onValueChange={(value) =>
+                  handleFilterChange('status', value || undefined)
+                }
+              >
+                <option value="">All statuses</option>
+                <option value="new">New</option>
+                <option value="assigned">Assigned</option>
+                <option value="in_progress">In Progress</option>
+                <option value="pending_user">Pending User</option>
+                <option value="resolved">Resolved</option>
+                <option value="closed">Closed</option>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-600">Priority</label>
+              <Select
+                value={filter.priorityId ?? ''}
+                onValueChange={(value) =>
+                  handleFilterChange('priorityId', value || undefined)
+                }
+              >
+                <option value="">All priorities</option>
+                <option value="P1 - Critical">P1 - Critical</option>
+                <option value="P2 - High">P2 - High</option>
+                <option value="P3 - Medium">P3 - Medium</option>
+                <option value="P4 - Low">P4 - Low</option>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-medium text-gray-600">Category</label>
+              <Select
+                value={filter.categoryId ?? ''}
+                onValueChange={(value) =>
+                  handleFilterChange('categoryId', value || undefined)
+                }
+              >
+                <option value="">All categories</option>
+                <option value="Email/Exchange">Email / Exchange</option>
+                <option value="Hardware">Hardware</option>
+                <option value="Network">Network</option>
+                <option value="Software">Software</option>
+                <option value="Access/Permissions">Access / Permissions</option>
+              </Select>
+            </div>
+            <div className="flex items-end gap-2">
+              <Button
+                type="submit"
+                onClick={handleSearch}
+                className="w-full"
+              >
+                <Search className="mr-2 h-4 w-5" />
+                Apply
+              </Button>
+              <Button
+                variant="outline"
+                onClick={resetFilter}
+                className="w-full"
+              >
+                Reset
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
       {error && <Alert variant="error">{error}</Alert>}
+
+      {/* Results count */}
+      <div className="flex items-center justify-between">
+        <span className="text-sm text-gray-500">
+          {meta ? `${meta.total} ticket${meta.total !== 1 ? 's' : ''}` : '0 tickets'}
+          {isFetching && <span className="ml-2 text-xs text-gray-400">updating…</span>}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleRefresh}
+          disabled={isFetching}
+          className="flex items-center gap-2"
+        >
+          <Clock className={`h-4 w-5 ${refreshing || isFetching ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
 
       <Card>
         <CardHeader>

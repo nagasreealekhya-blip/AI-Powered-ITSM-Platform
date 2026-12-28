@@ -34,6 +34,8 @@ import { AddCommentDto } from './dto/add-comment.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
 import { PaginatedIncidentResponseDto } from './dto/paginated-incident-response.dto';
 import { TicketComment } from './entities/ticket-comment.entity';
+import { TicketCategory } from './entities/ticket-category.entity';
+import { TicketPriority } from './entities/ticket-priority.entity';
 import { TicketAttachment } from './entities/ticket-attachment.entity';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -113,6 +115,36 @@ export class IncidentsController {
     @CurrentUser() user: User,
   ): Promise<IncidentResponseDto> {
     return this.service.update(id, dto, user);
+  }
+
+  // ------------------------------------------------------------------
+  // List Categories (dropdown lookup)
+  // ------------------------------------------------------------------
+  @Get('categories')
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('admin', 'manager', 'technician', 'requester', 'viewer')
+  @Permissions('tickets:read')
+  @ApiOperation({ summary: 'List active ticket categories for a tenant' })
+  @ApiResponse({ status: 200, type: [TicketCategory] })
+  async listCategories(
+    @CurrentUser() user: User,
+  ): Promise<TicketCategory[]> {
+    return this.service.getCategories(user.tenantId);
+  }
+
+  // ------------------------------------------------------------------
+  // List Priorities (dropdown lookup)
+  // ------------------------------------------------------------------
+  @Get('priorities')
+  @UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
+  @Roles('admin', 'manager', 'technician', 'requester', 'viewer')
+  @Permissions('tickets:read')
+  @ApiOperation({ summary: 'List active ticket priorities for a tenant' })
+  @ApiResponse({ status: 200, type: [TicketPriority] })
+  async listPriorities(
+    @CurrentUser() user: User,
+  ): Promise<TicketPriority[]> {
+    return this.service.getPriorities(user.tenantId);
   }
 
   // ------------------------------------------------------------------

@@ -527,6 +527,30 @@ export class IncidentsService {
     });
   }
 
+  // ------------------------------------------------------------------
+  // List Categories (for dropdowns)
+  // ------------------------------------------------------------------
+  async getCategories(tenantId: string): Promise<TicketCategory[]> {
+    return this.categoryRepo.find({
+      where: { tenantId, isActive: true },
+      order: { sortOrder: 'ASC', name: 'ASC' },
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // List Priorities (for dropdowns)
+  // ------------------------------------------------------------------
+  async getPriorities(tenantId: string): Promise<TicketPriority[]> {
+    return this.priorityRepo.find({
+      where: { tenantId, isActive: true },
+      order: { level: 'ASC' },
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Private Helpers
+  // ------------------------------------------------------------------
+
   private mapToResponse(ticket: Ticket): IncidentResponseDto {
     return {
       id: ticket.id,

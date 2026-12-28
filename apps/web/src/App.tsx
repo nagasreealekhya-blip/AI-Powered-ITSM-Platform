@@ -11,6 +11,7 @@ import { IncidentDetailPage } from '@/pages/incidents/Detail';
 import { IncidentsCreatePage } from '@/pages/incidents/Create';
 import { IncidentEditPage } from '@/pages/incidents/Edit';
 import { ErrorBoundary } from '@/components/incidents/ErrorBoundary';
+import { ChatbotPage } from '@/pages/chatbot/Page';
 import { CatalogPage } from '@/pages/catalog/Page';
 import { KbPage } from '@/pages/kb/Page';
 import { AnalyticsPage } from '@/pages/analytics/Page';
@@ -93,6 +94,7 @@ export default function App() {
               <Route path="/incidents/new" element={<IncidentsCreatePage />} />
               <Route path="/incidents/:id" element={<IncidentDetailPage />} />
               <Route path="/incidents/:id/edit" element={<IncidentEditPage />} />
+              <Route path="/chatbot" element={<ChatbotPage />} />
               <Route path="/catalog" element={<CatalogPage />} />
               <Route path="/kb" element={<KbPage />} />
               <Route path="/analytics" element={<RequireRole roles={['admin', 'manager', 'technician', 'viewer']}><AnalyticsPage /></RequireRole>} />
