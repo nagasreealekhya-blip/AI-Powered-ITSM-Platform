@@ -1,0 +1,7 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: itsm-ai
+  namespace: itsm
+spec:
+  replicas: 1

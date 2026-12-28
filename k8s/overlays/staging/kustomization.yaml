@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+bases:
+  - ../../base
+
+images:
+  - name: ghcr.io/itsm-platform/itsm-api
+    newTag: staging-latest
+  - name: ghcr.io/itsm-platform/itsm-ai
+    newTag: staging-latest
+  - name: ghcr.io/itsm-platform/itsm-web
+    newTag: staging-latest
+
+commonLabels:
+  environment: staging
+
+patchesStrategicMerge:
+  - api-replicas.yaml
+  - ai-replicas.yaml
+  - web-replicas.yaml

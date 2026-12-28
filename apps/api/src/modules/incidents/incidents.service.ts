@@ -1,0 +1,518 @@
+/**
+ * IncidentsService — core incident management business logic.
+ * Handles ticket lifecycle, SLA clock, AI triage integration, audit trail.
+ */
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+  Logger,
+  Inject,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { Ticket } from './entities/ticket.entity';
+import { TicketRepository } from './repositories/ticket.repository';
+import { TicketPriority } from './entities/ticket-priority.entity';
+import { TicketCategory } from './entities/ticket-category.entity';
+import { TicketComment } from './entities/ticket-comment.entity';
+import { TicketAttachment } from './entities/ticket-attachment.entity';
+import { TicketAudit } from './entities/ticket-audit.entity';
+import { TICKET_STATUS_TRANSITIONS } from './enums/ticket-status.enum';
+import { CreateIncidentDto } from './dto/create-incident.dto';
+import { UpdateIncidentDto, TicketStatus } from './dto/update-incident.dto';
+import { ListIncidentsDto } from './dto/list-incidents.dto';
+import { AddCommentDto } from './dto/add-comment.dto';
+import { IncidentResponseDto } from './dto/incident-response.dto';
+import { PaginatedIncidentResponseDto } from './dto/paginated-incident-response.dto';
+import { AiClientService, AITriageResult } from '../ai-client/ai-client.service';
+import { User } from '../auth/entities/user.entity';
+
+interface TicketFieldChange {
+  field: string;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+@Injectable()
+export class IncidentsService {
+  private readonly logger = new Logger(IncidentsService.name);
+
+  constructor(
+    @InjectRepository(Ticket)
+    private readonly ticketRepo: TicketRepository,
+    @InjectRepository(TicketPriority)
+    private readonly priorityRepo: Repository<TicketPriority>,
+    @InjectRepository(TicketCategory)
+    private readonly categoryRepo: Repository<TicketCategory>,
+    @InjectRepository(TicketComment)
+    private readonly commentRepo: Repository<TicketComment>,
+    @InjectRepository(TicketAttachment)
+    private readonly attachmentRepo: Repository<TicketAttachment>,
+    @InjectRepository(TicketAudit)
+    private readonly auditRepo: Repository<TicketAudit>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    private readonly aiClient: AiClientService,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  // ------------------------------------------------------------------
+  // Create Ticket
+  // ------------------------------------------------------------------
+  async create(dto: CreateIncidentDto, requester: User): Promise<IncidentResponseDto> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // Resolve priority (default P3 if not specified)
+      let priority = null;
+      if (dto.priorityId) {
+        priority = await this.priorityRepo.findOne({
+          where: { id: dto.priorityId, tenantId: requester.tenantId },
+        });
+      }
+      if (!priority) {
+        priority = await this.priorityRepo.findOne({
+          where: { name: 'P3 - Medium', tenantId: requester.tenantId },
+        });
+      }
+
+      // Resolve category
+      let category = null;
+      if (dto.categoryId) {
+        category = await this.categoryRepo.findOne({
+          where: { id: dto.categoryId, tenantId: requester.tenantId },
+        });
+      }
+
+      // Generate ticket number
+      const ticketNumber = await this.ticketRepo.generateTicketNumber(
+        requester.tenantId,
+      );
+
+      // Calculate SLA due date
+      const slaDueAt = this.calculateSlaDueDate(priority);
+
+      // Create ticket
+      const ticket = this.ticketRepo.create({
+        tenantId: requester.tenantId,
+        ticketNumber,
+        title: dto.title,
+        description: dto.description,
+        requesterId: requester.id,
+        categoryId: category?.id ?? null,
+        priorityId: priority?.id ?? null,
+        status: TicketStatus.NEW,
+        source: dto.source ?? 'portal',
+        slaDueAt,
+        aiConfidence: {},
+        aiRequiresConfirmation: true,
+      });
+
+      const savedTicket = await queryRunner.manager.save(ticket);
+
+      // Audit: ticket created
+      await this.auditChange(
+        queryRunner,
+        savedTicket.id,
+        null,
+        'status',
+        null,
+        TicketStatus.NEW,
+        requester.id,
+      );
+
+      await queryRunner.commitTransaction();
+
+      this.logger.log(
+        `Ticket created: ${savedTicket.ticketNumber} by ${requester.email}`,
+      );
+
+      // Trigger AI triage asynchronously (fire and forget)
+      this.aiClient
+        .triage(
+          savedTicket.id,
+          dto.title,
+          dto.description,
+          requester.tenantId,
+        )
+        .then((result: AITriageResult) => {
+          this.applyAiSuggestions(savedTicket.id, result).catch((err) =>
+            this.logger.error(`AI triage apply failed: ${err.message}`),
+          );
+        })
+        .catch((err) => {
+          this.logger.warn(`AI triage call failed: ${err.message}`);
+        });
+
+      return this.mapToResponse(savedTicket);
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // List Tickets
+  // ------------------------------------------------------------------
+  async list(
+    dto: ListIncidentsDto,
+    user: User,
+  ): Promise<PaginatedIncidentResponseDto> {
+    // RBAC: requester only sees their own tickets unless they have global read
+    const isRequester = user.roles?.includes('requester');
+    const hasGlobalRead = user.permissions?.includes('tickets:read');
+
+    let assigneeFilter: string | undefined;
+    if (isRequester && !hasGlobalRead) {
+      assigneeFilter = user.id; // requester sees own tickets only
+    }
+
+    const result = await this.ticketRepo.findByTenant(user.tenantId, {
+      page: dto.page,
+      limit: dto.limit,
+      status: dto.status,
+      assigneeId: assigneeFilter ?? dto.assigneeId,
+      categoryId: dto.categoryId,
+      priorityId: dto.priorityId,
+      search: dto.search,
+      sortBy: dto.sortBy,
+      sortOrder: dto.sortOrder,
+    });
+
+    // Enrich with AI suggestion flags
+    const data = result.data.map((ticket) => this.mapToResponse(ticket));
+
+    return {
+      data,
+      meta: result.meta,
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // Get Ticket by ID
+  // ------------------------------------------------------------------
+  async findOne(id: string, user: User): Promise<IncidentResponseDto> {
+    const ticket = await this.ticketRepo.findOne({
+      where: { id, deletedAt: null },
+      relations: ['priority', 'category', 'assignee', 'requester', 'comments', 'attachments', 'audit'],
+    });
+
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    // RBAC: requester can only view their own tickets unless global read
+    const isRequester = user.roles?.includes('requester');
+    const hasGlobalRead = user.permissions?.includes('tickets:read');
+    if (isRequester && !hasGlobalRead && ticket.requesterId !== user.id) {
+      throw new ForbiddenException('You can only view your own tickets');
+    }
+
+    return this.mapToResponse(ticket);
+  }
+
+  // ------------------------------------------------------------------
+  // Update Ticket
+  // ------------------------------------------------------------------
+  async update(
+    id: string,
+    dto: UpdateIncidentDto,
+    user: User,
+  ): Promise<IncidentResponseDto> {
+    const ticket = await this.ticketRepo.findOne({
+      where: { id, deletedAt: null },
+    });
+
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    // RBAC: technicians can only update assigned tickets; requesters cannot update
+    const isRequester = user.roles?.includes('requester');
+    if (isRequester) {
+      throw new ForbiddenException('Requesters cannot update tickets');
+    }
+
+    const isAssignee = ticket.assigneeId === user.id;
+    const canUpdateAll = user.permissions?.includes('tickets:update');
+    if (!canUpdateAll && !isAssignee) {
+      throw new ForbiddenException('You can only update tickets assigned to you');
+    }
+
+    const changes: TicketFieldChange[] = [];
+
+    // Track status changes
+    if (dto.status && dto.status !== ticket.status) {
+      this.validateStatusTransition(ticket.status, dto.status);
+      changes.push({
+        field: 'status',
+        oldValue: ticket.status,
+        newValue: dto.status,
+      });
+    }
+
+    // Track assignee changes
+    if (dto.assigneeId && dto.assigneeId !== ticket.assigneeId) {
+      changes.push({
+        field: 'assigneeId',
+        oldValue: ticket.assigneeId,
+        newValue: dto.assigneeId,
+      });
+    }
+
+    // Track category changes
+    if (dto.categoryId && dto.categoryId !== ticket.categoryId) {
+      changes.push({
+        field: 'categoryId',
+        oldValue: ticket.categoryId,
+        newValue: dto.categoryId,
+      });
+    }
+
+    // Track priority changes
+    if (dto.priorityId && dto.priorityId !== ticket.priorityId) {
+      changes.push({
+        field: 'priorityId',
+        oldValue: ticket.priorityId,
+        newValue: dto.priorityId,
+      });
+    }
+
+    // Apply updates
+    const updateData: Record<string, unknown> = {};
+    if (dto.status) {
+      updateData.status = dto.status;
+      if (dto.status === TicketStatus.RESOLVED) {
+        updateData.resolvedAt = new Date();
+      }
+      if (dto.status === TicketStatus.CLOSED) {
+        updateData.closedAt = new Date();
+      }
+      if (dto.status === TicketStatus.REOPENED) {
+        updateData.resolvedAt = null;
+        updateData.closedAt = null;
+        updateData.slaBreachedAt = null;
+      }
+    }
+    if (dto.assigneeId) updateData.assigneeId = dto.assigneeId;
+    if (dto.categoryId) updateData.categoryId = dto.categoryId;
+    if (dto.priorityId) {
+      updateData.priorityId = dto.priorityId;
+      // Recalculate SLA due date on priority change
+      const priority = await this.priorityRepo.findOne({
+        where: { id: dto.priorityId, tenantId: ticket.tenantId },
+      });
+      if (priority) {
+        updateData.slaDueAt = this.calculateSlaDueDate(priority, ticket.createdAt);
+      }
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      await queryRunner.manager.update(Ticket, id, updateData);
+
+      // Audit each change
+      for (const change of changes) {
+        await this.auditChange(
+          queryRunner,
+          id,
+          change.field,
+          change.oldValue,
+          change.newValue,
+          user.id,
+          dto.reason,
+        );
+      }
+
+      await queryRunner.commitTransaction();
+
+      const updated = await this.ticketRepo.findOne({
+        where: { id, deletedAt: null },
+        relations: ['priority', 'category', 'assignee', 'requester'],
+      });
+
+      return this.mapToResponse(updated!);
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Add Comment
+  // ------------------------------------------------------------------
+  async addComment(
+    ticketId: string,
+    dto: AddCommentDto,
+    author: User,
+  ): Promise<TicketComment> {
+    const ticket = await this.ticketRepo.findOne({
+      where: { id: ticketId, deletedAt: null },
+    });
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    // Requesters cannot add internal notes
+    if (dto.isInternal && author.roles?.includes('requester')) {
+      throw new ForbiddenException('Requesters cannot add internal notes');
+    }
+
+    const comment = this.commentRepo.create({
+      ticketId,
+      authorId: author.id,
+      body: dto.body,
+      isInternal: dto.isInternal ?? false,
+    });
+
+    const saved = await this.commentRepo.save(comment);
+
+    // SLA: customer reply pauses SLA clock
+    if (!dto.isInternal && ticket.status === TicketStatus.PENDING_USER) {
+      await this.ticketRepo.update(ticketId, {
+        status: TicketStatus.IN_PROGRESS,
+        slaPausedAt: null,
+      });
+    }
+
+    return saved;
+  }
+
+  // ------------------------------------------------------------------
+  // Upload Attachment (metadata only; file stored by controller via MinIO)
+  // ------------------------------------------------------------------
+  async uploadAttachment(
+    ticketId: string,
+    file: Express.Multer.File,
+    uploader: User,
+  ): Promise<TicketAttachment> {
+    const ticket = await this.ticketRepo.findOne({
+      where: { id: ticketId, deletedAt: null },
+    });
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    // Max 25MB
+    const maxSize = 25 * 1024 * 1024;
+    if (file.size > maxSize) {
+      throw new BadRequestException('File exceeds 25MB limit');
+    }
+
+    const attachment = this.attachmentRepo.create({
+      ticketId,
+      uploaderId: uploader.id,
+      filename: file.filename,
+      originalFilename: file.originalname,
+      mimeType: file.mimetype,
+      sizeBytes: file.size,
+      storagePath: `attachments/${ticketId}/${file.filename}`,
+      virusScanStatus: 'clean', // In production, integrate with virus scanner
+    });
+
+    return this.attachmentRepo.save(attachment);
+  }
+
+  // ------------------------------------------------------------------
+  // Apply AI Suggestions (called after AI triage completes)
+  // ------------------------------------------------------------------
+  private async applyAiSuggestions(
+    ticketId: string,
+    result: AITriageResult,
+  ): Promise<void> {
+    const updates: Record<string, unknown> = {
+      aiConfidence: result.suggestions.confidence,
+      aiRequiresConfirmation: result.requiresConfirmation,
+    };
+
+    // Only auto-apply if confidence is above threshold and not fallback
+    if (!result.fallback && !result.requiresConfirmation) {
+      if (result.suggestions.categoryId) updates.categoryId = result.suggestions.categoryId;
+      if (result.suggestions.priorityId) updates.priorityId = result.suggestions.priorityId;
+      if (result.suggestions.assigneeId) updates.assigneeId = result.suggestions.assigneeId;
+    }
+
+    await this.ticketRepo.update(ticketId, updates);
+  }
+
+  // ------------------------------------------------------------------
+  // Private Helpers
+  // ------------------------------------------------------------------
+  private calculateSlaDueDate(
+    priority: TicketPriority | null,
+    fromDate: Date = new Date(),
+  ): Date {
+    if (!priority) return fromDate;
+    return new Date(
+      fromDate.getTime() + priority.slaResolutionMinutes * 60 * 1000,
+    );
+  }
+
+  private validateStatusTransition(
+    from: TicketStatus,
+    to: TicketStatus,
+  ): void {
+    const allowed = TICKET_STATUS_TRANSITIONS[from];
+    if (!allowed || !allowed.includes(to)) {
+      throw new BadRequestException(
+        `Invalid status transition from ${from} to ${to}`,
+      );
+    }
+  }
+
+  private async auditChange(
+    queryRunner: any,
+    ticketId: string,
+    field: string,
+    oldValue: unknown,
+    newValue: unknown,
+    changedBy: string,
+    reason?: string,
+  ): Promise<void> {
+    await queryRunner.manager.save(TicketAudit, {
+      ticketId,
+      changedBy,
+      changedAt: new Date(),
+      field,
+      oldValue: oldValue !== null ? oldValue : null,
+      newValue,
+      reason,
+    });
+  }
+
+  private mapToResponse(ticket: Ticket): IncidentResponseDto {
+    return {
+      id: ticket.id,
+      ticketNumber: ticket.ticketNumber,
+      title: ticket.title,
+      description: ticket.description ?? '',
+      status: ticket.status,
+      priority: ticket.priority
+        ? { id: ticket.priority.id, name: ticket.priority.name, level: ticket.priority.level }
+        : { id: null, name: null, level: null },
+      category: ticket.category
+        ? { id: ticket.category.id, name: ticket.category.name }
+        : { id: null, name: null },
+      requester: {
+        id: ticket.requester?.id ?? '',
+        name: ticket.requester?.fullName ?? 'Unknown',
+      },
+      assignee: ticket.assignee
+        ? { id: ticket.assignee.id, name: ticket.assignee.fullName }
+        : null,
+      aiSuggestions: ticket.aiConfidence,
+      aiRequiresConfirmation: ticket.aiRequiresConfirmation,
+      slaDueAt: ticket.slaDueAt?.toISOString() ?? '',
+      slaBreached: ticket.isSlaBreached,
+      createdAt: ticket.createdAt.toISOString(),
+      updatedAt: ticket.updatedAt.toISOString(),
+    };
+  }
+}

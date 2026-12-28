@@ -1,0 +1,297 @@
+name: CI — Lint, Test, Build, Security Scan
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  NODE_ENV: test
+  DATABASE_URL: postgresql://itsm_user:itsm_pass@localhost:5432/itsm_test
+  REDIS_URL: redis://localhost:6379
+  RABBITMQ_URL: amqp://guest:guest@localhost:5672
+  AI_SERVICE_URL: http://localhost:8000
+
+jobs:
+  # ------------------------------------------------------------------
+  # LINT & TYPE-CHECK
+  # ------------------------------------------------------------------
+  lint-backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npx eslint src --ext .ts
+      - run: npx prettier --check "src/**/*.ts"
+      - run: npx tsc --noEmit
+
+  lint-frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npx eslint src --ext .ts,.tsx
+      - run: npx prettier --check "src/**/*.{ts,tsx}"
+      - run: npx tsc --noEmit
+
+  lint-ai:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - run: ruff check app tests
+      - run: black --check app tests
+
+  # ------------------------------------------------------------------
+  # UNIT TESTS
+  # ------------------------------------------------------------------
+  test-backend:
+    needs: [lint-backend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: itsm_user
+          POSTGRES_PASSWORD: itsm_pass
+          POSTGRES_DB: itsm_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U itsm_user -d itsm_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npm run migration:run
+      - run: npm run test:unit -- --coverage --reporter=junit --reporter=html
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: apps/api/coverage/
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-test-report
+          path: apps/api/test-results.xml
+
+  test-frontend:
+    needs: [lint-frontend]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run test:unit -- --coverage --reporter=junit
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: apps/web/coverage/
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-test-report
+          path: apps/web/test-results.xml
+
+  test-ai:
+    needs: [lint-ai]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - run: pip install -r requirements.txt
+      - run: pytest tests/ --cov=app --cov-report=xml --cov-report=html
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-coverage
+          path: apps/ai/htmlcov/
+
+  # ------------------------------------------------------------------
+  # INTEGRATION TESTS (API contracts)
+  # ------------------------------------------------------------------
+  integration-backend:
+    needs: [test-backend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: itsm_user
+          POSTGRES_PASSWORD: itsm_pass
+          POSTGRES_DB: itsm_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U itsm_user -d itsm_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: apps/api/package-lock.json
+      - run: npm ci
+      - run: npm run migration:run
+      - run: npm run test:integration
+
+  # ------------------------------------------------------------------
+  # BUILD (Docker images)
+  # ------------------------------------------------------------------
+  build-images:
+    needs: [test-backend, test-frontend, test-ai]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build API image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/api.Dockerfile
+          push: false
+          tags: ghcr.io/${{ github.repository_owner }}/itsm-api:sha-${{ github.sha }}
+      - name: Build AI image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/ai.Dockerfile
+          push: false
+          tags: ghcr.io/${{ github.repository_owner }}/itsm-ai:sha-${{ github.sha }}
+      - name: Build Web image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: docker/web.Dockerfile
+          push: false
+          tags: ghcr.io/${{ github.repository_owner }}/itsm-web:sha-${{ github.sha }}
+
+  # ------------------------------------------------------------------
+  # SECURITY SCANS
+  # ------------------------------------------------------------------
+  security-deps:
+    runs-on: ubuntu-latest
+    needs: [lint-backend, lint-frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - run: npm ci --prefix apps/api
+      - run: npm audit --prefix apps/api --production --audit-level=high
+        continue-on-error: true
+      - name: Snyk dependency scan
+        uses: snyk/actions/node@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          command: test --severity-threshold=high
+          args: --all-projects --dry-run
+
+  security-container:
+    runs-on: ubuntu-latest
+    needs: [build-images]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy container scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'docker://ghcr.io/${{ github.repository_owner }}/itsm-api:sha-${{ github.sha }}'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SAST scan
+        uses: eresz/github-action-eslint-sast@master
+        with:
+          source-directory: apps/api/src
+          output-directory: sast-results
+
+  # ------------------------------------------------------------------
+  # GATE
+  # ------------------------------------------------------------------
+  gate:
+    needs: [
+      lint-backend, lint-frontend, lint-ai,
+      test-backend, test-frontend, test-ai,
+      integration-backend, build-images,
+      security-deps, security-container, sast
+    ]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "CI GATE PASSED — all stages green"

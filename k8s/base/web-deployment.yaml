@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: itsm-web
+  namespace: itsm
+  labels:
+    app: itsm-web
+    component: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: itsm-web
+  template:
+    metadata:
+      labels:
+        app: itsm-web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/itsm-platform/itsm-web:sha-{{GIT_SHA}}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+          env:
+            - name: VITE_API_URL
+              value: "http://itsm-api:3000"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 101
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: itsm-web
+  namespace: itsm
+  labels:
+    app: itsm-web
+spec:
+  selector:
+    app: itsm-web
+  ports:
+    - port: 80
+      targetPort: 80
+      protocol: TCP
+  type: ClusterIP

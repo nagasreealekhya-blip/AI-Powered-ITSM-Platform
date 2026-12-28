@@ -1,0 +1,7 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: itsm-web
+  namespace: itsm
+spec:
+  replicas: 3

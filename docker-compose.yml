@@ -1,0 +1,250 @@
+# =============================================================================
+# AI-Powered ITSM Platform — Root Docker Compose
+# Local development stack. Run: docker compose up -d
+# =============================================================================
+
+services:
+  # ---------------------------------------------------------------------------
+  # DATABASE — PostgreSQL 15
+  # ---------------------------------------------------------------------------
+  db:
+    image: postgres:15-alpine
+    container_name: itsm-db
+    environment:
+      POSTGRES_USER: itsm_user
+      POSTGRES_PASSWORD: itsm_pass
+      POSTGRES_DB: itsm_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itsm_user -d itsm_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # CACHE & SESSIONS — Redis 7
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: itsm-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # MESSAGE QUEUE — RabbitMQ 3
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: itsm-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # OBJECT STORAGE — MinIO (S3-compatible)
+  # ---------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: itsm-minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # BACKEND API — NestJS (TypeScript)
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    container_name: itsm-api
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://itsm_user:itsm_pass@db:5432/itsm_db
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: itsm-attachments
+      MINIO_USE_SSL: "false"
+      JWT_ACCESS_SECRET: dev-access-secret-change-in-production-min-32-chars
+      JWT_REFRESH_SECRET: dev-refresh-secret-change-in-production-min-32-chars
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+      AI_SERVICE_URL: http://ai:8000
+      AI_ENABLE_LLM: "false"
+      AI_TRIAGE_CONFIDENCE_THRESHOLD: 0.7
+      AI_PRIORITY_CONFIDENCE_THRESHOLD: 0.7
+      AI_ASSIGNMENT_CONFIDENCE_THRESHOLD: 0.7
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_FROM: noreply@itsm.local
+      CORS_ORIGINS: http://localhost:5173
+      TENANT_ISOLATION_ENABLED: "true"
+      LOG_LEVEL: debug
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/api:/usr/src/app
+      - /usr/src/app/node_modules
+    command: npm run start:dev
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # AI SERVICE — FastAPI (Python)
+  # ---------------------------------------------------------------------------
+  ai:
+    build:
+      context: .
+      dockerfile: docker/ai.Dockerfile
+    container_name: itsm-ai
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql://itsm_user:itsm_pass@db:5432/itsm_db
+      REDIS_URL: redis://redis:6379
+      AI_ENABLE_LLM: "false"
+      MODEL_PATH: /app/models
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/ai:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # FRONTEND — React + Vite
+  # ---------------------------------------------------------------------------
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    container_name: itsm-web
+    depends_on:
+      - api
+    environment:
+      VITE_API_URL: http://localhost:3000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./apps/web:/usr/src/app
+      - /usr/src/app/node_modules
+    command: npm run dev -- --host
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # OBSERVABILITY — Prometheus
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: itsm-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.console.libraries=/etc/prometheus/console_libraries
+      - --web.console.templates=/etc/prometheus/consoles
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # OBSERVABILITY — Grafana
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:latest
+    container_name: itsm-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - itsm-net
+
+  # ---------------------------------------------------------------------------
+  # OBSERVABILITY — Loki (logs)
+  # ---------------------------------------------------------------------------
+  loki:
+    image: grafana/loki:latest
+    container_name: itsm-loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - itsm-net
+
+# -----------------------------------------------------------------------------
+# VOLUMES
+# -----------------------------------------------------------------------------
+volumes:
+  postgres_data:
+  redis_data:
+  rabbitmq_data:
+  minio_data:
+  prometheus_data:
+  grafana_data:
+
+# -----------------------------------------------------------------------------
+# NETWORKS
+# -----------------------------------------------------------------------------
+networks:
+  itsm-net:
+    driver: bridge

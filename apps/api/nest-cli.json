@@ -1,0 +1,8 @@
+{
+  "collection": "@nestjs/schematics",
+  "tsconfig": "tsconfig.json",
+  "language": "ts",
+  "generatorOptions": {
+    "component": "flat"
+  }
+}

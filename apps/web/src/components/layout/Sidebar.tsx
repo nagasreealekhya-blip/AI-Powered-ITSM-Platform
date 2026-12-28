@@ -1,0 +1,120 @@
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  Ticket,
+  Users,
+  Settings,
+  ShieldAlert,
+  BarChart3,
+  FileText,
+  Clock,
+  Menu,
+  X,
+  Logout,
+  BookOpen,
+  Bell,
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { cn } from '@/lib/utils';
+
+const navItems = [
+  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Incidents', href: '/incidents', icon: Ticket },
+  { name: 'Service Catalog', href: '/catalog', icon: FileText },
+  { name: 'Knowledge Base', href: '/kb', icon: BookOpen },
+  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { name: 'Problems', href: '/problems', icon: ShieldAlert },
+  { name: 'Changes', href: '/changes', icon: Clock },
+  { name: 'Notifications', href: '/notifications', icon: Bell },
+  { name: 'Settings', href: '/settings', icon: Settings },
+];
+
+const roleMenuItems = {
+  admin: [
+    { name: 'Users', href: '/admin/users', icon: Users },
+    { name: 'Roles', href: '/admin/roles', icon: ShieldAlert },
+  ],
+  manager: [
+    { name: 'SLA Policies', href: '/admin/sla', icon: ShieldAlert },
+    { name: 'Catalog', href: '/admin/catalog', icon: FileText },
+  ],
+};
+
+export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  return (
+    <aside
+      className={cn(
+        'fixed left-0 top-0 z-50 h-full w-64 bg-white border-r border-gray-200 transform transition-transform duration-300',
+        isOpen ? 'translate-x-0' : '-translate-x-full',
+      )}
+    >
+      <div className="flex items-center justify-between h-12 px-4">
+        <span className="font-bold text-xl tracking-tight text-blue-700">ITSM</span>
+        <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
+      <nav className="mt-4 space-y-1 px-3">
+        {navItems.map((item) => {
+          const isActive = location.pathname === item.href;
+          return (
+            <Link
+              key={item.name}
+              to={item.href}
+              className={cn(
+                'flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                isActive
+                  ? 'bg-blue-50 text-blue-600'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900',
+              )}
+            >
+              <item.icon className="mr-3 h-4 w-5" />
+              {item.name}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-100">
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => navigate('/login')}
+          className="w-full"
+        >
+          <Logout className="mr-2 h-4 w-5" />
+          Sign out
+        </Button>
+      </div>
+    </aside>
+  );
+}
+
+export function Navbar({ isSidebarOpen, setIsSidebarOpen }: { isSidebarOpen: boolean; setIsSidebarOpen: (v: boolean) => void }) {
+  return (
+    <nav className="sticky top-0 z-40 flex h-12 items-center justify-between px-4 border-b border-gray-200 bg-white">
+      <div className="flex items-center gap-4">
+        <button
+          onClick={() => setIsSidebarOpen(true)}
+          className="text-gray-400 hover:text-gray-600 md:hidden"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+        <span className="font-semibold text-gray-700 hidden md:block">ITSM Platform</span>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <span className="hidden sm:block text-sm text-gray-600">Welcome back</span>
+        <div className="flex items-center gap-2 pl-2 border-l border-gray-200">
+          <span className="hidden sm:block text-sm font-medium text-gray-900">Jordan Reyes</span>
+          <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-medium text-sm">JR</div>
+        </div>
+      </div>
+    </nav>
+  );
+}
+

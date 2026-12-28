@@ -1,0 +1,83 @@
+# =============================================================================
+# AI-Powered ITSM Platform — .gitignore
+# =============================================================================
+
+# --- Environment & secrets (NEVER commit real .env files) ---
+.env
+.env.development
+.env.staging
+.env.production
+.env.local
+*.env
+
+# --- Dependencies ---
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+
+# --- Build outputs ---
+dist/
+build/
+*.tsbuildinfo
+next/
+out/
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Thumbs
+Thumbs.db
+
+# --- Docker ---
+.dockerignore
+
+# --- Logs ---
+logs/
+*.log
+npm-debug.log*
+
+# --- Runtime / local data ---
+uploads/
+attachments/
+*.sqlite
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Testing coverage ---
+coverage/
+lcov-report/
+*.lcov
+
+# --- Misc ---
+tmp/
+temp/
+*.tar.gz
+*.zip

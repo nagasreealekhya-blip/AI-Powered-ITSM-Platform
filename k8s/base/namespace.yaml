@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: itsm
+  labels:
+    name: itsm
+    environment: production
+    managed-by: kustomize
+
+---
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: itsm-api
+  namespace: itsm
+  labels:
+    app: itsm-api
+
+---
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: itsm-ai
+  namespace: itsm
+  labels:
+    app: itsm-ai
