@@ -11,7 +11,7 @@ export class RolesGuard implements CanActivate {
     if (!roles) return true;
 
     const user = context.switchToHttp().getRequest().user;
-    const hasRole = roles.some((role) => (user?.roles as string[]).includes(role));
+    const hasRole = roles.some((role) => (user?.roles as string[] ?? []).includes(role));
     if (!hasRole) {
       throw new ForbiddenException('Insufficient role for this action');
     }

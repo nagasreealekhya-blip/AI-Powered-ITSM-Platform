@@ -458,7 +458,7 @@ export class AnalyticsService {
   // ------------------------------------------------------------------
   async runScheduledReports(): Promise<{ run: number; skipped: number }> {
     const now = new Date();
-    const reports = await this.reportRepo.findActiveDueForRun(now);
+    const reports = await this.reportRepo.findActiveDueForRun();
 
     let runCount = 0;
     let skippedCount = 0;

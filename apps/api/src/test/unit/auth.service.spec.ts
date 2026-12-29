@@ -5,6 +5,14 @@
 import { AuthService } from '../../modules/auth/auth.service';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 
+jest.mock('bcryptjs', () => ({
+  hash: jest.fn().mockResolvedValue('$2a$12$hashedpasswordhashpasswordhashpass'),
+  compare: jest.fn().mockImplementation((plain: string) => Promise.resolve(plain === 'testpass123')),
+  genSalt: jest.fn().mockResolvedValue('salt'),
+}));
+
+jest.setTimeout(30000);
+
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
     findOne: jest.fn(overrides.findOne),

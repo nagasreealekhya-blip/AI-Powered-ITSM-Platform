@@ -5,6 +5,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Problem } from './problem.entity';
 import { Ticket } from '../../incidents/entities/ticket.entity';
+import { User } from '../../auth/entities/user.entity';
 
 @Entity('problem_incident_links')
 export class ProblemIncidentLink {
