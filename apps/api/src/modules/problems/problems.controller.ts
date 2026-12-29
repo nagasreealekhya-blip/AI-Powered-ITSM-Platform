@@ -15,12 +15,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ProblemService } from './services/problem.service';
 import { CreateProblemDto } from './dto/create-problem.dto';
 import { UpdateProblemDto } from './dto/update-problem.dto';
@@ -52,7 +47,7 @@ export class ProblemsController {
   @ApiResponse({ status: 201, type: ProblemResponseDto })
   async create(
     @Body() dto: CreateProblemDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ProblemResponseDto> {
     return this.service.create(dto, user);
   }
@@ -75,7 +70,7 @@ export class ProblemsController {
       severity?: string;
       search?: string;
     },
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ) {
     return this.service.list(query, user);
   }
@@ -89,10 +84,7 @@ export class ProblemsController {
   @Permissions('problems:read')
   @ApiOperation({ summary: 'Get problem by ID with linked incidents' })
   @ApiResponse({ status: 200, type: ProblemResponseDto })
-  async findOne(
-    @Param('id') id: string,
-    @CurrentUser() user: User,
-  ): Promise<ProblemResponseDto> {
+  async findOne(@Param('id') id: string, @CurrentUser() user: User): Promise<ProblemResponseDto> {
     return this.service.findOne(id, user);
   }
 
@@ -108,7 +100,7 @@ export class ProblemsController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateProblemDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ProblemResponseDto> {
     return this.service.update(id, dto, user);
   }
@@ -126,7 +118,7 @@ export class ProblemsController {
   async linkIncident(
     @Param('id') id: string,
     @Body() dto: LinkIncidentDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean; linkId: string }> {
     return this.service.linkIncident(id, dto, user);
   }
@@ -144,7 +136,7 @@ export class ProblemsController {
   async unlinkIncident(
     @Param('id') id: string,
     @Param('incidentId') incidentId: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.unlinkIncident(id, incidentId, user);
   }
@@ -175,7 +167,7 @@ export class ProblemsController {
   async convertToKnownError(
     @Param('id') id: string,
     @Body() body: { errorSummary: string; kbArticleId?: string },
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean; knownErrorId: string }> {
     return this.service.convertToKnownError(id, body, user);
   }

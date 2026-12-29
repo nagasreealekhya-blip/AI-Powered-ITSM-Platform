@@ -11,10 +11,24 @@ export enum ServiceRequestStatus {
   CANCELLED = 'cancelled',
 }
 
-export const SERVICE_REQUEST_STATUS_TRANSITIONS: Record<ServiceRequestStatus, ServiceRequestStatus[]> = {
-  [ServiceRequestStatus.SUBMITTED]: [ServiceRequestStatus.APPROVED, ServiceRequestStatus.REJECTED, ServiceRequestStatus.CANCELLED],
-  [ServiceRequestStatus.APPROVED]: [ServiceRequestStatus.IN_FULFILLMENT, ServiceRequestStatus.REJECTED, ServiceRequestStatus.CANCELLED],
-  [ServiceRequestStatus.IN_FULFILLMENT]: [ServiceRequestStatus.COMPLETED, ServiceRequestStatus.CANCELLED],
+export const SERVICE_REQUEST_STATUS_TRANSITIONS: Record<
+  ServiceRequestStatus,
+  ServiceRequestStatus[]
+> = {
+  [ServiceRequestStatus.SUBMITTED]: [
+    ServiceRequestStatus.APPROVED,
+    ServiceRequestStatus.REJECTED,
+    ServiceRequestStatus.CANCELLED,
+  ],
+  [ServiceRequestStatus.APPROVED]: [
+    ServiceRequestStatus.IN_FULFILLMENT,
+    ServiceRequestStatus.REJECTED,
+    ServiceRequestStatus.CANCELLED,
+  ],
+  [ServiceRequestStatus.IN_FULFILLMENT]: [
+    ServiceRequestStatus.COMPLETED,
+    ServiceRequestStatus.CANCELLED,
+  ],
   [ServiceRequestStatus.REJECTED]: [],
   [ServiceRequestStatus.COMPLETED]: [],
   [ServiceRequestStatus.CANCELLED]: [],

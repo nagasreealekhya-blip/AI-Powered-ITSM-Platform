@@ -513,7 +513,6 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       CREATE INDEX idx_webhook_endpoints_tenant ON webhook_endpoints(tenant_id);
       CREATE INDEX idx_webhook_deliveries_endpoint ON webhook_deliveries(webhook_endpoint_id);
     `);
-  }
 
     // Seed default categories
     await queryRunner.query(`
@@ -559,12 +558,15 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       FROM roles r, permissions p
       WHERE p.resource = 'sla' AND p.action = 'configure'
         AND r.name IN ('admin', 'manager');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'sla' AND p.action IN ('read')
         AND r.name IN ('technician', 'viewer');
+    `);
 
     // Grant change management permissions
     await queryRunner.query(`
@@ -573,12 +575,15 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       FROM roles r, permissions p
       WHERE p.resource = 'changes'
         AND r.name IN ('admin', 'manager', 'technician');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'changes' AND p.action = 'read'
         AND r.name IN ('viewer');
+    `);
 
     // Grant catalog permissions
     await queryRunner.query(`
@@ -587,30 +592,39 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       FROM roles r, permissions p
       WHERE p.resource = 'catalog'
         AND r.name IN ('admin', 'manager');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'catalog' AND p.action = 'read'
         AND r.name IN ('technician', 'requester', 'viewer');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'service_requests'
         AND r.name IN ('admin', 'manager', 'technician', 'requester');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'service_requests' AND p.action IN ('read', 'approve', 'fulfill')
         AND r.name IN ('admin', 'manager', 'technician');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'service_requests' AND p.action = 'read'
         AND r.name IN ('viewer');
+    `);
 
     // Grant analytics permissions
     await queryRunner.query(`
@@ -619,12 +633,15 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       FROM roles r, permissions p
       WHERE p.resource = 'analytics'
         AND r.name IN ('admin', 'manager', 'viewer');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'analytics' AND p.action = 'manage'
         AND r.name IN ('admin', 'manager');
+    `);
 
     // Grant notification permissions
     await queryRunner.query(`
@@ -633,7 +650,9 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       FROM roles r, permissions p
       WHERE p.resource = 'notifications'
         AND r.name IN ('admin', 'manager', 'technician', 'requester', 'viewer');
+    `);
 
+    await queryRunner.query(`
       INSERT INTO role_permissions (role_id, permission_id)
       SELECT r.id, p.id
       FROM roles r, permissions p

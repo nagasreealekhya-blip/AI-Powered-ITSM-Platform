@@ -2,14 +2,7 @@
  * CreateServiceDto — DTO for creating a new service catalog offering.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsNotEmpty,
-  MaxLength,
-  IsOptional,
-  IsBoolean,
-  IsObject,
-} from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength, IsOptional, IsBoolean, IsObject } from 'class-validator';
 
 export class CreateServiceDto {
   @ApiProperty({ example: 'New Laptop Request' })
@@ -39,7 +32,16 @@ export class CreateServiceDto {
   costCenter?: string;
 
   @ApiPropertyOptional({
-    example: { fields: [{ name: 'laptopModel', type: 'select', options: ['MacBook Pro', 'Dell XPS'], required: true }] },
+    example: {
+      fields: [
+        {
+          name: 'laptopModel',
+          type: 'select',
+          options: ['MacBook Pro', 'Dell XPS'],
+          required: true,
+        },
+      ],
+    },
     description: 'Dynamic form schema defining fields requesters must fill',
   })
   @IsOptional()

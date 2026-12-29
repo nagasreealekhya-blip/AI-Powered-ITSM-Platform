@@ -13,8 +13,7 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
 } from 'typeorm';
-import { User } from '../auth/entities/user.entity';
-import { Ticket } from '../incidents/entities/ticket.entity';
+import { User } from '../../auth/entities/user.entity';
 import { KnownError } from './known-error.entity';
 import { ProblemIncidentLink } from './problem-incident-link.entity';
 

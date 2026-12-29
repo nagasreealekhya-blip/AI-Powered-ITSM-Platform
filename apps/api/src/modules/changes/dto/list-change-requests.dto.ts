@@ -5,7 +5,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsEnum, IsInt, Min, Max } from 'class-validator';
 import { ChangeStatus } from '../enums/change-status.enum';
 import { ChangeType } from '../enums/change-type.enum';
-import { SortOrder } from '../../common/enums/sort-order.enum';
+import { SortOrder } from '../../../common/enums/sort-order.enum';
 
 export class ListChangeRequestsDto {
   @ApiPropertyOptional({ example: 1, minimum: 1 })

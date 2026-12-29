@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/ui/Alert';
-import { Plus, ShieldCheck, Search } from 'lucide-react';
+import { Plus, ShieldCheck } from 'lucide-react';
 
 interface Role {
   id: string;
@@ -273,7 +273,6 @@ export function AdminRolesPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-64"
-          leftIcon={<Search className="h-4 w-4" />}
         />
       </div>
 

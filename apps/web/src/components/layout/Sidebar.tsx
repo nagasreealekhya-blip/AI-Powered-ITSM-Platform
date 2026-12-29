@@ -10,7 +10,7 @@ import {
   Clock,
   Menu,
   X,
-  Logout,
+  LogOut as Logout,
   BookOpen,
   ShieldCheck,
   Sun,
@@ -31,7 +31,7 @@ const navItems = [
   { name: 'Analytics', href: '/analytics', icon: BarChart3 },
   { name: 'Problems', href: '/problems', icon: ShieldAlert },
   { name: 'Changes', href: '/changes', icon: Clock },
-  { name: 'Notifications', href: '/notifications', icon: Bell },
+  { name: 'Notifications', href: '/notifications', icon: MessageCircle },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 

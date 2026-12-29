@@ -13,7 +13,7 @@ export class SLAPolicyRepository extends Repository<SLAPolicy> {
   async findBestMatch(
     tenantId: string,
     priorityId?: string,
-    categoryId?: string,
+    categoryId?: string
   ): Promise<SLAPolicy | null> {
     // Try exact match (priority + category)
     if (priorityId && categoryId) {
@@ -34,9 +34,9 @@ export class SLAPolicyRepository extends Repository<SLAPolicy> {
         where: {
           tenantId,
           priorityId,
-          categoryId: null,
+          categoryId: null as any,
           isActive: true,
-        },
+        } as any,
       });
       if (priorityOnly) return priorityOnly;
     }
@@ -46,10 +46,10 @@ export class SLAPolicyRepository extends Repository<SLAPolicy> {
       const categoryOnly = await this.findOne({
         where: {
           tenantId,
-          priorityId: null,
+          priorityId: null as any,
           categoryId,
           isActive: true,
-        },
+        } as any,
       });
       if (categoryOnly) return categoryOnly;
     }
@@ -61,7 +61,7 @@ export class SLAPolicyRepository extends Repository<SLAPolicy> {
         priorityId: null,
         categoryId: null,
         isActive: true,
-      },
+      } as any,
     });
     if (catchAll) return catchAll;
 

@@ -1,12 +1,7 @@
 /**
  * WebhookDelivery entity — tracks webhook delivery attempts.
  */
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeorm';
 
 @Entity('webhook_deliveries')
 export class WebhookDelivery {

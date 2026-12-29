@@ -2,17 +2,9 @@
  * ProblemIncidentLink — many-to-many join between problems and incidents.
  * Links incidents to their root-cause problem.
  */
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Problem } from './problem.entity';
-import { Ticket } from '../incidents/entities/ticket.entity';
-import { User } from '../auth/entities/user.entity';
+import { Ticket } from '../../incidents/entities/ticket.entity';
 
 @Entity('problem_incident_links')
 export class ProblemIncidentLink {

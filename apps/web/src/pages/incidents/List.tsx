@@ -235,13 +235,13 @@ export function IncidentsListPage() {
           <Table aria-label="Tickets list">
             <TableHeader>
               <TableRow>
-                <TableHead scope="col">Ticket #</TableHead>
-                <TableHead scope="col">Title</TableHead>
-                <TableHead scope="col">Status</TableHead>
-                <TableHead scope="col">Priority</TableHead>
-                <TableHead scope="col">Assignee</TableHead>
-                <TableHead scope="col">SLA</TableHead>
-                <TableHead scope="col" className="text-right">
+                <TableHead>Ticket #</TableHead>
+                <TableHead>Title</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Assignee</TableHead>
+                <TableHead>SLA</TableHead>
+                <TableHead className="text-right">
                   Actions
                 </TableHead>
               </TableRow>
@@ -262,12 +262,12 @@ export function IncidentsListPage() {
                   <TableCell className="font-mono text-sm font-medium">{ticket.ticketNumber}</TableCell>
                   <TableCell className="font-medium">{ticket.title}</TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_BADGE[ticket.status] || 'secondary'}>
+                    <Badge variant={(STATUS_BADGE[ticket.status] as any) || 'secondary'}>
                       {ticket.status}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={PRIORITY_BADGE[ticket.priority?.name] || 'outline'}>
+                    <Badge variant={(PRIORITY_BADGE[ticket.priority?.name] as any) || 'secondary'}>
                       {ticket.priority?.name}
                     </Badge>
                   </TableCell>
@@ -284,20 +284,18 @@ export function IncidentsListPage() {
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Badge variant="outline" asChild size="sm">
-                      <button
-                        onClick={(e) => { e.stopPropagation(); navigate(`/incidents/${ticket.id}`); }}
-                        aria-label={`View details for ${ticket.ticketNumber}`}
-                      >
-                        View
-                      </button>
-                    </Badge>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); navigate(`/incidents/${ticket.id}`); }}
+                      aria-label={`View details for ${ticket.ticketNumber}`}
+                    >
+                      View
+                    </button>
                   </TableCell>
                 </TableRow>
               ))}
               {tickets.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-gray-500 py-4">
+                  <TableCell className="text-center text-gray-500 py-4">
                     No tickets found
                   </TableCell>
                 </TableRow>

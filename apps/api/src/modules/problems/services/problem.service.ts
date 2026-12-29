@@ -2,30 +2,23 @@
  * ProblemService — problem management business logic.
  * Handles problem lifecycle, incident linking, known error conversion, RCA.
  */
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  Logger,
-  Inject,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Problem } from '../entities/problem.entity';
 import { KnownError } from '../entities/known-error.entity';
 import { ProblemIncidentLink } from '../entities/problem-incident-link.entity';
 import { ProblemRepository } from '../repositories/problem.repository';
-import { Ticket } from '../incidents/entities/ticket.entity';
-import { KBArticle } from '../kb/entities/kb-article.entity';
-import { User } from '../auth/entities/user.entity';
+import { Ticket } from '../../incidents/entities/ticket.entity';
+import { KBArticle } from '../../kb/entities/kb-article.entity';
+import { User } from '../../auth/entities/user.entity';
 import { CreateProblemDto } from '../dto/create-problem.dto';
 import { UpdateProblemDto } from '../dto/update-problem.dto';
 import { LinkIncidentDto } from '../dto/link-incident.dto';
 import { ProblemResponseDto } from '../dto/problem-response.dto';
 import { ProblemStatus, PROBLEM_STATUS_TRANSITIONS } from '../enums/problem-status.enum';
 
-interface LinkedIncident {
+export interface LinkedIncident {
   id: string;
   ticketNumber: string;
   title: string;
@@ -49,24 +42,19 @@ export class ProblemService {
     private readonly kbArticleRepo: Repository<KBArticle>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Create Problem
   // ------------------------------------------------------------------
-  async create(
-    dto: CreateProblemDto,
-    createdBy: User,
-  ): Promise<ProblemResponseDto> {
+  async create(dto: CreateProblemDto, createdBy: User): Promise<ProblemResponseDto> {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
-      const problemNumber = await this.problemRepo.generateProblemNumber(
-        createdBy.tenantId,
-      );
+      const problemNumber = await this.problemRepo.generateProblemNumber(createdBy.tenantId);
 
       const problem = this.problemRepo.create({
         tenantId: createdBy.tenantId,
@@ -95,9 +83,7 @@ export class ProblemService {
 
       await queryRunner.commitTransaction();
 
-      this.logger.log(
-        `Problem created: ${saved.problemNumber} by ${createdBy.email}`,
-      );
+      this.logger.log(`Problem created: ${saved.problemNumber} by ${createdBy.email}`);
 
       return this.mapToResponse(saved);
     } catch (error) {
@@ -123,7 +109,7 @@ export class ProblemService {
       severity?: string;
       search?: string;
     },
-    user: User,
+    user: User
   ) {
     return this.problemRepo.findByTenant(user.tenantId, {
       page,
@@ -137,15 +123,10 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Get Problem by ID
   // ------------------------------------------------------------------
-  async findOne(id: string, user: User): Promise<ProblemResponseDto> {
+  async findOne(id: string): Promise<ProblemResponseDto> {
     const problem = await this.problemRepo.findOne({
-      where: { id, deletedAt: null },
-      relations: [
-        'createdBy',
-        'knownError',
-        'incidentLinks',
-        'incidentLinks.incident',
-      ],
+      where: { id },
+      relations: ['createdBy', 'knownError', 'incidentLinks', 'incidentLinks.incident'],
     });
 
     if (!problem) {
@@ -159,13 +140,9 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Update Problem
   // ------------------------------------------------------------------
-  async update(
-    id: string,
-    dto: UpdateProblemDto,
-    user: User,
-  ): Promise<ProblemResponseDto> {
+  async update(id: string, dto: UpdateProblemDto, user: User): Promise<ProblemResponseDto> {
     const problem = await this.problemRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!problem) {
@@ -174,11 +151,10 @@ export class ProblemService {
 
     // Validate status transition
     if (dto.status && dto.status !== problem.status) {
-      const allowed =
-        PROBLEM_STATUS_TRANSITIONS[problem.status as ProblemStatus] ?? [];
+      const allowed = PROBLEM_STATUS_TRANSITIONS[problem.status as ProblemStatus] ?? [];
       if (!allowed.includes(dto.status as ProblemStatus)) {
         throw new BadRequestException(
-          `Invalid status transition from ${problem.status} to ${dto.status}`,
+          `Invalid status transition from ${problem.status} to ${dto.status}`
         );
       }
     }
@@ -210,17 +186,17 @@ export class ProblemService {
   async linkIncident(
     problemId: string,
     dto: LinkIncidentDto,
-    user: User,
+    user: User
   ): Promise<{ success: boolean; linkId: string }> {
     const problem = await this.problemRepo.findOne({
-      where: { id: problemId, deletedAt: null },
+      where: { id: problemId },
     });
     if (!problem) {
       throw new NotFoundException('Problem not found');
     }
 
     const incident = await this.ticketRepo.findOne({
-      where: { id: dto.incidentId, deletedAt: null },
+      where: { id: dto.incidentId },
     });
     if (!incident) {
       throw new NotFoundException('Incident not found');
@@ -242,9 +218,7 @@ export class ProblemService {
       linkReason: dto.linkReason,
     });
 
-    this.logger.log(
-      `Incident ${incident.ticketNumber} linked to problem ${problem.problemNumber}`,
-    );
+    this.logger.log(`Incident ${incident.ticketNumber} linked to problem ${problem.problemNumber}`);
 
     return { success: true, linkId: link.id };
   }
@@ -252,11 +226,7 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Unlink Incident from Problem
   // ------------------------------------------------------------------
-  async unlinkIncident(
-    problemId: string,
-    incidentId: string,
-    user: User,
-  ): Promise<{ success: boolean }> {
+  async unlinkIncident(problemId: string, incidentId: string): Promise<{ success: boolean }> {
     const result = await this.linkRepo.delete({
       problemId,
       incidentId,
@@ -278,10 +248,10 @@ export class ProblemService {
       errorSummary: string;
       kbArticleId?: string;
     },
-    user: User,
+    user: User
   ): Promise<{ success: boolean; knownErrorId: string }> {
     const problem = await this.problemRepo.findOne({
-      where: { id: problemId, deletedAt: null },
+      where: { id: problemId },
       relations: ['knownError'],
     });
     if (!problem) {
@@ -294,7 +264,7 @@ export class ProblemService {
 
     if (!problem.rootCause) {
       throw new BadRequestException(
-        'Root cause must be documented before converting to known error',
+        'Root cause must be documented before converting to known error'
       );
     }
 
@@ -304,16 +274,14 @@ export class ProblemService {
     await this.problemRepo.save(problem);
 
     // Create known error record
-    const knownError = await this.knownErrorRepo.save({
+    const knownError = (await this.knownErrorRepo.save({
       problemId: problem.id,
       errorSummary: dto.errorSummary,
-      kbArticleId: dto.kbArticleId ?? null,
+      kbArticleId: dto.kbArticleId ?? undefined,
       createdById: user.id,
-    });
+    })) as unknown as KnownError;
 
-    this.logger.log(
-      `Problem ${problem.problemNumber} converted to known error by ${user.email}`,
-    );
+    this.logger.log(`Problem ${problem.problemNumber} converted to known error by ${user.email}`);
 
     return { success: true, knownErrorId: knownError.id };
   }
@@ -321,20 +289,20 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Get Linked Incidents for a Problem
   // ------------------------------------------------------------------
-  async getLinkedIncidents(
-    problemId: string,
-  ): Promise<LinkedIncident[]> {
+  async getLinkedIncidents(problemId: string): Promise<LinkedIncident[]> {
     const links = await this.linkRepo.find({
       where: { problemId },
       relations: ['incident'],
     });
 
-    return links.map((l) => ({
-      id: l.incident.id,
-      ticketNumber: l.incident.ticketNumber,
-      title: l.incident.title,
-      status: l.incident.status,
-    }));
+    return links
+      .filter((l) => l.incident)
+      .map((l) => ({
+        id: l.incident!.id,
+        ticketNumber: l.incident!.ticketNumber,
+        title: l.incident!.title,
+        status: l.incident!.status,
+      }));
   }
 
   // ------------------------------------------------------------------

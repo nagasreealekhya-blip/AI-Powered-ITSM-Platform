@@ -1,12 +1,7 @@
 /**
  * Response transform interceptor — wraps all responses in { data, meta } shape.
  */
-import {
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
-} from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -20,9 +15,7 @@ export interface ResponseDto<T> {
 }
 
 @Injectable()
-export class TransformInterceptor<T>
-  implements NestInterceptor<T, ResponseDto<T>>
-{
+export class TransformInterceptor<T> implements NestInterceptor<T, ResponseDto<T>> {
   intercept(context: ExecutionContext, next: CallHandler): Observable<ResponseDto<T>> {
     const req = context.switchToHttp().getRequest();
     const requestId = (req as any).requestId ?? 'unknown';
@@ -35,7 +28,7 @@ export class TransformInterceptor<T>
           requestId,
           version: '1.0.0',
         },
-      })),
+      }))
     );
   }
 }

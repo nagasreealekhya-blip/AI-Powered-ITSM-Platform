@@ -15,12 +15,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { CatalogService } from './services/catalog.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
@@ -57,7 +52,7 @@ export class CatalogController {
   @ApiResponse({ status: 201, type: ServiceResponseDto })
   async createService(
     @Body() dto: CreateServiceDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ServiceResponseDto> {
     return this.service.createService(dto, user.tenantId);
   }
@@ -68,10 +63,7 @@ export class CatalogController {
   @Permissions('catalog:read')
   @ApiOperation({ summary: 'List services with filtering and pagination' })
   @ApiResponse({ status: 200, description: 'Paginated service list' })
-  async getServices(
-    @Query() dto: ListServicesDto,
-    @CurrentUser() user: User,
-  ) {
+  async getServices(@Query() dto: ListServicesDto, @CurrentUser() user: User) {
     return this.service.getServices(dto, user.tenantId);
   }
 
@@ -83,7 +75,7 @@ export class CatalogController {
   @ApiResponse({ status: 200, type: ServiceResponseDto })
   async getService(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ServiceResponseDto> {
     return this.service.getService(id, user.tenantId);
   }
@@ -97,7 +89,7 @@ export class CatalogController {
   async updateService(
     @Param('id') id: string,
     @Body() dto: UpdateServiceDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ServiceResponseDto> {
     return this.service.updateService(id, dto, user.tenantId);
   }
@@ -111,7 +103,7 @@ export class CatalogController {
   @ApiResponse({ status: 200, description: 'Service deleted' })
   async deleteService(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.deleteService(id, user.tenantId);
   }
@@ -138,7 +130,7 @@ export class CatalogController {
   @ApiResponse({ status: 201, type: ServiceRequestResponseDto })
   async submitServiceRequest(
     @Body() dto: CreateServiceRequestDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ServiceRequestResponseDto> {
     return this.service.submitServiceRequest(dto, user);
   }
@@ -149,10 +141,7 @@ export class CatalogController {
   @Permissions('service_requests:read')
   @ApiOperation({ summary: 'List service requests with filtering' })
   @ApiResponse({ status: 200, description: 'Paginated service request list' })
-  async getServiceRequests(
-    @Query() dto: ListServiceRequestsDto,
-    @CurrentUser() user: User,
-  ) {
+  async getServiceRequests(@Query() dto: ListServiceRequestsDto, @CurrentUser() user: User) {
     return this.service.getServiceRequests(dto, user);
   }
 
@@ -164,7 +153,7 @@ export class CatalogController {
   @ApiResponse({ status: 200, type: ServiceRequestResponseDto })
   async getServiceRequest(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ServiceRequestResponseDto> {
     return this.service.getServiceRequest(id, user);
   }
@@ -179,7 +168,7 @@ export class CatalogController {
   async approveServiceRequest(
     @Param('id') id: string,
     @Body() dto: ApproveServiceRequestDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean; decision: string }> {
     return this.service.approveServiceRequest(id, dto, user);
   }
@@ -194,7 +183,7 @@ export class CatalogController {
   async fulfillServiceRequest(
     @Param('id') id: string,
     @Body() dto: FulfillServiceRequestDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.fulfillServiceRequest(id, dto, user);
   }
@@ -208,7 +197,7 @@ export class CatalogController {
   @ApiResponse({ status: 200, description: 'Request cancelled' })
   async cancelServiceRequest(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.cancelServiceRequest(id, user);
   }

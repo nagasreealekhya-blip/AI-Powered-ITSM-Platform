@@ -8,7 +8,6 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
-  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -21,14 +20,15 @@ import { TicketAttachment } from './entities/ticket-attachment.entity';
 import { TicketAudit } from './entities/ticket-audit.entity';
 import { TICKET_STATUS_TRANSITIONS } from './enums/ticket-status.enum';
 import { CreateIncidentDto } from './dto/create-incident.dto';
-import { UpdateIncidentDto, TicketStatus } from './dto/update-incident.dto';
+import { UpdateIncidentDto } from './dto/update-incident.dto';
+import { TicketStatus } from './enums/ticket-status.enum';
 import { ListIncidentsDto } from './dto/list-incidents.dto';
 import { AddCommentDto } from './dto/add-comment.dto';
 import { IncidentResponseDto } from './dto/incident-response.dto';
 import { PaginatedIncidentResponseDto } from './dto/paginated-incident-response.dto';
 import { AiClientService, AITriageResult } from '../ai-client/ai-client.service';
 import { User } from '../auth/entities/user.entity';
-import { EventService, TicketCreatedEvent } from '../../events/event.service';
+import { EventService } from '../events/event.service';
 import { AttachmentsService } from '../attachments/attachments.service';
 
 interface TicketFieldChange {
@@ -59,7 +59,7 @@ export class IncidentsService {
     private readonly aiClient: AiClientService,
     private readonly dataSource: DataSource,
     private readonly eventService: EventService,
-    private readonly attachmentsService: AttachmentsService,
+    private readonly attachmentsService: AttachmentsService
   ) {}
 
   // ------------------------------------------------------------------
@@ -93,9 +93,7 @@ export class IncidentsService {
       }
 
       // Generate ticket number
-      const ticketNumber = await this.ticketRepo.generateTicketNumber(
-        requester.tenantId,
-      );
+      const ticketNumber = await this.ticketRepo.generateTicketNumber(requester.tenantId);
 
       // Calculate SLA due date
       const slaDueAt = this.calculateSlaDueDate(priority);
@@ -114,38 +112,30 @@ export class IncidentsService {
         slaDueAt,
         aiConfidence: {},
         aiRequiresConfirmation: true,
-      });
+      } as any);
 
-      const savedTicket = await queryRunner.manager.save(ticket);
+      const savedTicket = (await queryRunner.manager.save(ticket)) as unknown as Ticket;
 
       // Audit: ticket created
       await this.auditChange(
         queryRunner,
         savedTicket.id,
-        null,
         'status',
         null,
         TicketStatus.NEW,
-        requester.id,
+        requester.id
       );
 
       await queryRunner.commitTransaction();
 
-      this.logger.log(
-        `Ticket created: ${savedTicket.ticketNumber} by ${requester.email}`,
-      );
+      this.logger.log(`Ticket created: ${savedTicket.ticketNumber} by ${requester.email}`);
 
       // Trigger AI triage asynchronously (fire and forget)
       this.aiClient
-        .triage(
-          savedTicket.id,
-          dto.title,
-          dto.description,
-          requester.tenantId,
-        )
+        .triage(savedTicket.id, dto.title, dto.description, requester.tenantId)
         .then((result: AITriageResult) => {
           this.applyAiSuggestions(savedTicket.id, result).catch((err) =>
-            this.logger.error(`AI triage apply failed: ${err.message}`),
+            this.logger.error(`AI triage apply failed: ${err.message}`)
           );
         })
         .catch((err) => {
@@ -168,7 +158,7 @@ export class IncidentsService {
           createdAt: savedTicket.createdAt.toISOString(),
           source: savedTicket.source,
         })
-        .catch((err) => this.logger.warn(`Event publish failed: ${err.message}`));
+        .catch((err: Error) => this.logger.warn(`Event publish failed: ${err.message}`));
 
       return this.mapToResponse(savedTicket);
     } catch (error) {
@@ -180,13 +170,14 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   // List Tickets
   // ------------------------------------------------------------------
-  async list(
-    dto: ListIncidentsDto,
-    user: User,
-  ): Promise<PaginatedIncidentResponseDto> {
+  async list(dto: ListIncidentsDto, user: User): Promise<PaginatedIncidentResponseDto> {
     // RBAC: requester only sees their own tickets unless they have global read
-    const isRequester = user.roles?.includes('requester');
-    const hasGlobalRead = user.permissions?.includes('tickets:read');
+    const isRequester = user.roles?.some((r) => r.name === 'requester');
+    const hasGlobalRead = user.roles?.some((r) =>
+      r.permissions?.some(
+        (p) => p.permission?.action === 'read' && p.permission?.resource === 'tickets'
+      )
+    );
 
     let assigneeFilter: string | undefined;
     if (isRequester && !hasGlobalRead) {
@@ -219,8 +210,16 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   async findOne(id: string, user: User): Promise<IncidentResponseDto> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id, deletedAt: null },
-      relations: ['priority', 'category', 'assignee', 'requester', 'comments', 'attachments', 'audit'],
+      where: { id },
+      relations: [
+        'priority',
+        'category',
+        'assignee',
+        'requester',
+        'comments',
+        'attachments',
+        'audit',
+      ],
     });
 
     if (!ticket) {
@@ -228,8 +227,12 @@ export class IncidentsService {
     }
 
     // RBAC: requester can only view their own tickets unless global read
-    const isRequester = user.roles?.includes('requester');
-    const hasGlobalRead = user.permissions?.includes('tickets:read');
+    const isRequester = user.roles?.some((r) => r.name === 'requester');
+    const hasGlobalRead = user.roles?.some((r) =>
+      r.permissions?.some(
+        (p) => p.permission?.action === 'read' && p.permission?.resource === 'tickets'
+      )
+    );
     if (isRequester && !hasGlobalRead && ticket.requesterId !== user.id) {
       throw new ForbiddenException('You can only view your own tickets');
     }
@@ -240,13 +243,9 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   // Update Ticket
   // ------------------------------------------------------------------
-  async update(
-    id: string,
-    dto: UpdateIncidentDto,
-    user: User,
-  ): Promise<IncidentResponseDto> {
+  async update(id: string, dto: UpdateIncidentDto, user: User): Promise<IncidentResponseDto> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!ticket) {
@@ -254,13 +253,17 @@ export class IncidentsService {
     }
 
     // RBAC: technicians can only update assigned tickets; requesters cannot update
-    const isRequester = user.roles?.includes('requester');
+    const isRequester = user.roles?.some((r) => r.name === 'requester');
     if (isRequester) {
       throw new ForbiddenException('Requesters cannot update tickets');
     }
 
     const isAssignee = ticket.assigneeId === user.id;
-    const canUpdateAll = user.permissions?.includes('tickets:update');
+    const canUpdateAll = user.roles?.some((r) =>
+      r.permissions?.some(
+        (p) => p.permission?.action === 'update' && p.permission?.resource === 'tickets'
+      )
+    );
     if (!canUpdateAll && !isAssignee) {
       throw new ForbiddenException('You can only update tickets assigned to you');
     }
@@ -349,14 +352,14 @@ export class IncidentsService {
           change.oldValue,
           change.newValue,
           user.id,
-          dto.reason,
+          dto.reason
         );
       }
 
       await queryRunner.commitTransaction();
 
       const updated = await this.ticketRepo.findOne({
-        where: { id, deletedAt: null },
+        where: { id },
         relations: ['priority', 'category', 'assignee', 'requester'],
       });
 
@@ -370,20 +373,16 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   // Add Comment
   // ------------------------------------------------------------------
-  async addComment(
-    ticketId: string,
-    dto: AddCommentDto,
-    author: User,
-  ): Promise<TicketComment> {
+  async addComment(ticketId: string, dto: AddCommentDto, author: User): Promise<TicketComment> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id: ticketId, deletedAt: null },
+      where: { id: ticketId },
     });
     if (!ticket) {
       throw new NotFoundException('Ticket not found');
     }
 
     // Requesters cannot add internal notes
-    if (dto.isInternal && author.roles?.includes('requester')) {
+    if (dto.isInternal && author.roles?.some((r) => r.name === 'requester')) {
       throw new ForbiddenException('Requesters cannot add internal notes');
     }
 
@@ -400,7 +399,7 @@ export class IncidentsService {
     if (!dto.isInternal && ticket.status === TicketStatus.PENDING_USER) {
       await this.ticketRepo.update(ticketId, {
         status: TicketStatus.IN_PROGRESS,
-        slaPausedAt: null,
+        slaPausedAt: undefined,
       });
     }
 
@@ -413,10 +412,10 @@ export class IncidentsService {
   async uploadAttachment(
     ticketId: string,
     file: Express.Multer.File,
-    uploader: User,
+    uploader: User
   ): Promise<TicketAttachment> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id: ticketId, deletedAt: null },
+      where: { id: ticketId },
     });
     if (!ticket) {
       throw new NotFoundException('Ticket not found');
@@ -434,7 +433,7 @@ export class IncidentsService {
       require('fs').createReadStream(file.path),
       file.size,
       storagePath,
-      file.mimetype,
+      file.mimetype
     );
 
     // Virus scan
@@ -453,9 +452,7 @@ export class IncidentsService {
 
     const saved = await this.attachmentRepo.save(attachment);
 
-    this.logger.log(
-      `Attachment uploaded: ${saved.originalFilename} to ticket ${ticketId}`,
-    );
+    this.logger.log(`Attachment uploaded: ${saved.originalFilename} to ticket ${ticketId}`);
 
     return saved;
   }
@@ -463,10 +460,7 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   // Apply AI Suggestions (called after AI triage completes)
   // ------------------------------------------------------------------
-  private async applyAiSuggestions(
-    ticketId: string,
-    result: AITriageResult,
-  ): Promise<void> {
+  private async applyAiSuggestions(ticketId: string, result: AITriageResult): Promise<void> {
     const updates: Record<string, unknown> = {
       aiConfidence: result.suggestions.confidence,
       aiRequiresConfirmation: result.requiresConfirmation,
@@ -485,25 +479,15 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   // Private Helpers
   // ------------------------------------------------------------------
-  private calculateSlaDueDate(
-    priority: TicketPriority | null,
-    fromDate: Date = new Date(),
-  ): Date {
+  private calculateSlaDueDate(priority: TicketPriority | null, fromDate: Date = new Date()): Date {
     if (!priority) return fromDate;
-    return new Date(
-      fromDate.getTime() + priority.slaResolutionMinutes * 60 * 1000,
-    );
+    return new Date(fromDate.getTime() + priority.slaResolutionMinutes * 60 * 1000);
   }
 
-  private validateStatusTransition(
-    from: TicketStatus,
-    to: TicketStatus,
-  ): void {
-    const allowed = TICKET_STATUS_TRANSITIONS[from];
+  private validateStatusTransition(from: TicketStatus, to: TicketStatus): void {
+    const allowed = (TICKET_STATUS_TRANSITIONS as Record<string, TicketStatus[]>)[from];
     if (!allowed || !allowed.includes(to)) {
-      throw new BadRequestException(
-        `Invalid status transition from ${from} to ${to}`,
-      );
+      throw new BadRequestException(`Invalid status transition from ${from} to ${to}`);
     }
   }
 
@@ -514,7 +498,7 @@ export class IncidentsService {
     oldValue: unknown,
     newValue: unknown,
     changedBy: string,
-    reason?: string,
+    reason?: string
   ): Promise<void> {
     await queryRunner.manager.save(TicketAudit, {
       ticketId,
@@ -568,9 +552,7 @@ export class IncidentsService {
         id: ticket.requester?.id ?? '',
         name: ticket.requester?.fullName ?? 'Unknown',
       },
-      assignee: ticket.assignee
-        ? { id: ticket.assignee.id, name: ticket.assignee.fullName }
-        : null,
+      assignee: ticket.assignee ? { id: ticket.assignee.id, name: ticket.assignee.fullName } : null,
       aiSuggestions: ticket.aiConfidence,
       aiRequiresConfirmation: ticket.aiRequiresConfirmation,
       slaDueAt: ticket.slaDueAt?.toISOString() ?? '',

@@ -13,8 +13,9 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
 } from 'typeorm';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 import { KBCategory } from './kb-category.entity';
+import { KBArticleStatus } from '../enums/kb-article-status.enum';
 import { KBFeedback } from './kb-feedback.entity';
 
 @Entity('kb_articles')

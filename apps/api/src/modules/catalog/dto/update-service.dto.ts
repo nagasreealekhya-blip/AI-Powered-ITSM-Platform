@@ -2,13 +2,7 @@
  * UpdateServiceDto — DTO for updating a service (partial).
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsOptional,
-  MaxLength,
-  IsBoolean,
-  IsObject,
-} from 'class-validator';
+import { IsString, IsOptional, MaxLength, IsBoolean, IsObject } from 'class-validator';
 
 export class UpdateServiceDto {
   @ApiPropertyOptional({ example: 'New Laptop Request' })

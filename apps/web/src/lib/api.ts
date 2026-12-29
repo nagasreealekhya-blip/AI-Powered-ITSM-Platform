@@ -36,7 +36,7 @@ async function request<T>(
     throw new ApiError(
       body.detail || body.message || `Request failed with status ${res.status}`,
       res.status,
-      traceId,
+      traceId ?? undefined,
     );
   }
 

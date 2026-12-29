@@ -24,7 +24,7 @@ export class ProblemRepository extends Repository<Problem> {
       status?: string;
       severity?: string;
       search?: string;
-    },
+    }
   ) {
     const query = this.createQueryBuilder('problem')
       .where('problem.tenantId = :tenantId', { tenantId })
@@ -41,10 +41,9 @@ export class ProblemRepository extends Repository<Problem> {
       query.andWhere('problem.severity = :severity', { severity });
     }
     if (search) {
-      query.andWhere(
-        '(problem.title ILIKE :search OR problem.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
+      query.andWhere('(problem.title ILIKE :search OR problem.description ILIKE :search)', {
+        search: `%${search}%`,
+      });
     }
 
     query.orderBy('problem.createdAt', 'DESC');
@@ -81,7 +80,7 @@ export class ProblemRepository extends Repository<Problem> {
         acc[row.status] = parseInt(row.count, 10);
         return acc;
       },
-      {} as Record<string, number>,
+      {} as Record<string, number>
     );
   }
 
@@ -106,9 +105,7 @@ export class ProblemRepository extends Repository<Problem> {
       .orderBy('problem.createdAt', 'DESC')
       .getOne();
 
-    const nextNumber = last
-      ? parseInt(last.problemNumber.split('-')[1], 10) + 1
-      : 1;
+    const nextNumber = last ? parseInt(last.problemNumber.split('-')[1], 10) + 1 : 1;
     return `PRB-${nextNumber.toString().padStart(4, '0')}`;
   }
 }

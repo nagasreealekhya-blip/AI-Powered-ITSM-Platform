@@ -11,8 +11,8 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { TicketPriority } from '../incidents/entities/ticket-priority.entity';
-import { TicketCategory } from '../incidents/entities/ticket-category.entity';
+import { TicketPriority } from '../../incidents/entities/ticket-priority.entity';
+import { TicketCategory } from '../../incidents/entities/ticket-category.entity';
 
 @Entity('sla_policies')
 export class SLAPolicy {

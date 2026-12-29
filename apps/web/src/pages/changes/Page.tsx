@@ -134,7 +134,7 @@ export function ChangesPage() {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_BADGE[c.status] || 'secondary'}>
+                    <Badge variant={(STATUS_BADGE[c.status] as any) || 'secondary'}>
                       {c.status}
                     </Badge>
                   </TableCell>
@@ -154,7 +154,7 @@ export function ChangesPage() {
               ))}
               {changes.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-gray-500 py-4">
+                  <TableCell className="text-center text-gray-500 py-4">
                     No change requests found
                   </TableCell>
                 </TableRow>

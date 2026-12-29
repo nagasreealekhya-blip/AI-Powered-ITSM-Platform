@@ -17,12 +17,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationService } from './services/notification.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { NotificationResponseDto } from './dto/notification-response.dto';
@@ -30,11 +25,9 @@ import {
   NotificationPreferenceResponseDto,
   UpdateNotificationPreferenceDto,
 } from './dto/notification-preference.dto';
-import {
-  CreateWebhookEndpointDto,
-  WebhookEndpointResponseDto,
-} from './dto/webhook-endpoint.dto';
+import { CreateWebhookEndpointDto, WebhookEndpointResponseDto } from './dto/webhook-endpoint.dto';
 import { MarkReadDto } from './dto/mark-read.dto';
+import { NotificationChannel } from './enums/notification-channel.enum';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -59,9 +52,7 @@ export class NotificationsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create and send a notification' })
   @ApiResponse({ status: 201, type: NotificationResponseDto })
-  async create(
-    @Body() dto: CreateNotificationDto,
-  ): Promise<NotificationResponseDto> {
+  async create(@Body() dto: CreateNotificationDto): Promise<NotificationResponseDto> {
     return this.service.createNotification(dto);
   }
 
@@ -85,8 +76,8 @@ export class NotificationsController {
       entityType?: string;
       entityId?: string;
       metadata?: Record<string, unknown>;
-      channels?: string[];
-    },
+      channels?: NotificationChannel[];
+    }
   ): Promise<NotificationResponseDto[]> {
     return this.service.notifyUser(
       body.userId,
@@ -99,7 +90,7 @@ export class NotificationsController {
         entityId: body.entityId,
         metadata: body.metadata,
         channels: body.channels,
-      },
+      }
     );
   }
 
@@ -120,7 +111,7 @@ export class NotificationsController {
       unreadOnly?: string;
       type?: string;
     },
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ) {
     return this.service.getNotifications(user.id, {
       page: query.page,
@@ -156,7 +147,7 @@ export class NotificationsController {
   @ApiResponse({ status: 200, description: 'Notifications marked read' })
   async markAsRead(
     @Body() dto: MarkReadDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ affected: number }> {
     return this.service.markAsRead(user.id, dto);
   }
@@ -184,9 +175,7 @@ export class NotificationsController {
   @Permissions('notifications:read')
   @ApiOperation({ summary: 'Get notification preferences' })
   @ApiResponse({ status: 200, type: [NotificationPreferenceResponseDto] })
-  async getPreferences(
-    @CurrentUser() user: User,
-  ): Promise<NotificationPreferenceResponseDto[]> {
+  async getPreferences(@CurrentUser() user: User): Promise<NotificationPreferenceResponseDto[]> {
     return this.service.getPreferences(user.id);
   }
 
@@ -199,7 +188,7 @@ export class NotificationsController {
   async updatePreference(
     @Param('type') type: string,
     @Body() dto: UpdateNotificationPreferenceDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<NotificationPreferenceResponseDto> {
     return this.service.updatePreference(user.id, type, dto);
   }
@@ -216,7 +205,7 @@ export class NotificationsController {
   @ApiResponse({ status: 201, type: WebhookEndpointResponseDto })
   async createWebhookEndpoint(
     @Body() dto: CreateWebhookEndpointDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<WebhookEndpointResponseDto> {
     return this.service.createWebhookEndpoint(dto, user.tenantId);
   }
@@ -227,9 +216,7 @@ export class NotificationsController {
   @Permissions('notifications:manage')
   @ApiOperation({ summary: 'List webhook endpoints' })
   @ApiResponse({ status: 200, type: [WebhookEndpointResponseDto] })
-  async getWebhookEndpoints(
-    @CurrentUser() user: User,
-  ): Promise<WebhookEndpointResponseDto[]> {
+  async getWebhookEndpoints(@CurrentUser() user: User): Promise<WebhookEndpointResponseDto[]> {
     return this.service.getWebhookEndpoints(user.tenantId);
   }
 
@@ -242,7 +229,7 @@ export class NotificationsController {
   @ApiResponse({ status: 200, description: 'Webhook deleted' })
   async deleteWebhookEndpoint(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.deleteWebhookEndpoint(id, user.tenantId);
   }
@@ -263,13 +250,9 @@ export class NotificationsController {
       event: string;
       payload: Record<string, unknown>;
     },
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ) {
-    return this.service.sendWebhookToEndpoints(
-      user.tenantId,
-      body.event,
-      body.payload,
-    );
+    return this.service.sendWebhookToEndpoints(user.tenantId, body.event, body.payload);
   }
 
   // ------------------------------------------------------------------
@@ -282,9 +265,7 @@ export class NotificationsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send weekly digest to current user' })
   @ApiResponse({ status: 200, description: 'Digest sent' })
-  async sendWeeklyDigest(
-    @CurrentUser() user: User,
-  ): Promise<{ success: boolean }> {
+  async sendWeeklyDigest(@CurrentUser() user: User): Promise<{ success: boolean }> {
     return this.service.sendWeeklyDigest(user.id, user.tenantId);
   }
 }

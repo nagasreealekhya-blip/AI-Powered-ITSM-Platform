@@ -2,14 +2,7 @@
  * CreateProblemDto — DTO for creating a new problem record.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsNotEmpty,
-  MaxLength,
-  IsOptional,
-  IsEnum,
-} from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength, IsOptional, IsEnum } from 'class-validator';
 import { ProblemSeverity } from '../enums/problem-severity.enum';
 
 export class CreateProblemDto {

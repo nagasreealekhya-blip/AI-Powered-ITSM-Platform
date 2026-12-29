@@ -1,7 +1,7 @@
 /**
  * LinkIncidentDto — DTO for linking an incident to a problem.
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID, IsNotEmpty, IsString, IsOptional } from 'class-validator';
 
 export class LinkIncidentDto {

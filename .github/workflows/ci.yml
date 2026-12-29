@@ -8,7 +8,7 @@ on:
 
 env:
   NODE_ENV: test
-  DATABASE_URL: postgresql://itsm_user:itsm_pass@localhost:5432/itsm_test
+  DATABASE_URL: postgresql://${{ secrets.POSTGRES_USER || 'itsm_user' }}:${{ secrets.POSTGRES_PASSWORD || 'itsm_pass' }}@localhost:5432/itsm_test
   REDIS_URL: redis://localhost:6379
   RABBITMQ_URL: amqp://guest:guest@localhost:5672
   AI_SERVICE_URL: http://localhost:8000
@@ -76,8 +76,8 @@ jobs:
       postgres:
         image: postgres:15
         env:
-          POSTGRES_USER: itsm_user
-          POSTGRES_PASSWORD: itsm_pass
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER || 'itsm_user' }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'itsm_pass' }}
           POSTGRES_DB: itsm_test
         ports: ['5432:5432']
         options: >-
@@ -178,8 +178,8 @@ jobs:
       postgres:
         image: postgres:15
         env:
-          POSTGRES_USER: itsm_user
-          POSTGRES_PASSWORD: itsm_pass
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER || 'itsm_user' }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD || 'itsm_pass' }}
           POSTGRES_DB: itsm_test
         ports: ['5432:5432']
         options: >-

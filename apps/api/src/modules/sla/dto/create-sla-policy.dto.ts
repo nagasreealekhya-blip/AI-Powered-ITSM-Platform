@@ -2,15 +2,7 @@
  * CreateSLAPolicyDto — DTO for creating an SLA policy.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsNotEmpty,
-  IsInt,
-  Min,
-  IsOptional,
-  IsBoolean,
-} from 'class-validator';
+import { IsString, IsUUID, IsNotEmpty, IsInt, Min, IsOptional, IsBoolean } from 'class-validator';
 
 export class CreateSLAPolicyDto {
   @ApiProperty({ example: 'P1 Critical - Email/Exchange' })
@@ -18,12 +10,18 @@ export class CreateSLAPolicyDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiPropertyOptional({ example: 'uuid', description: 'Priority ID (optional - applies to all if omitted)' })
+  @ApiPropertyOptional({
+    example: 'uuid',
+    description: 'Priority ID (optional - applies to all if omitted)',
+  })
   @IsOptional()
   @IsUUID()
   priorityId?: string;
 
-  @ApiPropertyOptional({ example: 'uuid', description: 'Category ID (optional - applies to all if omitted)' })
+  @ApiPropertyOptional({
+    example: 'uuid',
+    description: 'Category ID (optional - applies to all if omitted)',
+  })
   @IsOptional()
   @IsUUID()
   categoryId?: string;
@@ -43,7 +41,11 @@ export class CreateSLAPolicyDto {
   @IsBoolean()
   businessHoursOnly?: boolean;
 
-  @ApiPropertyOptional({ example: 60, default: 60, description: 'Escalation delay in minutes after breach' })
+  @ApiPropertyOptional({
+    example: 60,
+    default: 60,
+    description: 'Escalation delay in minutes after breach',
+  })
   @IsOptional()
   @IsInt()
   @Min(0)

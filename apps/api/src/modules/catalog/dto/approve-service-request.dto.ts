@@ -2,7 +2,7 @@
  * ApproveServiceRequestDto — DTO for approving or rejecting a service request.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
+import { IsString, IsOptional, IsEnum } from 'class-validator';
 import { ServiceRequestStatus } from '../enums/service-request-status.enum';
 
 export class ApproveServiceRequestDto {

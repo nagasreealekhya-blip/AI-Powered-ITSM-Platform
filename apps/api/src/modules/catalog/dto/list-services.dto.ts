@@ -2,8 +2,8 @@
  * ListServicesDto — query parameters for listing services.
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsInt, Min, Max, IsBoolean } from 'class-validator';
-import { SortOrder } from '../../common/enums/sort-order.enum';
+import { IsString, IsOptional, IsInt, Min, Max, IsBoolean, IsEnum } from 'class-validator';
+import { SortOrder } from '../../../common/enums/sort-order.enum';
 
 export class ListServicesDto {
   @ApiPropertyOptional({ example: 1, minimum: 1 })

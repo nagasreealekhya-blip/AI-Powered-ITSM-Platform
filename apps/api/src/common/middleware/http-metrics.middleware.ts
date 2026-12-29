@@ -1,11 +1,7 @@
 /**
  * HTTP Metrics Middleware — tracks request duration and status for Prometheus.
  */
-import {
-  Injectable,
-  NestMiddleware,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NestMiddleware, Logger } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
 import { MetricsService } from '../services/metrics.service';
 

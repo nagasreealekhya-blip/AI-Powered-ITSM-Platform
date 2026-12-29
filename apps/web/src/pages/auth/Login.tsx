@@ -45,7 +45,7 @@ export function LoginPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <Alert variant="destructive" role="alert">
+            <Alert variant="error" role="alert">
               <AlertCircle className="mr-2 h-4 w-4" aria-hidden="true" />
               {error}
             </Alert>
@@ -129,7 +129,7 @@ function MfaVerifyPage({ challengeId }: { challengeId: string }) {
         </CardHeader>
         <CardContent>
           {error && (
-            <Alert variant="destructive">
+            <Alert variant="error">
               <AlertCircle className="mr-2 h-4 w-4" />
               {error}
             </Alert>
@@ -140,7 +140,7 @@ function MfaVerifyPage({ challengeId }: { challengeId: string }) {
               <Input
                 id="totpCode"
                 type="text"
-                maxLength="6"
+                maxLength={6}
                 placeholder="123456"
                 required
                 value={code}
@@ -213,7 +213,7 @@ export function RegisterPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <Alert variant="destructive">
+            <Alert variant="error">
               <AlertCircle className="mr-2 h-4 w-4" />
               {error}
             </Alert>

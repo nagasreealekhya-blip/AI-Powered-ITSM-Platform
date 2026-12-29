@@ -13,7 +13,7 @@ export class CustomReportRepository extends Repository<CustomReport> {
     });
   }
 
-  async findActiveDueForRun(now: Date): Promise<CustomReport[]> {
+  async findActiveDueForRun(): Promise<CustomReport[]> {
     return this.find({
       where: { isActive: true },
     });

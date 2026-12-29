@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Alert } from '@/components/ui/Alert';
-import { Plus, User, ShieldCheck, Search } from 'lucide-react';
+import { Label } from '@/components/ui/Label';
+import { Plus, Search } from 'lucide-react';
 
 interface UserRow {
   id: string;
@@ -29,7 +30,7 @@ interface UserRow {
 export function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
-  [error, setError] = useState<string>('');
+  const [error, setError] = useState<string>('');
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const [newEmail, setNewEmail] = useState('');
@@ -46,8 +47,8 @@ export function AdminUsersPage() {
 
   async function loadUsers() {
     try {
-      const res = await api.get('/api/v1/auth/users');
-      setUsers(res.data || res);
+      const res = await api.get<UserRow[]>('/api/v1/auth/users');
+      setUsers(res);
     } catch (err: any) {
       setError(err.message || 'Failed to load users');
     } finally {
@@ -183,7 +184,6 @@ export function AdminUsersPage() {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-64"
-          leftIcon={<Search className="h-4 w-4" />}
         />
       </div>
 
@@ -207,7 +207,7 @@ export function AdminUsersPage() {
             <TableBody>
               {filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-gray-500 py-4">
+                  <TableCell className="text-center text-gray-500 py-4">
                     No users found
                   </TableCell>
                 </TableRow>

@@ -12,8 +12,9 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
 } from 'typeorm';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 import { Service } from './service.entity';
+import { ServiceRequestStatus } from '../enums/service-request-status.enum';
 
 @Entity('service_requests')
 export class ServiceRequest {

@@ -63,7 +63,7 @@ export class IncidentsController {
   @ApiResponse({ status: 201, type: IncidentResponseDto })
   async create(
     @Body() dto: CreateIncidentDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<IncidentResponseDto> {
     return this.service.create(dto, user);
   }
@@ -79,7 +79,7 @@ export class IncidentsController {
   @ApiResponse({ status: 200, type: PaginatedIncidentResponseDto })
   async list(
     @Query() dto: ListIncidentsDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<PaginatedIncidentResponseDto> {
     return this.service.list(dto, user);
   }
@@ -93,10 +93,7 @@ export class IncidentsController {
   @Permissions('tickets:read')
   @ApiOperation({ summary: 'Get ticket by ID with full history' })
   @ApiResponse({ status: 200, type: IncidentResponseDto })
-  async findOne(
-    @Param('id') id: string,
-    @CurrentUser() user: User,
-  ): Promise<IncidentResponseDto> {
+  async findOne(@Param('id') id: string, @CurrentUser() user: User): Promise<IncidentResponseDto> {
     return this.service.findOne(id, user);
   }
 
@@ -112,7 +109,7 @@ export class IncidentsController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateIncidentDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<IncidentResponseDto> {
     return this.service.update(id, dto, user);
   }
@@ -126,9 +123,7 @@ export class IncidentsController {
   @Permissions('tickets:read')
   @ApiOperation({ summary: 'List active ticket categories for a tenant' })
   @ApiResponse({ status: 200, type: [TicketCategory] })
-  async listCategories(
-    @CurrentUser() user: User,
-  ): Promise<TicketCategory[]> {
+  async listCategories(@CurrentUser() user: User): Promise<TicketCategory[]> {
     return this.service.getCategories(user.tenantId);
   }
 
@@ -141,9 +136,7 @@ export class IncidentsController {
   @Permissions('tickets:read')
   @ApiOperation({ summary: 'List active ticket priorities for a tenant' })
   @ApiResponse({ status: 200, type: [TicketPriority] })
-  async listPriorities(
-    @CurrentUser() user: User,
-  ): Promise<TicketPriority[]> {
+  async listPriorities(@CurrentUser() user: User): Promise<TicketPriority[]> {
     return this.service.getPriorities(user.tenantId);
   }
 
@@ -159,7 +152,7 @@ export class IncidentsController {
   async addComment(
     @Param('id') id: string,
     @Body() dto: AddCommentDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<TicketComment> {
     return this.service.addComment(id, dto, user);
   }
@@ -186,7 +179,7 @@ export class IncidentsController {
   async uploadAttachment(
     @Param('id') id: string,
     @UploadedFile() file: Express.Multer.File,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<TicketAttachment> {
     if (!file) {
       throw new NotFoundException('No file uploaded');

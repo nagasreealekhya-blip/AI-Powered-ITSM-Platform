@@ -3,14 +3,7 @@
  * Validated via class-validator with whitelist + forbidNonWhitelisted.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsNotEmpty,
-  MaxLength,
-  IsOptional,
-  IsEnum,
-} from 'class-validator';
+import { IsString, IsUUID, IsNotEmpty, MaxLength, IsOptional, IsEnum } from 'class-validator';
 import { IncidentSource } from '../enums/incident-source.enum';
 
 export class CreateIncidentDto {

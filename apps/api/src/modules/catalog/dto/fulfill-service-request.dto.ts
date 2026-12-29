@@ -1,7 +1,7 @@
 /**
  * FulfillServiceRequestDto — DTO for marking a service request as completed.
  */
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, MaxLength } from 'class-validator';
 
 export class FulfillServiceRequestDto {

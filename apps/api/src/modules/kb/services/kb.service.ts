@@ -9,7 +9,6 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
-  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -18,8 +17,8 @@ import { KBCategory } from '../entities/kb-category.entity';
 import { KBFeedback } from '../entities/kb-feedback.entity';
 import { KBArticleRepository } from '../repositories/kb-article.repository';
 import { KBCategoryRepository } from '../repositories/kb-category.repository';
-import { User } from '../auth/entities/user.entity';
-import { Ticket } from '../incidents/entities/ticket.entity';
+import { User } from '../../auth/entities/user.entity';
+import { Ticket } from '../../incidents/entities/ticket.entity';
 import { CreateKBArticleDto } from '../dto/create-kb-article.dto';
 import { UpdateKBArticleDto } from '../dto/update-kb-article.dto';
 import { KBArticleResponseDto } from '../dto/kb-article-response.dto';
@@ -45,29 +44,27 @@ export class KBService {
     private readonly ticketRepo: Repository<Ticket>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Article CRUD
   // ------------------------------------------------------------------
-  async createArticle(
-    dto: CreateKBArticleDto,
-    author: User,
-  ): Promise<KBArticleResponseDto> {
+  async createArticle(dto: CreateKBArticleDto, author: User): Promise<KBArticleResponseDto> {
     const slug = dto.title
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '');
 
-    const article = this.articleRepo.create({
+    const article = new KBArticle();
+    Object.assign(article, {
       ...dto,
       tenantId: author.tenantId,
       slug,
       tags: dto.tags ?? [],
       status: dto.status ?? KBArticleStatus.DRAFT,
       aiGenerated: dto.aiGenerated ?? false,
-      aiSourceTicketId: dto.aiSourceTicketId ?? null,
+      aiSourceTicketId: dto.aiSourceTicketId ?? undefined,
       viewCount: 0,
       helpfulCount: 0,
       notHelpfulCount: 0,
@@ -84,10 +81,7 @@ export class KBService {
     return this.mapArticleToResponse(saved);
   }
 
-  async getArticles(
-    dto: SearchKbDto,
-    tenantId: string,
-  ) {
+  async getArticles(dto: SearchKbDto, tenantId: string) {
     return this.articleRepo.search(tenantId, {
       q: dto.q,
       categoryId: dto.categoryId,
@@ -101,7 +95,7 @@ export class KBService {
 
   async getArticle(id: string, user: User): Promise<KBArticleResponseDto> {
     const article = await this.articleRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
       relations: ['category', 'author'],
     });
 
@@ -111,11 +105,19 @@ export class KBService {
 
     // RBAC: only published articles visible to non-authors unless they have manage permission
     const canManage =
-      user.roles?.includes('admin') ||
-      user.roles?.includes('manager') ||
-      user.permissions?.includes('kb:manage');
+      user.roles?.some((r) => r.name === 'admin') ||
+      user.roles?.some((r) => r.name === 'manager') ||
+      user.roles?.some((r) =>
+        r.permissions?.some(
+          (p) => p.permission?.action === 'manage' && p.permission?.resource === 'kb'
+        )
+      );
 
-    if (article.status !== KBArticleStatus.PUBLISHED && !canManage && article.authorId !== user.id) {
+    if (
+      article.status !== KBArticleStatus.PUBLISHED &&
+      !canManage &&
+      article.authorId !== user.id
+    ) {
       throw new ForbiddenException('Article is not published');
     }
 
@@ -128,10 +130,10 @@ export class KBService {
   async updateArticle(
     id: string,
     dto: UpdateKBArticleDto,
-    user: User,
+    user: User
   ): Promise<KBArticleResponseDto> {
     const article = await this.articleRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!article) {
@@ -140,9 +142,13 @@ export class KBService {
 
     // RBAC: only author or manage permission
     const canManage =
-      user.roles?.includes('admin') ||
-      user.roles?.includes('manager') ||
-      user.permissions?.includes('kb:manage');
+      user.roles?.some((r) => r.name === 'admin') ||
+      user.roles?.some((r) => r.name === 'manager') ||
+      user.roles?.some((r) =>
+        r.permissions?.some(
+          (p) => p.permission?.action === 'manage' && p.permission?.resource === 'kb'
+        )
+      );
 
     if (article.authorId !== user.id && !canManage) {
       throw new ForbiddenException('You can only edit your own articles');
@@ -176,7 +182,7 @@ export class KBService {
 
   async deleteArticle(id: string, user: User): Promise<{ success: boolean }> {
     const article = await this.articleRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!article) {
@@ -184,9 +190,13 @@ export class KBService {
     }
 
     const canManage =
-      user.roles?.includes('admin') ||
-      user.roles?.includes('manager') ||
-      user.permissions?.includes('kb:manage');
+      user.roles?.some((r) => r.name === 'admin') ||
+      user.roles?.some((r) => r.name === 'manager') ||
+      user.roles?.some((r) =>
+        r.permissions?.some(
+          (p) => p.permission?.action === 'manage' && p.permission?.resource === 'kb'
+        )
+      );
 
     if (article.authorId !== user.id && !canManage) {
       throw new ForbiddenException('You can only delete your own articles');
@@ -203,10 +213,10 @@ export class KBService {
   async submitFeedback(
     articleId: string,
     dto: KBFeedbackDto,
-    user: User,
+    user: User
   ): Promise<{ success: boolean; helpfulnessScore: number }> {
     const article = await this.articleRepo.findOne({
-      where: { id: articleId, deletedAt: null },
+      where: { id: articleId },
     });
 
     if (!article) {
@@ -222,7 +232,7 @@ export class KBService {
       // Update existing feedback
       const oldHelpful = existing.helpful;
       existing.helpful = dto.helpful;
-      existing.comment = dto.comment ?? null;
+      existing.comment = dto.comment ?? undefined;
 
       // Adjust counts
       if (oldHelpful && !dto.helpful) {
@@ -241,8 +251,8 @@ export class KBService {
         articleId,
         userId: user.id,
         helpful: dto.helpful,
-        comment: dto.comment ?? null,
-      });
+        comment: dto.comment ?? undefined,
+      } as any);
 
       // Increment counts
       if (dto.helpful) {
@@ -257,7 +267,7 @@ export class KBService {
     const helpfulnessScore = total > 0 ? article.helpfulCount / total : 0;
 
     this.logger.log(
-      `KB feedback submitted for article ${articleId}: helpful=${dto.helpful} by ${user.email}`,
+      `KB feedback submitted for article ${articleId}: helpful=${dto.helpful} by ${user.email}`
     );
 
     return { success: true, helpfulnessScore };
@@ -268,11 +278,11 @@ export class KBService {
   // ------------------------------------------------------------------
   async generateArticleFromTicket(
     dto: GenerateKBFromTicketDto,
-    author: User,
+    author: User
   ): Promise<KBArticleResponseDto> {
     // Find the ticket
     const ticket = await this.ticketRepo.findOne({
-      where: { id: dto.ticketId, deletedAt: null },
+      where: { id: dto.ticketId },
     });
 
     if (!ticket) {
@@ -280,9 +290,7 @@ export class KBService {
     }
 
     if (ticket.status !== 'resolved' && ticket.status !== 'closed') {
-      throw new BadRequestException(
-        'Only resolved or closed tickets can generate KB articles',
-      );
+      throw new BadRequestException('Only resolved or closed tickets can generate KB articles');
     }
 
     // Generate slug from title override or ticket title
@@ -293,13 +301,14 @@ export class KBService {
       .replace(/^-|-$/g, '');
 
     // Create AI-generated article draft
-    const article = this.articleRepo.create({
+    const article = new KBArticle();
+    Object.assign(article, {
       tenantId: author.tenantId,
       title,
       slug,
       content: `## Resolution\n\n${ticket.description || 'No description available.'}\n\n---\n*This article was AI-generated from ticket ${ticket.ticketNumber}. Please review and verify before publishing.*`,
-      summary: ticket.description?.substring(0, 200) || null,
-      categoryId: dto.categoryId ?? ticket.categoryId ?? null,
+      summary: ticket.description?.substring(0, 200) || undefined,
+      categoryId: dto.categoryId ?? ticket.categoryId ?? undefined,
       tags: [ticket.source ?? 'ticket'],
       status: KBArticleStatus.DRAFT,
       aiGenerated: true,
@@ -313,7 +322,7 @@ export class KBService {
     const saved = await this.articleRepo.save(article);
 
     this.logger.log(
-      `AI-generated KB article draft: ${saved.title} from ticket ${ticket.ticketNumber}`,
+      `AI-generated KB article draft: ${saved.title} from ticket ${ticket.ticketNumber}`
     );
 
     return this.mapArticleToResponse(saved);
@@ -322,10 +331,7 @@ export class KBService {
   // ------------------------------------------------------------------
   // Category CRUD
   // ------------------------------------------------------------------
-  async createCategory(
-    dto: CreateKBCategoryDto,
-    tenantId: string,
-  ): Promise<KBCategoryResponseDto> {
+  async createCategory(dto: CreateKBCategoryDto, tenantId: string): Promise<KBCategoryResponseDto> {
     const slug = dto.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -350,7 +356,7 @@ export class KBService {
 
   async getCategory(id: string, tenantId: string): Promise<KBCategoryResponseDto> {
     const category = await this.categoryRepo.findOne({
-      where: { id, tenantId, deletedAt: null },
+      where: { id, tenantId },
     });
 
     if (!category) {
@@ -363,10 +369,7 @@ export class KBService {
   // ------------------------------------------------------------------
   // Most Viewed Articles
   // ------------------------------------------------------------------
-  async getMostViewed(
-    tenantId: string,
-    limit: number = 10,
-  ): Promise<KBArticleResponseDto[]> {
+  async getMostViewed(tenantId: string, limit: number = 10): Promise<KBArticleResponseDto[]> {
     const articles = await this.articleRepo.getMostViewed(tenantId, limit);
     return articles.map((a) => this.mapArticleToResponse(a));
   }

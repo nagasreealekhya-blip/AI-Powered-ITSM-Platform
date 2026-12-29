@@ -11,9 +11,9 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
-import { multerConfig } from './common/config/multer.config';
 import { MetricsService } from './common/services/metrics.service';
 import { HttpMetricsMiddleware } from './common/middleware/http-metrics.middleware';
+import { Request, Response, NextFunction } from 'express';
 
 // OpenTelemetry tracing setup
 function initTracing() {
@@ -58,10 +58,9 @@ async function bootstrap() {
   // Register HTTP metrics middleware
   const metricsService = app.get(MetricsService);
   const httpMetricsMiddleware = new HttpMetricsMiddleware(metricsService);
-  app.use((req, res, next) => httpMetricsMiddleware.use(req, res, next));
-
-  // Multer for file uploads (ticket attachments)
-  app.use(multerConfig.multer.single('file'));
+  app.use((req: Request, res: Response, next: NextFunction) =>
+    httpMetricsMiddleware.use(req, res, next)
+  );
 
   // Global prefix
   app.setGlobalPrefix('api/v1');
@@ -81,7 +80,7 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
       transform: true,
       transformOptions: { enableImplicitConversion: true },
-    }),
+    })
   );
 
   // Global exception filter — RFC 7807 Problem Details
@@ -95,7 +94,7 @@ async function bootstrap() {
     .setTitle('AI-Powered ITSM Platform API')
     .setDescription(
       'Enterprise IT Service Management & Incident Resolution Platform. ' +
-        'REST API for incident, problem, change, SLA, knowledge base, and AI capabilities.',
+        'REST API for incident, problem, change, SLA, knowledge base, and AI capabilities.'
     )
     .setVersion('1.0.0')
     .addBearerAuth(
@@ -106,7 +105,7 @@ async function bootstrap() {
         name: 'Authorization',
         in: 'header',
       },
-      'access-token',
+      'access-token'
     )
     .addTag('auth', 'Authentication & authorization')
     .addTag('incidents', 'Incident management')

@@ -30,7 +30,7 @@ export class ServiceRequestRepository extends Repository<ServiceRequest> {
       search?: string;
       sortBy?: string;
       sortOrder?: 'ASC' | 'DESC';
-    },
+    }
   ) {
     const query = this.createQueryBuilder('sr')
       .where('sr.tenantId = :tenantId', { tenantId })
@@ -48,10 +48,9 @@ export class ServiceRequestRepository extends Repository<ServiceRequest> {
       query.andWhere('sr.requesterId = :requesterId', { requesterId });
     }
     if (search) {
-      query.andWhere(
-        '(service.name ILIKE :search OR sr.formData::text ILIKE :search)',
-        { search: `%${search}%` },
-      );
+      query.andWhere('(service.name ILIKE :search OR sr.formData::text ILIKE :search)', {
+        search: `%${search}%`,
+      });
     }
 
     query.orderBy(`sr.${sortBy}`, sortOrder);
@@ -88,7 +87,7 @@ export class ServiceRequestRepository extends Repository<ServiceRequest> {
         acc[row.status] = parseInt(row.count, 10);
         return acc;
       },
-      {} as Record<string, number>,
+      {} as Record<string, number>
     );
   }
 }

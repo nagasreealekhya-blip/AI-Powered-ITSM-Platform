@@ -1,7 +1,7 @@
 /**
  * SLABreachResponseDto — response shape for SLA breach records.
  */
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class SLABreachResponseDto {
   @ApiProperty({ example: 'uuid' })

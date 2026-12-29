@@ -41,12 +41,12 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (status >= 500) {
       this.logger.error(
         `Unhandled exception: ${(exception as Error)?.stack ?? exception}`,
-        HttpExceptionFilter.name,
+        HttpExceptionFilter.name
       );
     } else {
       this.logger.warn(
         `${status} ${request.method} ${request.url} — ${JSON.stringify(message)}`,
-        HttpExceptionFilter.name,
+        HttpExceptionFilter.name
       );
     }
 
@@ -55,27 +55,43 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
   private getErrorType(status: number): string {
     switch (status) {
-      case 400: return 'validation-error';
-      case 401: return 'unauthorized';
-      case 403: return 'forbidden';
-      case 404: return 'not-found';
-      case 409: return 'conflict';
-      case 422: return 'unprocessable';
-      case 429: return 'rate-limited';
-      default: return 'server-error';
+      case 400:
+        return 'validation-error';
+      case 401:
+        return 'unauthorized';
+      case 403:
+        return 'forbidden';
+      case 404:
+        return 'not-found';
+      case 409:
+        return 'conflict';
+      case 422:
+        return 'unprocessable';
+      case 429:
+        return 'rate-limited';
+      default:
+        return 'server-error';
     }
   }
 
   private getErrorTitle(status: number): string {
     switch (status) {
-      case 400: return 'Bad Request';
-      case 401: return 'Unauthorized';
-      case 403: return 'Forbidden';
-      case 404: return 'Not Found';
-      case 409: return 'Conflict';
-      case 422: return 'Unprocessable Entity';
-      case 429: return 'Too Many Requests';
-      default: return 'Internal Server Error';
+      case 400:
+        return 'Bad Request';
+      case 401:
+        return 'Unauthorized';
+      case 403:
+        return 'Forbidden';
+      case 404:
+        return 'Not Found';
+      case 409:
+        return 'Conflict';
+      case 422:
+        return 'Unprocessable Entity';
+      case 429:
+        return 'Too Many Requests';
+      default:
+        return 'Internal Server Error';
     }
   }
 }

@@ -6,7 +6,7 @@ import {
   ReactNode,
 } from 'react';
 
-interface User {
+export interface User {
   id: string;
   email: string;
   firstName?: string;
@@ -24,7 +24,9 @@ interface AuthContextType {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  verifyMfa: (totpCode: string) => Promise<void>;
   requireMfa: boolean;
+  mfaEnabled: boolean;
   mfaChallengeId: string | null;
 }
 
@@ -136,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyMfa,
         logout,
         requireMfa,
+        mfaEnabled: !!user?.mfaEnabled,
         mfaChallengeId,
       }}
     >

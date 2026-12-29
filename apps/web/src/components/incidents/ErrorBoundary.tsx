@@ -3,7 +3,7 @@
  * Prevents a single component failure from crashing the entire application.
  */
 import { Component, ReactNode, ErrorInfo } from 'react';
-import { Alert, AlertTriangle, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 
 interface Props {

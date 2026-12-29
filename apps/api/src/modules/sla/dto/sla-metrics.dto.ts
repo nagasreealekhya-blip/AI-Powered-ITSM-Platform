@@ -1,7 +1,7 @@
 /**
  * SLAMetricsDto — SLA dashboard metrics.
  */
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class SLAComplianceByPriorityDto {
   @ApiProperty({ example: 'P1 - Critical' })

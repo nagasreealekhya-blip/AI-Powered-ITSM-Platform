@@ -14,11 +14,13 @@ describe('Accessibility (axe-core)', () => {
 
   it('should have no axe violations on a sample form', async () => {
     document.body.innerHTML = `
-      <form>
-        <label for="email">Email</label>
-        <input type="email" id="email" name="email" required />
-        <button type="submit">Submit</button>
-      </form>
+      <main>
+        <form>
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" required />
+          <button type="submit">Submit</button>
+        </form>
+      </main>
     `;
 
     const results = await axe.run(document.body);

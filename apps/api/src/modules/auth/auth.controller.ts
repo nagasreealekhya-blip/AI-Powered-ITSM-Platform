@@ -32,6 +32,7 @@ import { PermissionsGuard } from '../../common/guards/permissions.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from './entities';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -59,8 +60,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with email + password (sets HttpOnly cookies)' })
   @ApiBody({ type: LoginDto })
   @ApiResponse({ status: 200, description: 'Tokens set as HttpOnly cookies or MFA challenge' })
-  login(@Request() req: any, @Res({ passthrough: true }) response: Response) {
-    const result = this.authService.login(req.user);
+  async login(@Request() req: any, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.login(req.user);
 
     // If MFA is required, do not set cookies yet
     if (result.requiresMfa) {
@@ -132,8 +133,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Verify TOTP MFA code and set HttpOnly cookies' })
   @ApiBody({ type: VerifyMfaDto })
   @ApiResponse({ status: 200, description: 'Tokens set as HttpOnly cookies' })
-  verifyMfa(@Body() dto: VerifyMfaDto, @Res({ passthrough: true }) response: Response) {
-    const result = this.authService.verifyMfa(dto.mfaChallengeId, dto.totpCode);
+  async verifyMfa(@Body() dto: VerifyMfaDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.verifyMfa(dto.mfaChallengeId, dto.totpCode);
 
     // Set HttpOnly Secure SameSite cookies
     response.cookie('access_token', result.accessToken, {
@@ -168,11 +169,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh token cookie' })
   @ApiResponse({ status: 200, description: 'New access token set as HttpOnly cookie' })
-  refresh(
-    @Body() dto: RefreshDto,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = this.authService.refresh(dto.refreshToken);
+  async refresh(@Body() dto: RefreshDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.refresh(dto.refreshToken);
 
     response.cookie('access_token', result.accessToken, {
       httpOnly: true,
@@ -208,10 +206,7 @@ export class AuthController {
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Logout — clear HttpOnly cookies and revoke tokens' })
   @ApiResponse({ status: 200, description: 'Logged out, cookies cleared' })
-  logout(
-    @Res({ passthrough: true }) response: Response,
-    @CurrentUser() user: any,
-  ) {
+  logout(@Res({ passthrough: true }) response: Response, @CurrentUser() user: any) {
     this.authService.logout(user.id);
 
     // Clear HttpOnly cookies
@@ -280,11 +275,7 @@ export class AuthController {
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a user (admin only)' })
   @ApiResponse({ status: 200, description: 'User updated' })
-  updateUser(
-    @Param('id') id: string,
-    @Body() dto: any,
-    @CurrentUser() user: User,
-  ) {
+  updateUser(@Param('id') id: string, @Body() dto: any, @CurrentUser() user: User) {
     return this.authService.updateUser(id, dto, user.tenantId);
   }
 

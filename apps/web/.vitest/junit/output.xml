@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="14" failures="0" errors="0" time="1.5515597">
+    <testsuite name="src/tests/unit/accessibility.test.tsx" timestamp="2026-12-28T15:56:10.466Z" hostname="DESKTOP-NKAI659" tests="2" failures="0" errors="0" skipped="0" time="1.0288336">
+        <testcase classname="src/tests/unit/accessibility.test.tsx" name="Accessibility (axe-core) &gt; should have no axe violations on a sample form" time="0.785449">
+        </testcase>
+        <testcase classname="src/tests/unit/accessibility.test.tsx" name="Accessibility (axe-core) &gt; should detect missing label as violation" time="0.231858">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/tests/unit/api.test.ts" timestamp="2026-12-28T15:56:10.563Z" hostname="DESKTOP-NKAI659" tests="5" failures="0" errors="0" skipped="0" time="0.0926647">
+        <testcase classname="src/tests/unit/api.test.ts" name="api client &gt; GET request returns parsed JSON" time="0.0414208">
+        </testcase>
+        <testcase classname="src/tests/unit/api.test.ts" name="api client &gt; POST request sends JSON body" time="0.008103">
+        </testcase>
+        <testcase classname="src/tests/unit/api.test.ts" name="api client &gt; throws ApiError on non-ok response" time="0.0197942">
+        </testcase>
+        <testcase classname="src/tests/unit/api.test.ts" name="api client &gt; PATCH request sends JSON body" time="0.0051062">
+        </testcase>
+        <testcase classname="src/tests/unit/api.test.ts" name="api client &gt; DELETE request" time="0.0068919">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/tests/unit/auth-hook.test.tsx" timestamp="2026-12-28T15:56:10.741Z" hostname="DESKTOP-NKAI659" tests="3" failures="0" errors="0" skipped="0" time="0.367796">
+        <testcase classname="src/tests/unit/auth-hook.test.tsx" name="AuthProvider / useAuth &gt; provides unauthenticated state initially" time="0.2470752">
+        </testcase>
+        <testcase classname="src/tests/unit/auth-hook.test.tsx" name="AuthProvider / useAuth &gt; fetches user profile on mount when session is valid" time="0.0742615">
+        </testcase>
+        <testcase classname="src/tests/unit/auth-hook.test.tsx" name="AuthProvider / useAuth &gt; shows loading state while fetching" time="0.036764">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/tests/unit/utils.test.ts" timestamp="2026-12-28T15:56:10.833Z" hostname="DESKTOP-NKAI659" tests="4" failures="0" errors="0" skipped="0" time="0.0622654">
+        <testcase classname="src/tests/unit/utils.test.ts" name="cn utility &gt; merges class names" time="0.0412437">
+        </testcase>
+        <testcase classname="src/tests/unit/utils.test.ts" name="cn utility &gt; removes falsy values" time="0.0019516">
+        </testcase>
+        <testcase classname="src/tests/unit/utils.test.ts" name="cn utility &gt; handles tailwind-merge conflicts" time="0.0055367">
+        </testcase>
+        <testcase classname="src/tests/unit/utils.test.ts" name="cn utility &gt; handles empty input" time="0.0016065">
+        </testcase>
+    </testsuite>
+</testsuites>

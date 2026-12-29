@@ -28,7 +28,7 @@ export class KBArticleRepository extends Repository<KBArticle> {
       limit?: number;
       sortBy?: string;
       sortOrder?: 'ASC' | 'DESC';
-    },
+    }
   ) {
     const query = this.createQueryBuilder('article')
       .where('article.tenantId = :tenantId', { tenantId })
@@ -48,11 +48,11 @@ export class KBArticleRepository extends Repository<KBArticle> {
     if (q) {
       query.andWhere(
         `to_tsvector('english', article.title || ' ' || coalesce(article.content, '')) @@ plainto_tsquery('english', :q)`,
-        { q },
+        { q }
       );
       query.orderBy(
         `ts_rank_cd(to_tsvector('english', article.title || ' ' || coalesce(article.content, '')), plainto_tsquery('english', :q))`,
-        'DESC',
+        'DESC'
       );
     } else {
       query.orderBy(`article.${sortBy}`, sortOrder);
@@ -80,7 +80,7 @@ export class KBArticleRepository extends Repository<KBArticle> {
   async findByCategory(
     tenantId: string,
     categoryId: string,
-    { page = 1, limit = 20 }: { page?: number; limit?: number },
+    { page = 1, limit = 20 }: { page?: number; limit?: number }
   ) {
     return this.search(tenantId, {
       categoryId,
@@ -102,12 +102,9 @@ export class KBArticleRepository extends Repository<KBArticle> {
   /**
    * Get most viewed articles.
    */
-  async getMostViewed(
-    tenantId: string,
-    limit: number = 10,
-  ): Promise<KBArticle[]> {
+  async getMostViewed(tenantId: string, limit: number = 10): Promise<KBArticle[]> {
     return this.find({
-      where: { tenantId, status: 'published', deletedAt: null },
+      where: { tenantId, status: 'published' as any },
       order: { viewCount: 'DESC' },
       take: limit,
     });

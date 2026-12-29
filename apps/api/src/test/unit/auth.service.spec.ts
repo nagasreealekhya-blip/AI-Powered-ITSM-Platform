@@ -2,14 +2,14 @@
  * Auth Service Unit Tests
  * Covers registration, login, password hashing, MFA, token refresh.
  */
-import { AuthService } from '../modules/auth/auth.service';
+import { AuthService } from '../../modules/auth/auth.service';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
     findOne: jest.fn(overrides.findOne),
     create: jest.fn(overrides.create ?? ((d: any) => d)),
-    save: jest.fn(overrides.save ?? jest.fn().mockResolvedValue(undefined)),
+    save: jest.fn(overrides.save ?? jest.fn().mockImplementation((d: any) => Promise.resolve({ ...d, id: 'saved-id' }))),
     update: jest.fn(overrides.update),
     delete: jest.fn(overrides.delete),
   } as any;
@@ -19,6 +19,11 @@ const mockMfaService = {
   verifyToken: jest.fn(),
   generateSecret: jest.fn(),
   generateQrCode: jest.fn(),
+};
+
+const mockEmailService = {
+  sendVerificationEmail: jest.fn(),
+  sendPasswordResetEmail: jest.fn(),
 };
 
 const mockJwtService = {
@@ -71,16 +76,17 @@ describe('AuthService', () => {
     sessionRepo = mockRepo();
 
     service = new AuthService(
-      userRepo,
-      roleRepo,
-      permRepo,
-      userRoleRepo,
-      rolePermRepo,
-      sessionRepo,
-      mockJwtService,
-      mockConfig,
-      mockDataSource,
-      mockMfaService,
+      userRepo as any,
+      roleRepo as any,
+      permRepo as any,
+      userRoleRepo as any,
+      rolePermRepo as any,
+      sessionRepo as any,
+      mockJwtService as any,
+      mockConfig as any,
+      mockDataSource as any,
+      mockMfaService as any,
+      mockEmailService as any,
     );
   });
 
@@ -120,16 +126,24 @@ describe('AuthService', () => {
         name: 'requester',
         isSystem: true,
       });
-      const queryRunner = mockDataSource.createQueryRunner();
-      queryRunner.manager.save = jest.fn().mockResolvedValue({ id: 'user-id' });
+      const mockQr = {
+        connect: jest.fn().mockResolvedValue(undefined),
+        startTransaction: jest.fn().mockResolvedValue(undefined),
+        commitTransaction: jest.fn().mockResolvedValue(undefined),
+        rollbackTransaction: jest.fn().mockResolvedValue(undefined),
+        manager: {
+          save: jest.fn().mockResolvedValue({ id: 'user-id', email: 'newuser@acme.com' }),
+          update: jest.fn(),
+        },
+      };
+      mockDataSource.createQueryRunner = jest.fn().mockReturnValue(mockQr);
 
       const result = await service.register(registerDto as any);
 
       expect(userRepo.findOne).toHaveBeenCalledWith({
-        email: registerDto.email,
-        deletedAt: null,
+        where: { email: registerDto.email },
       });
-      expect(queryRunner.manager.save).toHaveBeenCalled();
+      expect(mockQr.manager.save).toHaveBeenCalled();
       expect(result.user.email).toBe(registerDto.email);
       expect(result.requiresMfa).toBe(false);
     });
@@ -158,6 +172,7 @@ describe('AuthService', () => {
     } as any;
 
     it('should issue tokens for valid credentials', async () => {
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
       mockJwtService.sign = jest.fn().mockReturnValue('fake-token');
       sessionRepo.save = jest.fn().mockResolvedValue({});
       userRoleRepo.find = jest.fn().mockResolvedValue([
@@ -201,7 +216,7 @@ describe('AuthService', () => {
       const user = {
         id: 'u1',
         email: 'u@t.com',
-        passwordHash: (service as any).hashPassword('goodpass'),
+        passwordHash: await (service as any).hashPassword('goodpass'),
         failedLoginAttempts: 4,
         lockedUntil: null,
       } as any;

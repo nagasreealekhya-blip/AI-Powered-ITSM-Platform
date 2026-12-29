@@ -2,12 +2,7 @@
  * TicketPriority entity — priority levels with SLA targets.
  * P1 = Critical, P2 = High, P3 = Medium, P4 = Low.
  */
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from 'typeorm';
 
 @Entity('ticket_priorities')
 export class TicketPriority {

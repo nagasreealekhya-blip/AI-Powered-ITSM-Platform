@@ -75,7 +75,7 @@ export class User {
   @DeleteDateColumn({ name: 'deleted_at' })
   deletedAt?: Date;
 
-  @OneToMany(() => Role, (role) => role.user)
+  @OneToMany(() => Role, (role) => role.users)
   roles?: Role[];
 
   @OneToMany(() => Session, (session) => session.user)

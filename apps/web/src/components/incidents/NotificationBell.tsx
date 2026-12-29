@@ -42,7 +42,7 @@ export function NotificationBell() {
       const res = await api.get<{ count: number }>(
         '/api/v1/notifications/unread-count'
       );
-      setUnreadCount(res.data.count);
+      setUnreadCount(res.count);
     } catch (err) {
       // Silent — count will update on next poll
     }

@@ -4,7 +4,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsInt, Min, Max, IsEnum } from 'class-validator';
 import { KBArticleStatus } from '../enums/kb-article-status.enum';
-import { SortOrder } from '../../common/enums/sort-order.enum';
+import { SortOrder } from '../../../common/enums/sort-order.enum';
 
 export class SearchKbDto {
   @ApiPropertyOptional({ example: 'vpn password reset' })

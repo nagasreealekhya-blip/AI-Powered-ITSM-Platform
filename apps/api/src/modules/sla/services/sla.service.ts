@@ -8,22 +8,16 @@
  * - Breach when now > sla_due_at (accounting for paused time)
  * - Warning at 80% of SLA, escalation at breach + escalation_minutes
  */
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  Logger,
-  Inject,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import { SLAPolicy } from '../entities/sla-policy.entity';
 import { SLABreach } from '../entities/sla-breach.entity';
 import { Escalation } from '../entities/escalation.entity';
-import { Ticket } from '../incidents/entities/ticket.entity';
-import { TicketPriority } from '../incidents/entities/ticket-priority.entity';
-import { TicketCategory } from '../incidents/entities/ticket-category.entity';
-import { TicketStatus } from '../incidents/enums/ticket-status.enum';
+import { Ticket } from '../../incidents/entities/ticket.entity';
+import { TicketPriority } from '../../incidents/entities/ticket-priority.entity';
+import { TicketCategory } from '../../incidents/entities/ticket-category.entity';
+import { TicketStatus } from '../../incidents/enums/ticket-status.enum';
 import { CreateSLAPolicyDto } from '../dto/create-sla-policy.dto';
 import { UpdateSLAPolicyDto } from '../dto/update-sla-policy.dto';
 import { SLAPolicyResponseDto } from '../dto/sla-policy-response.dto';
@@ -47,16 +41,13 @@ export class SLAService {
     private readonly priorityRepo: Repository<TicketPriority>,
     @InjectRepository(TicketCategory)
     private readonly categoryRepo: Repository<TicketCategory>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // SLA Policy CRUD
   // ------------------------------------------------------------------
-  async createPolicy(
-    dto: CreateSLAPolicyDto,
-    tenantId: string,
-  ): Promise<SLAPolicyResponseDto> {
+  async createPolicy(dto: CreateSLAPolicyDto, tenantId: string): Promise<SLAPolicyResponseDto> {
     const policy = this.policyRepo.create({
       ...dto,
       tenantId,
@@ -87,7 +78,7 @@ export class SLAService {
   async updatePolicy(
     id: string,
     dto: UpdateSLAPolicyDto,
-    tenantId: string,
+    tenantId: string
   ): Promise<SLAPolicyResponseDto> {
     const policy = await this.policyRepo.findOne({
       where: { id, tenantId },
@@ -120,7 +111,7 @@ export class SLAService {
     tenantId: string,
     priorityId?: string,
     categoryId?: string,
-    fromDate: Date = new Date(),
+    fromDate: Date = new Date()
   ): Promise<{ policy: SLAPolicy | null; dueAt: Date | null }> {
     const policy = await this.policyRepo
       .createQueryBuilder('policy')
@@ -133,29 +124,23 @@ export class SLAService {
 
     if (priorityId && categoryId) {
       matched =
-        policy.find((p) => p.priorityId === priorityId && p.categoryId === categoryId) ??
-        null;
+        policy.find((p) => p.priorityId === priorityId && p.categoryId === categoryId) ?? null;
     }
     if (!matched && priorityId) {
-      matched =
-        policy.find((p) => p.priorityId === priorityId && !p.categoryId) ?? null;
+      matched = policy.find((p) => p.priorityId === priorityId && !p.categoryId) ?? null;
     }
     if (!matched && categoryId) {
-      matched =
-        policy.find((p) => !p.priorityId && p.categoryId === categoryId) ?? null;
+      matched = policy.find((p) => !p.priorityId && p.categoryId === categoryId) ?? null;
     }
     if (!matched) {
-      matched =
-        policy.find((p) => !p.priorityId && !p.categoryId) ?? null;
+      matched = policy.find((p) => !p.priorityId && !p.categoryId) ?? null;
     }
 
     if (!matched) {
       return { policy: null, dueAt: null };
     }
 
-    const dueAt = new Date(
-      fromDate.getTime() + matched.resolutionMinutes * 60 * 1000,
-    );
+    const dueAt = new Date(fromDate.getTime() + matched.resolutionMinutes * 60 * 1000);
 
     return { policy: matched, dueAt };
   }
@@ -171,13 +156,13 @@ export class SLAService {
     const atRiskTickets = await this.ticketRepo.find({
       where: {
         tenantId,
-        deletedAt: null,
-        status: [
+
+        status: In([
           TicketStatus.NEW,
           TicketStatus.ASSIGNED,
           TicketStatus.IN_PROGRESS,
           TicketStatus.PENDING_USER,
-        ],
+        ]),
       },
       relations: ['priority', 'category'],
     });
@@ -191,14 +176,14 @@ export class SLAService {
       let effectiveDueAt = ticket.slaDueAt;
       if (ticket.slaPausedAt && ticket.slaPausedDurationMinutes > 0) {
         effectiveDueAt = new Date(
-          effectiveDueAt.getTime() + ticket.slaPausedDurationMinutes * 60 * 1000,
+          effectiveDueAt.getTime() + ticket.slaPausedDurationMinutes * 60 * 1000
         );
       }
 
       if (now > effectiveDueAt) {
         // Check if breach already recorded
         const existing = await this.breachRepo.findOne({
-          where: { ticketId: ticket.id, ticket: { deletedAt: null } },
+          where: { ticketId: ticket.id, ticket: {} },
         });
         if (existing) continue;
 
@@ -220,7 +205,7 @@ export class SLAService {
         newBreaches.push(saved);
 
         this.logger.warn(
-          `SLA BREACH: Ticket ${ticket.ticketNumber} breached at ${now.toISOString()}`,
+          `SLA BREACH: Ticket ${ticket.ticketNumber} breached at ${now.toISOString()}`
         );
       }
     }
@@ -233,10 +218,10 @@ export class SLAService {
    */
   async getBreaches(
     tenantId: string,
-    escalatedOnly: boolean = false,
+    escalatedOnly: boolean = false
   ): Promise<SLABreachResponseDto[]> {
     const where: any = {
-      ticket: { tenantId, deletedAt: null },
+      ticket: { tenantId },
     };
     if (escalatedOnly) {
       where.escalated = true;
@@ -256,7 +241,7 @@ export class SLAService {
    */
   async escalateBreach(
     breachId: string,
-    tenantId: string,
+    tenantId: string
   ): Promise<{ success: boolean; escalatedTo: string }> {
     const breach = await this.breachRepo.findOne({
       where: { id: breachId },
@@ -288,7 +273,7 @@ export class SLAService {
     });
 
     this.logger.warn(
-      `SLA ESCALATION: Breach ${breachId} for ticket ${breach.ticket?.ticketNumber} escalated to ${escalatedTo}`,
+      `SLA ESCALATION: Breach ${breachId} for ticket ${breach.ticket?.ticketNumber} escalated to ${escalatedTo}`
     );
 
     return { success: true, escalatedTo };
@@ -311,13 +296,12 @@ export class SLAService {
     if (!ticket || !ticket.slaPausedAt) return;
 
     const pausedMinutes = Math.floor(
-      (new Date().getTime() - ticket.slaPausedAt.getTime()) / (1000 * 60),
+      (new Date().getTime() - ticket.slaPausedAt.getTime()) / (1000 * 60)
     );
 
     await this.ticketRepo.update(ticketId, {
-      slaPausedAt: null,
-      slaPausedDurationMinutes:
-        (ticket.slaPausedDurationMinutes || 0) + pausedMinutes,
+      slaPausedAt: undefined,
+      slaPausedDurationMinutes: (ticket.slaPausedDurationMinutes || 0) + pausedMinutes,
     });
   }
 
@@ -329,7 +313,7 @@ export class SLAService {
 
     // All non-deleted tickets for tenant
     const tickets = await this.ticketRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
       relations: ['priority'],
     });
 
@@ -363,37 +347,28 @@ export class SLAService {
 
       // Calculate resolution hours if resolved
       if (ticket.resolvedAt && ticket.createdAt) {
-        const hours =
-          (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) /
-          (1000 * 60 * 60);
+        const hours = (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) / (1000 * 60 * 60);
         entry.avgResolutionHours =
-          (entry.avgResolutionHours * (entry.totalTickets - 1) + hours) /
-          entry.totalTickets;
+          (entry.avgResolutionHours * (entry.totalTickets - 1) + hours) / entry.totalTickets;
       }
 
       entry.compliancePercent =
         entry.totalTickets > 0
-          ? Math.round(
-              ((entry.totalTickets - entry.breachedTickets) /
-                entry.totalTickets) *
-                1000,
-            ) / 10
+          ? Math.round(((entry.totalTickets - entry.breachedTickets) / entry.totalTickets) * 1000) /
+            10
           : 100;
     }
 
     // Calculate averages
     const resolvedTickets = tickets.filter((t) => t.resolvedAt && t.createdAt);
-    let avgResponseHours = 0;
+    const avgResponseHours = 0;
     let avgResolutionHours = 0;
 
     if (resolvedTickets.length > 0) {
       avgResolutionHours =
         resolvedTickets.reduce(
-          (sum, t) =>
-            sum +
-            (t.resolvedAt!.getTime() - t.createdAt.getTime()) /
-              (1000 * 60 * 60),
-          0,
+          (sum, t) => sum + (t.resolvedAt!.getTime() - t.createdAt.getTime()) / (1000 * 60 * 60),
+          0
         ) / resolvedTickets.length;
     }
 

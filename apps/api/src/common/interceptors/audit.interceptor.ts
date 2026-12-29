@@ -2,13 +2,7 @@
  * Audit Interceptor — automatically logs all API mutations to the audit_logs table.
  * Captures: action, entity type, entity ID, old/new values, user, tenant, IP, user agent.
  */
-import {
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DataSource } from 'typeorm';
@@ -84,13 +78,13 @@ export class AuditInterceptor implements NestInterceptor {
               JSON.stringify(auditContext.metadata),
               auditContext.ipAddress,
               auditContext.userAgent,
-            ],
+            ]
           );
         } catch (error) {
           // Never fail the request due to audit logging
           this.logger.error(`Audit logging failed: ${(error as Error).message}`);
         }
-      }),
+      })
     );
   }
 }

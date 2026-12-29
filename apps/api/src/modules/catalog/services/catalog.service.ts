@@ -9,7 +9,6 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
-  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -17,7 +16,7 @@ import { Service } from '../entities/service.entity';
 import { ServiceRequest } from '../entities/service-request.entity';
 import { ServiceRepository } from '../repositories/service.repository';
 import { ServiceRequestRepository } from '../repositories/service-request.repository';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 import { CreateServiceDto } from '../dto/create-service.dto';
 import { UpdateServiceDto } from '../dto/update-service.dto';
 import { ServiceResponseDto } from '../dto/service-response.dto';
@@ -27,7 +26,7 @@ import { ApproveServiceRequestDto } from '../dto/approve-service-request.dto';
 import { FulfillServiceRequestDto } from '../dto/fulfill-service-request.dto';
 import { ListServicesDto } from '../dto/list-services.dto';
 import { ListServiceRequestsDto } from '../dto/list-service-requests.dto';
-import { ServiceRequestStatus, SERVICE_REQUEST_STATUS_TRANSITIONS } from '../enums/service-request-status.enum';
+import { ServiceRequestStatus } from '../enums/service-request-status.enum';
 
 @Injectable()
 export class CatalogService {
@@ -40,16 +39,13 @@ export class CatalogService {
     private readonly serviceRequestRepo: ServiceRequestRepository,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Service CRUD
   // ------------------------------------------------------------------
-  async createService(
-    dto: CreateServiceDto,
-    tenantId: string,
-  ): Promise<ServiceResponseDto> {
+  async createService(dto: CreateServiceDto, tenantId: string): Promise<ServiceResponseDto> {
     const slug = dto.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -68,10 +64,7 @@ export class CatalogService {
     return this.mapServiceToResponse(saved);
   }
 
-  async getServices(
-    dto: ListServicesDto,
-    tenantId: string,
-  ) {
+  async getServices(dto: ListServicesDto, tenantId: string) {
     return this.serviceRepo.findByTenant(tenantId, {
       page: dto.page,
       limit: dto.limit,
@@ -85,7 +78,7 @@ export class CatalogService {
 
   async getService(id: string, tenantId: string): Promise<ServiceResponseDto> {
     const service = await this.serviceRepo.findOne({
-      where: { id, tenantId, deletedAt: null },
+      where: { id, tenantId },
     });
 
     if (!service) {
@@ -98,10 +91,10 @@ export class CatalogService {
   async updateService(
     id: string,
     dto: UpdateServiceDto,
-    tenantId: string,
+    tenantId: string
   ): Promise<ServiceResponseDto> {
     const service = await this.serviceRepo.findOne({
-      where: { id, tenantId, deletedAt: null },
+      where: { id, tenantId },
     });
 
     if (!service) {
@@ -139,11 +132,11 @@ export class CatalogService {
   // ------------------------------------------------------------------
   async submitServiceRequest(
     dto: CreateServiceRequestDto,
-    requester: User,
+    requester: User
   ): Promise<ServiceRequestResponseDto> {
     // Verify service exists and is active
     const service = await this.serviceRepo.findOne({
-      where: { id: dto.serviceId, tenantId: requester.tenantId, deletedAt: null },
+      where: { id: dto.serviceId, tenantId: requester.tenantId },
     });
 
     if (!service) {
@@ -170,19 +163,20 @@ export class CatalogService {
     const saved = await this.serviceRequestRepo.save(serviceRequest);
 
     this.logger.log(
-      `Service request created: ${saved.id} for service ${service.name} by ${requester.email}`,
+      `Service request created: ${saved.id} for service ${service.name} by ${requester.email}`
     );
 
     return this.mapServiceRequestToResponse(saved);
   }
 
-  async getServiceRequests(
-    dto: ListServiceRequestsDto,
-    user: User,
-  ) {
+  async getServiceRequests(dto: ListServiceRequestsDto, user: User) {
     // Requesters only see their own requests unless they have global read
-    const isRequesterOnly = user.roles?.includes('requester');
-    const hasGlobalRead = user.permissions?.includes('service_requests:read');
+    const isRequesterOnly = user.roles?.some((r) => r.name === 'requester');
+    const hasGlobalRead = user.roles?.some((r) =>
+      r.permissions?.some(
+        (p) => p.permission?.action === 'read' && p.permission?.resource === 'service_requests'
+      )
+    );
 
     let requesterFilter: string | undefined;
     if (isRequesterOnly && !hasGlobalRead) {
@@ -203,7 +197,7 @@ export class CatalogService {
 
   async getServiceRequest(id: string, user: User): Promise<ServiceRequestResponseDto> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
       relations: ['service', 'requester'],
     });
 
@@ -213,7 +207,11 @@ export class CatalogService {
 
     // RBAC: requester sees their own; others need global read
     const isRequester = sr.requesterId === user.id;
-    const hasGlobalRead = user.permissions?.includes('service_requests:read');
+    const hasGlobalRead = user.roles?.some((r) =>
+      r.permissions?.some(
+        (p) => p.permission?.action === 'read' && p.permission?.resource === 'service_requests'
+      )
+    );
 
     if (!isRequester && !hasGlobalRead) {
       throw new ForbiddenException('You can only view your own service requests');
@@ -228,10 +226,10 @@ export class CatalogService {
   async approveServiceRequest(
     id: string,
     dto: ApproveServiceRequestDto,
-    approver: User,
+    approver: User
   ): Promise<{ success: boolean; decision: string }> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!sr) {
@@ -240,15 +238,19 @@ export class CatalogService {
 
     if (sr.status !== ServiceRequestStatus.SUBMITTED) {
       throw new BadRequestException(
-        `Only submitted requests can be approved/rejected (current: ${sr.status})`,
+        `Only submitted requests can be approved/rejected (current: ${sr.status})`
       );
     }
 
     // RBAC: approver must be manager/admin or fulfillment group member
     const canApprove =
-      user.roles?.includes('admin') ||
-      user.roles?.includes('manager') ||
-      user.permissions?.includes('service_requests:approve');
+      approver.roles?.some((r) => r.name === 'admin') ||
+      approver.roles?.some((r) => r.name === 'manager') ||
+      approver.roles?.some((r) =>
+        r.permissions?.some(
+          (p) => p.permission?.action === 'approve' && p.permission?.resource === 'service_requests'
+        )
+      );
 
     if (!canApprove) {
       throw new ForbiddenException('You are not authorized to approve this service request');
@@ -265,9 +267,7 @@ export class CatalogService {
 
     await this.serviceRequestRepo.save(sr);
 
-    this.logger.log(
-      `Service request ${sr.id} ${dto.decision} by ${approver.email}`,
-    );
+    this.logger.log(`Service request ${sr.id} ${dto.decision} by ${approver.email}`);
 
     return { success: true, decision: dto.decision };
   }
@@ -278,39 +278,44 @@ export class CatalogService {
   async fulfillServiceRequest(
     id: string,
     dto: FulfillServiceRequestDto,
-    fulfiller: User,
+    fulfiller: User
   ): Promise<{ success: boolean }> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!sr) {
       throw new NotFoundException('Service request not found');
     }
 
-    if (sr.status !== ServiceRequestStatus.APPROVED && sr.status !== ServiceRequestStatus.IN_FULFILLMENT) {
+    if (
+      sr.status !== ServiceRequestStatus.APPROVED &&
+      sr.status !== ServiceRequestStatus.IN_FULFILLMENT
+    ) {
       throw new BadRequestException(
-        `Only approved or in_fulfillment requests can be fulfilled (current: ${sr.status})`,
+        `Only approved or in_fulfillment requests can be fulfilled (current: ${sr.status})`
       );
     }
 
     // RBAC: fulfillment group members or admin/manager
     const canFulfill =
       userHasRole(fulfiller, ['admin', 'manager']) ||
-      fulfiller.permissions?.includes('service_requests:fulfill');
+      fulfiller.roles?.some((r) =>
+        r.permissions?.some(
+          (p) => p.permission?.action === 'fulfill' && p.permission?.resource === 'service_requests'
+        )
+      );
 
     if (!canFulfill) {
       throw new ForbiddenException('You are not authorized to fulfill this service request');
     }
 
     sr.status = ServiceRequestStatus.COMPLETED;
-    sr.fulfillmentNotes = dto.fulfillmentNotes ?? null;
+    sr.fulfillmentNotes = dto.fulfillmentNotes ?? undefined;
 
     await this.serviceRequestRepo.save(sr);
 
-    this.logger.log(
-      `Service request ${sr.id} completed by ${fulfiller.email}`,
-    );
+    this.logger.log(`Service request ${sr.id} completed by ${fulfiller.email}`);
 
     return { success: true };
   }
@@ -318,12 +323,9 @@ export class CatalogService {
   // ------------------------------------------------------------------
   // Cancel Service Request
   // ------------------------------------------------------------------
-  async cancelServiceRequest(
-    id: string,
-    user: User,
-  ): Promise<{ success: boolean }> {
+  async cancelServiceRequest(id: string, user: User): Promise<{ success: boolean }> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!sr) {
@@ -339,9 +341,7 @@ export class CatalogService {
       sr.status !== ServiceRequestStatus.SUBMITTED &&
       sr.status !== ServiceRequestStatus.APPROVED
     ) {
-      throw new BadRequestException(
-        `Cannot cancel request in ${sr.status} status`,
-      );
+      throw new BadRequestException(`Cannot cancel request in ${sr.status} status`);
     }
 
     sr.status = ServiceRequestStatus.CANCELLED;
@@ -363,12 +363,12 @@ export class CatalogService {
   // ------------------------------------------------------------------
   private validateFormData(
     schema: Record<string, unknown>,
-    formData: Record<string, unknown>,
+    formData: Record<string, unknown>
   ): void {
     const fields = Array.isArray(schema?.fields) ? schema.fields : [];
 
     for (const field of fields) {
-      const fieldName = (field as Record<string, unknown>).name;
+      const fieldName = (field as Record<string, unknown>).name as string;
       const isRequired = (field as Record<string, unknown>).required === true;
 
       if (isRequired && !(fieldName in formData)) {
@@ -406,9 +406,7 @@ export class CatalogService {
         id: sr.requester?.id ?? '',
         name: sr.requester?.fullName ?? 'Unknown',
       },
-      approvedBy: sr.approvedBy
-        ? { id: sr.approvedBy.id, name: sr.approvedBy.fullName }
-        : null,
+      approvedBy: sr.approvedBy ? { id: sr.approvedBy.id, name: sr.approvedBy.fullName } : null,
       approvedAt: sr.approvedAt?.toISOString() ?? null,
       rejectionReason: sr.rejectionReason ?? null,
       fulfillmentNotes: sr.fulfillmentNotes ?? null,
@@ -419,5 +417,6 @@ export class CatalogService {
 }
 
 function userHasRole(user: User, roles: string[]): boolean {
-  return roles.some((role) => (user.roles as string[]).includes(role));
+  const userRoleNames = (user.roles ?? []).map((r) => r.name);
+  return roles.some((role) => userRoleNames.includes(role));
 }

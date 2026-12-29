@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
 import { User, ShieldCheck, Bell, Loader2 } from 'lucide-react';
@@ -59,7 +60,7 @@ export function SettingsPage() {
   const handleMfaSetup = async () => {
     try {
       const res = await api.post('/api/v1/auth/mfa/setup');
-      setMfaSetup(res.data);
+      setMfaSetup(res as any);
     } catch (err: any) {
       setError(err.message || 'Failed to setup MFA');
     }
@@ -72,7 +73,7 @@ export function SettingsPage() {
       setError('');
       // Refresh profile
       const res = await api.get('/api/v1/auth/me');
-      setProfile(res.data || res);
+      setProfile((res as any).data || res);
     } catch (err: any) {
       setError(err.message || 'MFA enable failed');
     }
@@ -222,7 +223,7 @@ export function SettingsPage() {
                 <Input
                   name="code"
                   type="text"
-                  maxLength="6"
+                  maxLength={6}
                   placeholder="123456"
                   className="w-full"
                 />

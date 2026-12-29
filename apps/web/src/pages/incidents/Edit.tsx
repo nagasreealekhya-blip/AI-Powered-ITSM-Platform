@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Label } from '@/components/ui/Label';
-import { Select } from '@/components/ui/Select';
+import { Select, SelectTrigger, SelectContent, SelectItem } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
 import { Ticket, ArrowLeft, Save, Clock, AlertTriangle } from 'lucide-react';
@@ -90,15 +90,15 @@ export function IncidentEditPage() {
   async function loadTicket() {
     try {
       const res = await api.get<TicketDetail>(`/api/v1/incidents/${id}`);
-      setTicket(res.data.data || res.data);
+      setTicket(res);
       setForm((prev) => ({
         ...prev,
-        title: (res.data.data || res.data).title,
-        description: (res.data.data || res.data).description,
-        status: (res.data.data || res.data).status,
-        priorityId: (res.data.data || res.data).priority?.id ?? '',
-        categoryId: (res.data.data || res.data).category?.id ?? '',
-        assigneeId: (res.data.data || res.data).assignee?.id ?? '',
+        title: res.title,
+        description: res.description,
+        status: res.status,
+        priorityId: res.priority?.id ?? '',
+        categoryId: res.category?.id ?? '',
+        assigneeId: res.assignee?.id ?? '',
       }));
     } catch (err: any) {
       setError(err.message || 'Failed to load ticket');
@@ -115,9 +115,9 @@ export function IncidentEditPage() {
         api.get('/api/v1/auth/users?role=technician'),
       ]);
 
-      setPriorities((priRes.data || priRes).data || (priRes.data || priRes));
-      setCategories((catRes.data || catRes).data || (catRes.data || catRes));
-      setAssignees((userRes.data || userRes).data || (userRes.data || userRes));
+      setPriorities(Array.isArray(priRes) ? priRes : []);
+      setCategories(Array.isArray(catRes) ? catRes : []);
+      setAssignees(Array.isArray(userRes) ? userRes : []);
     } catch (err) {
       // Reference data is optional — continue without it
     }
@@ -236,7 +236,7 @@ export function IncidentEditPage() {
         </Alert>
       )}
 
-      <Card disabled={!canEdit}>
+      <Card>
         <CardHeader>
           <CardTitle>Ticket Details</CardTitle>
         </CardHeader>
@@ -281,23 +281,18 @@ export function IncidentEditPage() {
           {/* Status */}
           <div className="space-y-2">
             <Label htmlFor="status">Status</Label>
-            <Select
+            <select
               id="status"
               value={form.status}
-              onValueChange={(value) => handleChange('status', value)}
+              onChange={(e) => handleChange('status', e.target.value)}
               disabled={!canEdit}
             >
-              {STATUS_OPTIONS.map((s) => (
-                <Select.Trigger key={s.value} id="status-trigger" />
-                <Select.Content key="content">
-                  {STATUS_OPTIONS.map((opt) => (
-                    <Select.Item key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </Select.Item>
-                  ))}
-                </Select.Content>
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
               ))}
-            </Select>
+            </select>
           </div>
 
           {/* Priority */}
@@ -309,14 +304,14 @@ export function IncidentEditPage() {
               onValueChange={(value) => handleChange('priorityId', value)}
               disabled={!canEdit}
             >
-              <Select.Trigger key="priority-trigger" id="priority-trigger" />
-              <Select.Content key="priority-content">
+              <SelectTrigger key="priority-trigger" id="priority-trigger" />
+              <SelectContent key="priority-content">
                 {priorities.map((p) => (
-                  <Select.Item key={p.id} value={p.id}>
+                  <SelectItem key={p.id} value={p.id}>
                     {p.name}
-                  </Select.Item>
+                  </SelectItem>
                 ))}
-              </Select.Content>
+              </SelectContent>
             </Select>
           </div>
 
@@ -329,14 +324,14 @@ export function IncidentEditPage() {
               onValueChange={(value) => handleChange('categoryId', value)}
               disabled={!canEdit}
             >
-              <Select.Trigger key="category-trigger" id="category-trigger" />
-              <Select.Content key="category-content">
+              <SelectTrigger key="category-trigger" id="category-trigger" />
+              <SelectContent key="category-content">
                 {categories.map((c) => (
-                  <Select.Item key={c.id} value={c.id}>
+                  <SelectItem key={c.id} value={c.id}>
                     {c.name}
-                  </Select.Item>
+                  </SelectItem>
                 ))}
-              </Select.Content>
+              </SelectContent>
             </Select>
           </div>
 
@@ -349,17 +344,17 @@ export function IncidentEditPage() {
               onValueChange={(value) => handleChange('assigneeId', value)}
               disabled={!canEdit}
             >
-              <Select.Trigger key="assignee-trigger" id="assignee-trigger" />
-              <Select.Content key="assignee-content">
-                <Select.Item key="" value="">
+              <SelectTrigger key="assignee-trigger" id="assignee-trigger" />
+              <SelectContent key="assignee-content">
+                <SelectItem key="" value="">
                   Unassigned
-                </Select.Item>
+                </SelectItem>
                 {assignees.map((a) => (
-                  <Select.Item key={a.id} value={a.id}>
+                  <SelectItem key={a.id} value={a.id}>
                     {a.name}
-                  </Select.Item>
+                  </SelectItem>
                 ))}
-              </Select.Content>
+              </SelectContent>
             </Select>
           </div>
 

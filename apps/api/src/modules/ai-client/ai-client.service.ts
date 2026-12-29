@@ -2,11 +2,7 @@
  * AI Client Service — calls the FastAPI AI microservice for triage.
  * Implements circuit breaker, timeout, and graceful fallback.
  */
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom, timeout, catchError } from 'rxjs';
@@ -50,14 +46,14 @@ export class AiClientService {
 
   constructor(
     private http: HttpService,
-    private config: ConfigService,
+    private config: ConfigService
   ) {}
 
   async triage(
     ticketId: string,
     title: string,
     description: string,
-    tenantId: string,
+    tenantId: string
   ): Promise<AITriageResult> {
     // Check circuit breaker
     if (this.isCircuitOpen()) {
@@ -87,8 +83,8 @@ export class AiClientService {
             catchError((err: AxiosError) => {
               this.recordFailure();
               throw err;
-            }),
-          ),
+            })
+          )
       );
 
       this.circuitBreaker.failures = 0; // reset on success

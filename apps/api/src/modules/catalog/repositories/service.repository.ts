@@ -28,7 +28,7 @@ export class ServiceRepository extends Repository<Service> {
       isActive?: boolean;
       sortBy?: string;
       sortOrder?: 'ASC' | 'DESC';
-    },
+    }
   ) {
     const query = this.createQueryBuilder('service')
       .where('service.tenantId = :tenantId', { tenantId })
@@ -39,10 +39,9 @@ export class ServiceRepository extends Repository<Service> {
       query.andWhere('service.category = :category', { category });
     }
     if (search) {
-      query.andWhere(
-        '(service.name ILIKE :search OR service.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
+      query.andWhere('(service.name ILIKE :search OR service.description ILIKE :search)', {
+        search: `%${search}%`,
+      });
     }
 
     query.orderBy(`service.${sortBy}`, sortOrder);

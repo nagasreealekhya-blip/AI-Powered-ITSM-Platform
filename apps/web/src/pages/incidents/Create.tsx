@@ -48,7 +48,7 @@ export function IncidentsCreatePage() {
       }),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ['incidents'] });
-      navigate(`/incidents/${created.data?.id ?? created.id}`);
+      navigate(`/incidents/${created.id}`);
     },
     onError: (err: any) => {
       setError(err.message || 'Failed to create ticket');
@@ -124,7 +124,6 @@ export function IncidentsCreatePage() {
                 <Label htmlFor="categoryId">Category</Label>
                 <Select
                   id="categoryId"
-                  value={categoryId}
                   onValueChange={(value) => setCategoryId(value)}
                 >
                   <option value="">Select a category</option>
@@ -142,7 +141,6 @@ export function IncidentsCreatePage() {
                 <Label htmlFor="priorityId">Priority</Label>
                 <Select
                   id="priorityId"
-                  value={priorityId}
                   onValueChange={(value) => setPriorityId(value)}
                 >
                   <option value="">Select a priority</option>

@@ -10,7 +10,7 @@ import {
   JoinColumn,
   CreateDateColumn,
 } from 'typeorm';
-import { Ticket } from '../incidents/entities/ticket.entity';
+import { Ticket } from '../../incidents/entities/ticket.entity';
 import { SLAPolicy } from './sla-policy.entity';
 
 @Entity('sla_breaches')

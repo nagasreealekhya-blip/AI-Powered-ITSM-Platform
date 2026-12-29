@@ -3,14 +3,7 @@
  * Handles dashboard metrics, agent performance, SLA compliance,
  * ticket trends, custom reports with CSV export, and scheduled reports.
  */
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  Logger,
-  Inject,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, In } from 'typeorm';
 import { DashboardMetrics } from '../entities/dashboard-metrics.entity';
@@ -19,12 +12,16 @@ import { CustomReport, ReportFormat } from '../entities/custom-report.entity';
 import { DashboardMetricsRepository } from '../repositories/dashboard-metrics.repository';
 import { AgentPerformanceRepository } from '../repositories/agent-performance.repository';
 import { CustomReportRepository } from '../repositories/custom-report.repository';
-import { Ticket } from '../incidents/entities/ticket.entity';
-import { User } from '../auth/entities/user.entity';
-import { TicketStatus } from '../incidents/enums/ticket-status.enum';
-import { DashboardMetricsDto, TicketVolumeByPriorityDto, TicketVolumeByCategoryDto } from '../dto/dashboard-metrics.dto';
+import { Ticket } from '../../incidents/entities/ticket.entity';
+import { User } from '../../auth/entities/user.entity';
+import { TicketStatus } from '../../incidents/enums/ticket-status.enum';
+import { DashboardMetricsDto } from '../dto/dashboard-metrics.dto';
 import { AgentPerformanceDto } from '../dto/agent-performance.dto';
-import { SLAComplianceDto, SLAComplianceByPriorityDto, SLAComplianceByCategoryDto } from '../dto/sla-compliance.dto';
+import {
+  SLAComplianceDto,
+  SLAComplianceByPriorityDto,
+  SLAComplianceByCategoryDto,
+} from '../dto/sla-compliance.dto';
 import { TicketTrendsDto, TicketTrendPointDto } from '../dto/ticket-trends.dto';
 import { CustomReportResponseDto, CreateCustomReportDto } from '../dto/custom-report.dto';
 import * as csv from 'csv-stringify/sync';
@@ -44,23 +41,17 @@ export class AnalyticsService {
     private readonly ticketRepo: Repository<Ticket>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Dashboard Metrics
   // ------------------------------------------------------------------
-  async getDashboardMetrics(
-    tenantId: string,
-    date?: Date,
-  ): Promise<DashboardMetricsDto> {
+  async getDashboardMetrics(tenantId: string, date?: Date): Promise<DashboardMetricsDto> {
     const targetDate = date || new Date();
     targetDate.setHours(0, 0, 0, 0);
 
-    let metrics = await this.dashboardRepo.findByTenantAndDate(
-      tenantId,
-      targetDate,
-    );
+    let metrics = await this.dashboardRepo.findByTenantAndDate(tenantId, targetDate);
 
     if (!metrics) {
       // Compute on the fly
@@ -70,17 +61,14 @@ export class AnalyticsService {
     return this.mapDashboardMetricsToDto(metrics);
   }
 
-  async computeDashboardMetrics(
-    tenantId: string,
-    date: Date,
-  ): Promise<DashboardMetrics> {
+  async computeDashboardMetrics(tenantId: string, date: Date): Promise<DashboardMetrics> {
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
     const tickets = await this.ticketRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
     });
 
     const totalTickets = tickets.length;
@@ -89,33 +77,23 @@ export class AnalyticsService {
         t.status === TicketStatus.NEW ||
         t.status === TicketStatus.ASSIGNED ||
         t.status === TicketStatus.IN_PROGRESS ||
-        t.status === TicketStatus.PENDING_USER,
+        t.status === TicketStatus.PENDING_USER
     ).length;
-    const closedTickets = tickets.filter(
-      (t) => t.status === TicketStatus.CLOSED,
-    ).length;
-    const resolvedTickets = tickets.filter(
-      (t) => t.status === TicketStatus.RESOLVED,
-    ).length;
+    const closedTickets = tickets.filter((t) => t.status === TicketStatus.CLOSED).length;
+    const resolvedTickets = tickets.filter((t) => t.status === TicketStatus.RESOLVED).length;
     const breachedTickets = tickets.filter((t) => t.isSlaBreached).length;
 
     const slaCompliancePercent =
       totalTickets > 0
-        ? Math.round(((totalTickets - breachedTickets) / totalTickets) * 1000) /
-          10
+        ? Math.round(((totalTickets - breachedTickets) / totalTickets) * 1000) / 10
         : 100;
 
-    const resolvedWithDates = tickets.filter(
-      (t) => t.resolvedAt && t.createdAt,
-    );
+    const resolvedWithDates = tickets.filter((t) => t.resolvedAt && t.createdAt);
     const avgResolutionHours =
       resolvedWithDates.length > 0
         ? resolvedWithDates.reduce(
-            (sum, t) =>
-              sum +
-              (t.resolvedAt!.getTime() - t.createdAt.getTime()) /
-                (1000 * 60 * 60),
-            0,
+            (sum, t) => sum + (t.resolvedAt!.getTime() - t.createdAt.getTime()) / (1000 * 60 * 60),
+            0
           ) / resolvedWithDates.length
         : 0;
 
@@ -129,6 +107,8 @@ export class AnalyticsService {
       ticketVolumeByCategory[ticket.categoryId ?? 'unknown'] =
         (ticketVolumeByCategory[ticket.categoryId ?? 'unknown'] || 0) + 1;
     }
+
+    const targetDate = new Date();
 
     const metrics = this.dashboardRepo.create({
       tenantId,
@@ -151,17 +131,11 @@ export class AnalyticsService {
   // ------------------------------------------------------------------
   // Agent Performance
   // ------------------------------------------------------------------
-  async getAgentPerformance(
-    tenantId: string,
-    date?: Date,
-  ): Promise<AgentPerformanceDto[]> {
+  async getAgentPerformance(tenantId: string, date?: Date): Promise<AgentPerformanceDto[]> {
     const targetDate = date || new Date();
     targetDate.setHours(0, 0, 0, 0);
 
-    let performances = await this.agentRepo.findByTenantAndDate(
-      tenantId,
-      targetDate,
-    );
+    let performances = await this.agentRepo.findByTenantAndDate(tenantId, targetDate);
 
     if (!performances || performances.length === 0) {
       // Compute on the fly
@@ -173,9 +147,7 @@ export class AnalyticsService {
     const agents = await this.userRepo.find({
       where: { id: In(agentIds) },
     });
-    const agentMap = new Map(
-      agents.map((a) => [a.id, `${a.firstName} ${a.lastName}`]),
-    );
+    const agentMap = new Map(agents.map((a) => [a.id, `${a.firstName} ${a.lastName}`]));
 
     return performances.map((p) => ({
       agentId: p.agentId,
@@ -192,17 +164,14 @@ export class AnalyticsService {
     }));
   }
 
-  async computeAgentPerformance(
-    tenantId: string,
-    date: Date,
-  ): Promise<AgentPerformance[]> {
+  async computeAgentPerformance(tenantId: string, date: Date): Promise<AgentPerformance[]> {
     const startOfDay = new Date(date);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(date);
     endOfDay.setHours(23, 59, 59, 999);
 
     const tickets = await this.ticketRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
     });
 
     // Group by assignee
@@ -236,12 +205,12 @@ export class AnalyticsService {
       }
       if (ticket.resolvedAt && ticket.createdAt) {
         stats.totalResolutionHours +=
-          (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) /
-          (1000 * 60 * 60);
+          (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) / (1000 * 60 * 60);
       }
     }
 
     const performances: AgentPerformance[] = [];
+    const targetDate = new Date();
     for (const [agentId, stats] of byAssignee) {
       const slaCompliancePercent =
         stats.ticketsAssigned > 0
@@ -249,8 +218,7 @@ export class AnalyticsService {
           : 100;
       const reopenRatePercent =
         stats.ticketsResolved > 0
-          ? Math.round((stats.ticketsReopened / stats.ticketsResolved) * 1000) /
-            10
+          ? Math.round((stats.ticketsReopened / stats.ticketsResolved) * 1000) / 10
           : 0;
 
       const performance = this.agentRepo.create({
@@ -262,8 +230,7 @@ export class AnalyticsService {
         ticketsReopened: stats.ticketsReopened,
         avgResolutionHours:
           stats.ticketsResolved > 0
-            ? Math.round((stats.totalResolutionHours / stats.ticketsResolved) * 10) /
-              10
+            ? Math.round((stats.totalResolutionHours / stats.ticketsResolved) * 10) / 10
             : 0,
         avgResponseHours: 0,
         slaMetCount: stats.slaMet,
@@ -280,19 +247,16 @@ export class AnalyticsService {
   // ------------------------------------------------------------------
   // SLA Compliance
   // ------------------------------------------------------------------
-  async getSLACompliance(
-    tenantId: string,
-  ): Promise<SLAComplianceDto> {
+  async getSLACompliance(tenantId: string): Promise<SLAComplianceDto> {
     const tickets = await this.ticketRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
     });
 
     const totalTickets = tickets.length;
     const breachedTickets = tickets.filter((t) => t.isSlaBreached).length;
     const overallCompliancePercent =
       totalTickets > 0
-        ? Math.round(((totalTickets - breachedTickets) / totalTickets) * 1000) /
-          10
+        ? Math.round(((totalTickets - breachedTickets) / totalTickets) * 1000) / 10
         : 100;
 
     // Group by priority (using priorityId as placeholder since we don't have join)
@@ -312,8 +276,7 @@ export class AnalyticsService {
       if (ticket.isSlaBreached) entry.breachedTickets++;
       if (ticket.resolvedAt && ticket.createdAt) {
         entry.totalResolutionHours +=
-          (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) /
-          (1000 * 60 * 60);
+          (ticket.resolvedAt.getTime() - ticket.createdAt.getTime()) / (1000 * 60 * 60);
       }
     }
 
@@ -324,17 +287,14 @@ export class AnalyticsService {
         compliancePercent:
           entry.totalTickets > 0
             ? Math.round(
-                ((entry.totalTickets - entry.breachedTickets) /
-                  entry.totalTickets) *
-                  1000,
+                ((entry.totalTickets - entry.breachedTickets) / entry.totalTickets) * 1000
               ) / 10
             : 100,
         totalTickets: entry.totalTickets,
         breachedTickets: entry.breachedTickets,
         avgResolutionHours:
           entry.totalTickets > 0
-            ? Math.round((entry.totalResolutionHours / entry.totalTickets) * 10) /
-              10
+            ? Math.round((entry.totalResolutionHours / entry.totalTickets) * 10) / 10
             : 0,
       });
     }
@@ -356,10 +316,10 @@ export class AnalyticsService {
   async getTicketTrends(
     tenantId: string,
     startDate: Date,
-    endDate: Date,
+    endDate: Date
   ): Promise<TicketTrendsDto> {
     const tickets = await this.ticketRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
     });
 
     // Build daily trend points
@@ -400,9 +360,7 @@ export class AnalyticsService {
     }
 
     return {
-      trends: Array.from(trendMap.values()).sort(
-        (a, b) => a.date.localeCompare(b.date),
-      ),
+      trends: Array.from(trendMap.values()).sort((a, b) => a.date.localeCompare(b.date)),
       startDate: startDate.toISOString().split('T')[0],
       endDate: endDate.toISOString().split('T')[0],
     };
@@ -413,7 +371,7 @@ export class AnalyticsService {
   // ------------------------------------------------------------------
   async createCustomReport(
     dto: CreateCustomReportDto,
-    user: User,
+    user: User
   ): Promise<CustomReportResponseDto> {
     const report = this.reportRepo.create({
       ...dto,
@@ -426,17 +384,12 @@ export class AnalyticsService {
     return this.mapCustomReportToDto(saved);
   }
 
-  async getCustomReports(
-    tenantId: string,
-  ): Promise<CustomReportResponseDto[]> {
+  async getCustomReports(tenantId: string): Promise<CustomReportResponseDto[]> {
     const reports = await this.reportRepo.findByTenant(tenantId);
     return reports.map((r) => this.mapCustomReportToDto(r));
   }
 
-  async getCustomReport(
-    id: string,
-    tenantId: string,
-  ): Promise<CustomReportResponseDto> {
+  async getCustomReport(id: string, tenantId: string): Promise<CustomReportResponseDto> {
     const report = await this.reportRepo.findOne({
       where: { id, tenantId },
     });
@@ -446,10 +399,7 @@ export class AnalyticsService {
     return this.mapCustomReportToDto(report);
   }
 
-  async deleteCustomReport(
-    id: string,
-    tenantId: string,
-  ): Promise<{ success: boolean }> {
+  async deleteCustomReport(id: string, tenantId: string): Promise<{ success: boolean }> {
     const result = await this.reportRepo.delete({ id, tenantId });
     if (result.affected === 0) {
       throw new NotFoundException('Custom report not found');
@@ -460,7 +410,7 @@ export class AnalyticsService {
   async runCustomReport(
     id: string,
     tenantId: string,
-    format: ReportFormat = ReportFormat.CSV,
+    format: ReportFormat = ReportFormat.CSV
   ): Promise<{ content: string; filename: string; mimeType: string }> {
     const report = await this.reportRepo.findOne({
       where: { id, tenantId },
@@ -471,7 +421,7 @@ export class AnalyticsService {
 
     // Fetch tickets based on filters
     const tickets = await this.ticketRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
     });
 
     // Generate CSV content
@@ -517,19 +467,13 @@ export class AnalyticsService {
       try {
         const shouldRun = this.isReportDue(report, now);
         if (shouldRun) {
-          await this.runCustomReport(
-            report.id,
-            report.tenantId,
-            report.format as ReportFormat,
-          );
+          await this.runCustomReport(report.id, report.tenantId, report.format as ReportFormat);
           runCount++;
         } else {
           skippedCount++;
         }
       } catch (error) {
-        this.logger.error(
-          `Failed to run scheduled report ${report.id}: ${error.message}`,
-        );
+        this.logger.error(`Failed to run scheduled report ${report.id}: ${error.message}`);
         skippedCount++;
       }
     }
@@ -545,9 +489,7 @@ export class AnalyticsService {
   // ------------------------------------------------------------------
   // Private Helpers
   // ------------------------------------------------------------------
-  private mapDashboardMetricsToDto(
-    metrics: DashboardMetrics,
-  ): DashboardMetricsDto {
+  private mapDashboardMetricsToDto(metrics: DashboardMetrics): DashboardMetricsDto {
     return {
       metricDate: metrics.metricDate.toISOString().split('T')[0],
       totalTickets: metrics.totalTickets,
@@ -558,19 +500,17 @@ export class AnalyticsService {
       slaCompliancePercent: metrics.slaCompliancePercent,
       avgResolutionHours: metrics.avgResolutionHours,
       avgResponseHours: metrics.avgResponseHours,
-      ticketVolumeByPriority: Object.entries(
-        metrics.ticketVolumeByPriority,
-      ).map(([priority, count]) => ({ priority, count })),
-      ticketVolumeByCategory: Object.entries(
-        metrics.ticketVolumeByCategory,
-      ).map(([category, count]) => ({ category, count })),
+      ticketVolumeByPriority: Object.entries(metrics.ticketVolumeByPriority).map(
+        ([priority, count]) => ({ priority, count })
+      ),
+      ticketVolumeByCategory: Object.entries(metrics.ticketVolumeByCategory).map(
+        ([category, count]) => ({ category, count })
+      ),
       generatedAt: metrics.createdAt.toISOString(),
     };
   }
 
-  private mapCustomReportToDto(
-    report: CustomReport,
-  ): CustomReportResponseDto {
+  private mapCustomReportToDto(report: CustomReport): CustomReportResponseDto {
     return {
       id: report.id,
       name: report.name,

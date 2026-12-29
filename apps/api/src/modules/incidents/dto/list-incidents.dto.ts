@@ -4,7 +4,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUUID, IsOptional, IsEnum, IsInt, Min, Max } from 'class-validator';
 import { TicketStatus } from '../enums/ticket-status.enum';
-import { SortOrder } from '../../common/enums/sort-order.enum';
+import { SortOrder } from '../../../common/enums/sort-order.enum';
 
 export class ListIncidentsDto {
   @ApiPropertyOptional({ example: 1, minimum: 1 })

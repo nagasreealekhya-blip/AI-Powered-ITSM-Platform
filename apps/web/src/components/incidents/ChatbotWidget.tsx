@@ -4,7 +4,7 @@
  * Can escalate to ticket creation when the chatbot cannot answer.
  */
 import { useState, useEffect, useRef } from 'react';
-import { MessageCircle, Send, X, SendHorizontal } from 'lucide-react';
+import { MessageCircle, X, SendHorizontal } from 'lucide-react';
 import { api } from '@/lib/api';
 
 interface ChatMessage {
@@ -75,15 +75,15 @@ export function ChatbotWidget() {
 
       const botMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
-        text: res.data.reply,
+        text: res.reply,
         sender: 'bot',
         timestamp: new Date().toISOString(),
-        isEscalation: res.data.shouldEscalate,
+        isEscalation: res.shouldEscalate,
       };
 
       setMessages((prev) => [...prev, botMessage]);
 
-      if (res.data.shouldEscalate) {
+      if (res.shouldEscalate) {
         setEscalating(true);
       }
     } catch (err) {

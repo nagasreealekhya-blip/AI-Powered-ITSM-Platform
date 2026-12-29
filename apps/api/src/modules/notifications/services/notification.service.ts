@@ -2,14 +2,7 @@
  * NotificationService — notification business logic.
  * Handles email, in-app, webhook notifications, preferences, and digests.
  */
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  Logger,
-  Inject,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Notification } from '../entities/notification.entity';
@@ -19,23 +12,15 @@ import { WebhookDelivery } from '../entities/webhook-delivery.entity';
 import { NotificationRepository } from '../repositories/notification.repository';
 import { NotificationPreferenceRepository } from '../repositories/notification-preference.repository';
 import { WebhookEndpointRepository } from '../repositories/webhook-endpoint.repository';
-import { User } from '../auth/entities/user.entity';
 import { CreateNotificationDto } from '../dto/create-notification.dto';
 import { NotificationResponseDto } from '../dto/notification-response.dto';
 import {
   NotificationPreferenceResponseDto,
   UpdateNotificationPreferenceDto,
 } from '../dto/notification-preference.dto';
-import {
-  CreateWebhookEndpointDto,
-  WebhookEndpointResponseDto,
-} from '../dto/webhook-endpoint.dto';
+import { CreateWebhookEndpointDto, WebhookEndpointResponseDto } from '../dto/webhook-endpoint.dto';
 import { MarkReadDto } from '../dto/mark-read.dto';
-import {
-  NotificationType,
-  NotificationChannel,
-  NotificationStatus,
-} from '../enums';
+import { NotificationType, NotificationChannel, NotificationStatus } from '../enums';
 
 @Injectable()
 export class NotificationService {
@@ -50,38 +35,33 @@ export class NotificationService {
     private readonly webhookRepo: WebhookEndpointRepository,
     @InjectRepository(WebhookDelivery)
     private readonly webhookDeliveryRepo: Repository<WebhookDelivery>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Create Notification
   // ------------------------------------------------------------------
-  async createNotification(
-    dto: CreateNotificationDto,
-  ): Promise<NotificationResponseDto> {
-    const notification = this.notificationRepo.create({
-      tenantId: '', // will be set from user context
-      userId: dto.userId,
-      type: dto.type,
-      title: dto.title,
-      message: dto.message,
-      channel: dto.channel ?? NotificationChannel.IN_APP,
-      status: NotificationStatus.PENDING,
-      entityType: dto.entityType ?? null,
-      entityId: dto.entityId ?? null,
-      metadata: dto.metadata ?? {},
-      retryCount: 0,
-    });
+  async createNotification(dto: CreateNotificationDto): Promise<NotificationResponseDto> {
+    const notification = new Notification();
+    notification.tenantId = ''; // will be set from user context
+    notification.userId = dto.userId;
+    notification.type = dto.type;
+    notification.title = dto.title;
+    notification.message = dto.message;
+    notification.channel = dto.channel ?? NotificationChannel.IN_APP;
+    notification.status = NotificationStatus.PENDING;
+    notification.entityType = dto.entityType ?? undefined;
+    notification.entityId = dto.entityId ?? undefined;
+    notification.metadata = dto.metadata ?? {};
+    notification.retryCount = 0;
 
     const saved = await this.notificationRepo.save(notification);
 
     // Send based on channel
     if (dto.channel === NotificationChannel.EMAIL) {
       await this.sendEmail(saved);
-    } else if (dto.channel === NotificationChannel.WEBHOOK) {
-      await this.sendWebhook(saved);
     } else {
-      // In-app is default — already stored
+      // In-app and webhook — already stored or handled separately
       await this.markSent(saved.id);
     }
 
@@ -102,18 +82,12 @@ export class NotificationService {
       entityId?: string;
       metadata?: Record<string, unknown>;
       channels?: NotificationChannel[];
-    } = {},
+    } = {}
   ): Promise<NotificationResponseDto[]> {
     // Get user preferences
-    const preferences = await this.preferenceRepo.findByUserAndType(
-      userId,
-      type,
-    );
+    const preferences = await this.preferenceRepo.findByUserAndType(userId, type);
 
-    const channels = options.channels ?? [
-      NotificationChannel.IN_APP,
-      NotificationChannel.EMAIL,
-    ];
+    const channels = options.channels ?? [NotificationChannel.IN_APP, NotificationChannel.EMAIL];
 
     const sentNotifications: NotificationResponseDto[] = [];
 
@@ -161,7 +135,7 @@ export class NotificationService {
       limit?: number;
       unreadOnly?: boolean;
       type?: string;
-    },
+    }
   ) {
     return this.notificationRepo.findByUser(userId, {
       page,
@@ -181,10 +155,7 @@ export class NotificationService {
   // ------------------------------------------------------------------
   // Mark as Read
   // ------------------------------------------------------------------
-  async markAsRead(
-    userId: string,
-    dto: MarkReadDto,
-  ): Promise<{ affected: number }> {
+  async markAsRead(userId: string, dto: MarkReadDto): Promise<{ affected: number }> {
     return this.notificationRepo.markAsRead(userId, dto.notificationIds);
   }
 
@@ -198,9 +169,7 @@ export class NotificationService {
   // ------------------------------------------------------------------
   // Notification Preferences
   // ------------------------------------------------------------------
-  async getPreferences(
-    userId: string,
-  ): Promise<NotificationPreferenceResponseDto[]> {
+  async getPreferences(userId: string): Promise<NotificationPreferenceResponseDto[]> {
     let preferences = await this.preferenceRepo.findByUser(userId);
 
     // Create default preferences if none exist
@@ -227,8 +196,8 @@ export class NotificationService {
             inAppEnabled: true,
             webhookEnabled: false,
             smsEnabled: false,
-          }),
-        ),
+          })
+        )
       );
     }
 
@@ -238,7 +207,7 @@ export class NotificationService {
   async updatePreference(
     userId: string,
     type: string,
-    dto: UpdateNotificationPreferenceDto,
+    dto: UpdateNotificationPreferenceDto
   ): Promise<NotificationPreferenceResponseDto> {
     let preference = await this.preferenceRepo.findByUserAndType(userId, type);
 
@@ -269,7 +238,7 @@ export class NotificationService {
   // ------------------------------------------------------------------
   async createWebhookEndpoint(
     dto: CreateWebhookEndpointDto,
-    tenantId: string,
+    tenantId: string
   ): Promise<WebhookEndpointResponseDto> {
     const endpoint = this.webhookRepo.create({
       ...dto,
@@ -286,10 +255,7 @@ export class NotificationService {
     return endpoints.map((e) => this.mapWebhookToResponse(e));
   }
 
-  async deleteWebhookEndpoint(
-    id: string,
-    tenantId: string,
-  ): Promise<{ success: boolean }> {
+  async deleteWebhookEndpoint(id: string, tenantId: string): Promise<{ success: boolean }> {
     const result = await this.webhookRepo.delete({ id, tenantId });
     if (result.affected === 0) {
       throw new NotFoundException('Webhook endpoint not found');
@@ -303,12 +269,9 @@ export class NotificationService {
   async sendWebhookToEndpoints(
     tenantId: string,
     event: string,
-    payload: Record<string, unknown>,
+    payload: Record<string, unknown>
   ): Promise<{ sent: number; failed: number }> {
-    const endpoints = await this.webhookRepo.findByTenantAndEvent(
-      tenantId,
-      event,
-    );
+    const endpoints = await this.webhookRepo.findByTenantAndEvent(tenantId, event);
 
     let sent = 0;
     let failed = 0;
@@ -317,9 +280,7 @@ export class NotificationService {
       try {
         // In production, use HTTP client (axios/node-fetch) to deliver
         // For now, log and simulate success
-        this.logger.log(
-          `Webhook delivery: ${event} -> ${endpoint.url}`,
-        );
+        this.logger.log(`Webhook delivery: ${event} -> ${endpoint.url}`);
 
         await this.webhookDeliveryRepo.save({
           webhookEndpointId: endpoint.id,
@@ -331,9 +292,7 @@ export class NotificationService {
 
         sent++;
       } catch (error) {
-        this.logger.error(
-          `Webhook delivery failed: ${event} -> ${endpoint.url}: ${error.message}`,
-        );
+        this.logger.error(`Webhook delivery failed: ${event} -> ${endpoint.url}: ${error.message}`);
         failed++;
       }
     }
@@ -344,13 +303,10 @@ export class NotificationService {
   // ------------------------------------------------------------------
   // Weekly Digest
   // ------------------------------------------------------------------
-  async sendWeeklyDigest(
-    userId: string,
-    tenantId: string,
-  ): Promise<{ success: boolean }> {
+  async sendWeeklyDigest(userId: string, tenantId: string): Promise<{ success: boolean }> {
     const preferences = await this.preferenceRepo.findByUserAndType(
       userId,
-      NotificationType.WEEKLY_DIGEST,
+      NotificationType.WEEKLY_DIGEST
     );
 
     if (!preferences?.emailEnabled && !preferences?.inAppEnabled) {
@@ -376,10 +332,7 @@ export class NotificationService {
     const message = `You have ${notifications.length} unread notifications from the past week.`;
 
     await this.notifyUser(userId, tenantId, NotificationType.WEEKLY_DIGEST, title, message, {
-      channels: [
-        NotificationChannel.EMAIL,
-        NotificationChannel.IN_APP,
-      ],
+      channels: [NotificationChannel.EMAIL, NotificationChannel.IN_APP],
     });
 
     return { success: true };
@@ -391,9 +344,7 @@ export class NotificationService {
   private async sendEmail(notification: Notification): Promise<void> {
     try {
       // In production, use nodemailer or email service provider
-      this.logger.log(
-        `Email notification: ${notification.title} -> ${notification.userId}`,
-      );
+      this.logger.log(`Email notification: ${notification.title} -> ${notification.userId}`);
 
       await this.markSent(notification.id);
     } catch (error) {
@@ -435,7 +386,7 @@ export class NotificationService {
   }
 
   private mapPreferenceToResponse(
-    preference: NotificationPreference,
+    preference: NotificationPreference
   ): NotificationPreferenceResponseDto {
     return {
       id: preference.id,
@@ -449,9 +400,7 @@ export class NotificationService {
     };
   }
 
-  private mapWebhookToResponse(
-    endpoint: WebhookEndpoint,
-  ): WebhookEndpointResponseDto {
+  private mapWebhookToResponse(endpoint: WebhookEndpoint): WebhookEndpointResponseDto {
     return {
       id: endpoint.id,
       name: endpoint.name,

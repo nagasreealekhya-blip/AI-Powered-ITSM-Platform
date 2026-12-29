@@ -1,13 +1,7 @@
 /**
  * Logging interceptor — correlation IDs, request duration, structured logs.
  */
-import {
-  Injectable,
-  NestInterceptor,
-  ExecutionContext,
-  CallHandler,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
@@ -17,7 +11,7 @@ export class LoggingInterceptor implements NestInterceptor {
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     const req = context.switchToHttp().getRequest();
-    const { method, url, ip } = req;
+    const { method, url } = req;
     const userId = (req as any).user?.id ?? 'anonymous';
     const tenantId = (req as any).tenant?.id ?? 'system';
     const correlationId =
@@ -29,9 +23,9 @@ export class LoggingInterceptor implements NestInterceptor {
       tap(() => {
         const duration = Date.now() - start;
         this.logger.log(
-          `${method} ${url} — ${duration}ms — user:${userId} — tenant:${tenantId} — corr:${correlationId}`,
+          `${method} ${url} — ${duration}ms — user:${userId} — tenant:${tenantId} — corr:${correlationId}`
         );
-      }),
+      })
     );
   }
 }

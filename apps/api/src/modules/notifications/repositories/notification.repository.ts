@@ -2,7 +2,7 @@
  * NotificationRepository — custom query methods for notifications.
  * Tenant-scoped queries with unread count, pagination, and filtering.
  */
-import { Repository, EntityRepository } from 'typeorm';
+import { Repository, EntityRepository, In, IsNull } from 'typeorm';
 import { Notification } from '../entities/notification.entity';
 
 @EntityRepository(Notification)
@@ -22,7 +22,7 @@ export class NotificationRepository extends Repository<Notification> {
       limit?: number;
       unreadOnly?: boolean;
       type?: string;
-    },
+    }
   ) {
     const query = this.createQueryBuilder('notification')
       .where('notification.userId = :userId', { userId })
@@ -58,24 +58,21 @@ export class NotificationRepository extends Repository<Notification> {
    */
   async getUnreadCount(userId: string): Promise<number> {
     return this.count({
-      where: { userId, readAt: null },
+      where: { userId, readAt: IsNull() },
     });
   }
 
   /**
    * Mark multiple notifications as read.
    */
-  async markAsRead(
-    userId: string,
-    notificationIds: string[],
-  ): Promise<{ affected: number }> {
+  async markAsRead(userId: string, notificationIds: string[]): Promise<{ affected: number }> {
     const result = await this.update(
       {
         userId,
-        id: notificationIds,
-        readAt: null,
+        id: In(notificationIds),
+        readAt: IsNull(),
       },
-      { readAt: new Date() },
+      { readAt: new Date() }
     );
     return { affected: result.affected ?? 0 };
   }
@@ -84,10 +81,7 @@ export class NotificationRepository extends Repository<Notification> {
    * Mark all notifications as read for a user.
    */
   async markAllAsRead(userId: string): Promise<{ affected: number }> {
-    const result = await this.update(
-      { userId, readAt: null },
-      { readAt: new Date() },
-    );
+    const result = await this.update({ userId, readAt: IsNull() }, { readAt: new Date() });
     return { affected: result.affected ?? 0 };
   }
 

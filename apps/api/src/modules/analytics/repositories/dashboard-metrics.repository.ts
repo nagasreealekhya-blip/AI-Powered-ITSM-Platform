@@ -6,10 +6,7 @@ import { DashboardMetrics } from '../entities/dashboard-metrics.entity';
 
 @EntityRepository(DashboardMetrics)
 export class DashboardMetricsRepository extends Repository<DashboardMetrics> {
-  async findByTenantAndDate(
-    tenantId: string,
-    date: Date,
-  ): Promise<DashboardMetrics | null> {
+  async findByTenantAndDate(tenantId: string, date: Date): Promise<DashboardMetrics | null> {
     return this.findOne({
       where: { tenantId, metricDate: date },
     });

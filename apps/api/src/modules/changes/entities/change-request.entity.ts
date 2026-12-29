@@ -11,10 +11,10 @@ import {
   OneToMany,
   CreateDateColumn,
   UpdateDateColumn,
-  DeleteDateColumn,
 } from 'typeorm';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 import { ChangeApproval } from './change-approval.entity';
+import { ChangeType, ChangeRisk, ChangeStatus } from '../enums/';
 
 @Entity('change_requests')
 export class ChangeRequest {

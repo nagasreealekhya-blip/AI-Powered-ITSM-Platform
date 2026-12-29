@@ -2,15 +2,7 @@
  * Webhook endpoint DTOs.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsNotEmpty,
-  MaxLength,
-  IsOptional,
-  IsArray,
-  IsUrl,
-} from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength, IsOptional, IsArray, IsUrl } from 'class-validator';
 
 export class CreateWebhookEndpointDto {
   @ApiProperty({ example: 'Ticket Events Webhook' })

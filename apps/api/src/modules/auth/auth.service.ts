@@ -24,9 +24,7 @@ import { RolePermission } from './entities/role-permission.entity';
 import { Session } from './entities/session.entity';
 import { MfaService } from './services/mfa.service';
 import { RegisterDto } from './dto/register.dto';
-import { LoginDto } from './dto/login.dto';
 import { AuthResponseDto } from './dto/auth-response.dto';
-import { VerifyMfaDto } from './dto/verify-mfa.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
 const MAX_FAILED_ATTEMPTS = 5;
@@ -64,7 +62,7 @@ export class AuthService {
     private config: ConfigService,
     private dataSource: DataSource,
     private mfaService: MfaService,
-    private emailService: EmailService,
+    private emailService: EmailService
   ) {}
 
   // ------------------------------------------------------------------
@@ -72,7 +70,7 @@ export class AuthService {
   // ------------------------------------------------------------------
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
     const existing = await this.userRepo.findOne({
-      where: { email: dto.email, deletedAt: null },
+      where: { email: dto.email },
     });
     if (existing) {
       throw new ConflictException('User with this email already exists');
@@ -86,7 +84,7 @@ export class AuthService {
 
     try {
       // Get default tenant (create if not exists) — for dev, use a default tenant
-      let tenantId = '00000000-0000-0000-0000-000000000001';
+      const tenantId = '00000000-0000-0000-0000-000000000001';
 
       const user = this.userRepo.create({
         tenantId,
@@ -133,9 +131,7 @@ export class AuthService {
   async login(user: User): Promise<AuthResponseDto> {
     // Check account lockout
     if (user.lockedUntil && new Date() < user.lockedUntil) {
-      throw new UnauthorizedException(
-        `Account is locked until ${user.lockedUntil.toISOString()}`,
-      );
+      throw new UnauthorizedException(`Account is locked until ${user.lockedUntil.toISOString()}`);
     }
 
     // Check active status
@@ -146,7 +142,7 @@ export class AuthService {
     // Reset failed attempts on successful login
     await this.userRepo.update(user.id, {
       failedLoginAttempts: 0,
-      lockedUntil: null,
+      lockedUntil: undefined,
       lastLoginAt: new Date(),
     });
 
@@ -170,10 +166,7 @@ export class AuthService {
   // ------------------------------------------------------------------
   // MFA Verify
   // ------------------------------------------------------------------
-  async verifyMfa(
-    mfaChallengeId: string,
-    totpCode: string,
-  ): Promise<AuthResponseDto> {
+  async verifyMfa(mfaChallengeId: string, totpCode: string): Promise<AuthResponseDto> {
     const challenge = mfaChallenges.get(mfaChallengeId);
     if (!challenge) {
       throw new BadRequestException('Invalid or expired MFA challenge');
@@ -184,7 +177,7 @@ export class AuthService {
     }
 
     const user = await this.userRepo.findOne({
-      where: { id: challenge.userId, deletedAt: null },
+      where: { id: challenge.userId },
     });
     if (!user || !user.mfaSecret) {
       throw new UnauthorizedException('MFA not configured for this user');
@@ -234,7 +227,7 @@ export class AuthService {
   }
 
   async disableMfa(userId: string) {
-    await this.userRepo.update(userId, { mfaEnabled: false, mfaSecret: null });
+    await this.userRepo.update(userId, { mfaEnabled: false, mfaSecret: undefined });
     this.logger.log(`MFA disabled for user: ${userId}`);
     return { success: true };
   }
@@ -261,7 +254,7 @@ export class AuthService {
     }
 
     const user = await this.userRepo.findOne({
-      where: { id: payload.sub, deletedAt: null },
+      where: { id: payload.sub },
     });
     if (!user || !user.isActive) {
       throw new UnauthorizedException('User not found or deactivated');
@@ -284,10 +277,7 @@ export class AuthService {
   // ------------------------------------------------------------------
   // Change Password
   // ------------------------------------------------------------------
-  async changePassword(
-    userId: string,
-    dto: ChangePasswordDto,
-  ): Promise<{ success: boolean }> {
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<{ success: boolean }> {
     const user = await this.userRepo.findOne({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
     if (!user.passwordHash) {
@@ -316,7 +306,7 @@ export class AuthService {
 
   async requestPasswordReset(email: string) {
     const user = await this.userRepo.findOne({
-      where: { email, deletedAt: null },
+      where: { email },
     });
     if (!user || !user.passwordHash) {
       // Don't reveal whether the email exists
@@ -404,7 +394,7 @@ export class AuthService {
   // ------------------------------------------------------------------
   async validateUser(email: string, password: string): Promise<User | null> {
     const user = await this.userRepo.findOne({
-      where: { email, deletedAt: null },
+      where: { email },
     });
     if (!user) return null;
 
@@ -422,9 +412,7 @@ export class AuthService {
       const update: any = { failedLoginAttempts: attempts };
       if (attempts >= MAX_FAILED_ATTEMPTS) {
         update.lockedUntil = new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000);
-        this.logger.warn(
-          `Account locked: ${user.email} after ${attempts} failed attempts`,
-        );
+        this.logger.warn(`Account locked: ${user.email} after ${attempts} failed attempts`);
       }
       await this.userRepo.update(user.id, update);
       return null;
@@ -438,10 +426,17 @@ export class AuthService {
   // ------------------------------------------------------------------
   async listUsers(tenantId: string) {
     const users = await this.userRepo.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
       select: [
-        'id', 'email', 'firstName', 'lastName', 'isActive', 'mfaEnabled',
-        'lastLoginAt', 'createdAt', 'updatedAt',
+        'id',
+        'email',
+        'firstName',
+        'lastName',
+        'isActive',
+        'mfaEnabled',
+        'lastLoginAt',
+        'createdAt',
+        'updatedAt',
       ],
       order: { createdAt: 'DESC' },
     });
@@ -459,7 +454,7 @@ export class AuthService {
         firstName: u.firstName,
         lastName: u.lastName,
         fullName: u.fullName,
-        roles: userRoles.map((ur) => ur.role.name),
+        roles: userRoles.map((ur) => ur.role?.name ?? ''),
         isActive: u.isActive,
         mfaEnabled: u.mfaEnabled,
         lastLoginAt: u.lastLoginAt,
@@ -472,10 +467,10 @@ export class AuthService {
   async createUser(
     dto: { email: string; password: string; firstName: string; lastName: string },
     tenantId: string,
-    createdBy: string,
+    createdBy: string
   ) {
     const existing = await this.userRepo.findOne({
-      where: { email: dto.email, deletedAt: null },
+      where: { email: dto.email },
     });
     if (existing) {
       throw new ConflictException('User with this email already exists');
@@ -523,13 +518,9 @@ export class AuthService {
     }
   }
 
-  async updateUser(
-    id: string,
-    dto: { isActive?: boolean },
-    tenantId: string,
-  ) {
+  async updateUser(id: string, dto: { isActive?: boolean }, tenantId: string) {
     const user = await this.userRepo.findOne({
-      where: { id, tenantId, deletedAt: null },
+      where: { id, tenantId },
     });
     if (!user) {
       throw new NotFoundException('User not found');
@@ -548,7 +539,7 @@ export class AuthService {
   // ------------------------------------------------------------------
   async getProfile(userId: string) {
     const user = await this.userRepo.findOne({
-      where: { id: userId, deletedAt: null },
+      where: { id: userId },
       relations: ['roles'],
     });
     if (!user) throw new NotFoundException('User not found');
@@ -567,11 +558,11 @@ export class AuthService {
 
     const permissions = [
       ...new Set(
-        rolePermissions.map((rp) => rp.permission.key),
+        rolePermissions.map((rp) => rp.permission?.key).filter((k): k is string => k !== undefined)
       ),
     ];
 
-    const roles = userRoles.map((ur) => ur.role.name);
+    const roles = userRoles.map((ur) => ur.role?.name ?? '');
 
     return {
       id: user.id,
@@ -605,9 +596,7 @@ export class AuthService {
     return challengeId;
   }
 
-  private async issueTokensAndSession(
-    user: User,
-  ): Promise<AuthResponseDto> {
+  private async issueTokensAndSession(user: User): Promise<AuthResponseDto> {
     const profile = await this.getProfile(user.id);
 
     const payload: JwtPayload = {
@@ -630,7 +619,7 @@ export class AuthService {
         secret: this.config.get('jwt.refreshSecret'),
         expiresIn: this.config.get('jwt.refreshTtl'),
         issuer: 'itsm-api',
-      },
+      }
     );
 
     // Store session
@@ -638,9 +627,7 @@ export class AuthService {
     await this.sessionRepo.save({
       userId: user.id,
       refreshTokenHash: refreshHash,
-      expiresAt: new Date(
-        Date.now() + this.parseTtl(this.config.get('jwt.refreshTtl')),
-      ),
+      expiresAt: new Date(Date.now() + this.parseTtl(this.config.get('jwt.refreshTtl') ?? '7d')),
     });
 
     return {
@@ -680,7 +667,7 @@ export class AuthService {
     const val = parseInt(match[1], 10);
     const unit = match[2];
     const multipliers = { m: 60 * 1000, h: 60 * 60 * 1000, d: 24 * 60 * 60 * 1000 };
-    return val * (multipliers[unit] || 86400000);
+    return val * (multipliers[unit as keyof typeof multipliers] || 86400000);
   }
 
   private buildAuthResponse(user: User): AuthResponseDto {

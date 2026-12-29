@@ -30,7 +30,7 @@ export class ChangeRequestRepository extends Repository<ChangeRequest> {
       search?: string;
       sortBy?: string;
       sortOrder?: 'ASC' | 'DESC';
-    },
+    }
   ) {
     const query = this.createQueryBuilder('change')
       .where('change.tenantId = :tenantId', { tenantId })
@@ -52,10 +52,9 @@ export class ChangeRequestRepository extends Repository<ChangeRequest> {
       });
     }
     if (search) {
-      query.andWhere(
-        '(change.title ILIKE :search OR change.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
+      query.andWhere('(change.title ILIKE :search OR change.description ILIKE :search)', {
+        search: `%${search}%`,
+      });
     }
 
     query.orderBy(`change.${sortBy}`, sortOrder);
@@ -78,11 +77,7 @@ export class ChangeRequestRepository extends Repository<ChangeRequest> {
   /**
    * Get change calendar — changes within a date range.
    */
-  async getCalendar(
-    tenantId: string,
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ChangeRequest[]> {
+  async getCalendar(tenantId: string, startDate: Date, endDate: Date): Promise<ChangeRequest[]> {
     return this.createQueryBuilder('change')
       .where('change.tenantId = :tenantId', { tenantId })
       .andWhere('change.deletedAt IS NULL')
@@ -113,7 +108,7 @@ export class ChangeRequestRepository extends Repository<ChangeRequest> {
         acc[row.status] = parseInt(row.count, 10);
         return acc;
       },
-      {} as Record<string, number>,
+      {} as Record<string, number>
     );
   }
 
@@ -126,9 +121,7 @@ export class ChangeRequestRepository extends Repository<ChangeRequest> {
       .orderBy('change.createdAt', 'DESC')
       .getOne();
 
-    const nextNumber = last
-      ? parseInt(last.changeNumber.split('-')[1], 10) + 1
-      : 1;
+    const nextNumber = last ? parseInt(last.changeNumber.split('-')[1], 10) + 1 : 1;
     return `CHG-${nextNumber.toString().padStart(4, '0')}`;
   }
 }

@@ -13,8 +13,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Problem } from './problem.entity';
-import { User } from '../auth/entities/user.entity';
-import { KBArticle } from '../kb/entities/kb-article.entity';
+import { User } from '../../auth/entities/user.entity';
+import { KBArticle } from '../../kb/entities/kb-article.entity';
 
 @Entity('known_errors')
 export class KnownError {

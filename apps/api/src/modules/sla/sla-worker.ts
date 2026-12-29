@@ -8,7 +8,7 @@
  */
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../../app.module';
-import { SLAService } from './sla.service';
+import { SLAService } from './services/sla.service';
 
 async function bootstrap() {
   const app = await NestFactory.createApplicationContext(AppModule);
@@ -22,18 +22,18 @@ async function bootstrap() {
       const breaches = await slaService.detectBreaches(tenantId);
       if (breaches.length > 0) {
         console.log(
-          `[${new Date().toISOString()}] SLA Worker: Detected ${breaches.length} new breaches for tenant ${tenantId}`,
+          `[${new Date().toISOString()}] SLA Worker: Detected ${breaches.length} new breaches for tenant ${tenantId}`
         );
         for (const breach of breaches) {
           console.log(
-            `[${new Date().toISOString()}]   Breach: ${breach.ticketNumber} at ${breach.breachedAt}`,
+            `[${new Date().toISOString()}]   Breach: ${breach.ticketNumber} at ${breach.breachedAt}`
           );
         }
       }
     } catch (error) {
       console.error(
         `[${new Date().toISOString()}] SLA Worker error for tenant ${tenantId}:`,
-        error.message,
+        error.message
       );
     }
   }

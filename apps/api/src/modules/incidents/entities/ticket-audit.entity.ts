@@ -2,16 +2,9 @@
  * TicketAudit entity — immutable audit trail of all ticket field changes.
  * Never updated or deleted (append-only for compliance).
  */
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  ManyToOne,
-  JoinColumn,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn } from 'typeorm';
 import { Ticket } from './ticket.entity';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 
 @Entity('ticket_audit')
 export class TicketAudit {

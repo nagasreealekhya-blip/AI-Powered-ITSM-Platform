@@ -2,7 +2,7 @@
  * MFA Service — TOTP-based multi-factor authentication (RFC 6238).
  * Generates secrets, verification codes, and QR codes for authenticator apps.
  */
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import * as speakeasy from 'speakeasy';
 import * as QRCode from 'qrcode';
 

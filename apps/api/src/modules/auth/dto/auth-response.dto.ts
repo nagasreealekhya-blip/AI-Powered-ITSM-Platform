@@ -15,4 +15,10 @@ export class AuthResponseDto {
 
   @ApiProperty({ example: { id: 'uuid', name: 'Acme Corp' } })
   tenant: Record<string, unknown>;
+
+  @ApiProperty({ example: false })
+  requiresMfa: boolean;
+
+  @ApiProperty({ example: 'challenge-id', required: false, nullable: true })
+  mfaChallengeId?: string | null;
 }

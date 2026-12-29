@@ -15,12 +15,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ChangeService } from './services/change.service';
 import { CreateChangeRequestDto } from './dto/create-change-request.dto';
 import { UpdateChangeRequestDto } from './dto/update-change-request.dto';
@@ -35,6 +30,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../auth/entities/user.entity';
+import { ChangeStatus } from './enums/change-status.enum';
 
 @ApiTags('changes')
 @ApiBearerAuth('access-token')
@@ -54,7 +50,7 @@ export class ChangesController {
   @ApiResponse({ status: 201, type: ChangeRequestResponseDto })
   async create(
     @Body() dto: CreateChangeRequestDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ChangeRequestResponseDto> {
     return this.service.create(dto, user);
   }
@@ -68,10 +64,7 @@ export class ChangesController {
   @Permissions('changes:read')
   @ApiOperation({ summary: 'List change requests with filtering and pagination' })
   @ApiResponse({ status: 200, description: 'Paginated change request list' })
-  async list(
-    @Query() dto: ListChangeRequestsDto,
-    @CurrentUser() user: User,
-  ) {
+  async list(@Query() dto: ListChangeRequestsDto, @CurrentUser() user: User) {
     return this.service.list(dto, user);
   }
 
@@ -86,7 +79,7 @@ export class ChangesController {
   @ApiResponse({ status: 200, type: ChangeRequestResponseDto })
   async findOne(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ChangeRequestResponseDto> {
     return this.service.findOne(id, user);
   }
@@ -103,7 +96,7 @@ export class ChangesController {
   async update(
     @Param('id') id: string,
     @Body() dto: UpdateChangeRequestDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<ChangeRequestResponseDto> {
     return this.service.update(id, dto, user);
   }
@@ -120,7 +113,7 @@ export class ChangesController {
   async assignChangeManager(
     @Param('id') id: string,
     @Body() body: { changeManagerId: string },
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.assignChangeManager(id, body.changeManagerId, user);
   }
@@ -135,11 +128,9 @@ export class ChangesController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Submit change request for approval' })
   @ApiResponse({ status: 200, description: 'Change submitted' })
-  async submit(
-    @Param('id') id: string,
-    @CurrentUser() user: User,
-  ): Promise<{ success: boolean }> {
-    return this.service.update(id, { status: ChangeStatus.SUBMITTED }, user);
+  async submit(@Param('id') id: string, @CurrentUser() user: User): Promise<{ success: boolean }> {
+    await this.service.update(id, { status: ChangeStatus.SUBMITTED }, user);
+    return { success: true };
   }
 
   // ------------------------------------------------------------------
@@ -155,7 +146,7 @@ export class ChangesController {
   async approve(
     @Param('id') id: string,
     @Body() dto: ApproveChangeDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean; decision: string }> {
     return this.service.approve(id, dto, user);
   }
@@ -172,7 +163,7 @@ export class ChangesController {
   @ApiResponse({ status: 200, description: 'Change implemented' })
   async implement(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.implement(id, user);
   }
@@ -190,7 +181,7 @@ export class ChangesController {
   async complete(
     @Param('id') id: string,
     @Body() body: { status: ChangeStatus; actualEnd?: string },
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.complete(id, body, user);
   }
@@ -208,7 +199,7 @@ export class ChangesController {
   async postImplementationReview(
     @Param('id') id: string,
     @Body() dto: PostImplementationReviewDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.postImplementationReview(id, dto, user);
   }
@@ -225,7 +216,7 @@ export class ChangesController {
   async getCalendar(
     @Query('start') start: string,
     @Query('end') end: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ) {
     const startDate = start ? new Date(start) : new Date();
     const endDate = end ? new Date(end) : new Date();

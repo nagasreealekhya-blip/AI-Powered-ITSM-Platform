@@ -9,8 +9,8 @@ import {
   OnGatewayInit,
   OnGatewayConnection,
   OnGatewayDisconnect,
-  Logger,
 } from '@nestjs/websockets';
+import { Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({
@@ -26,7 +26,7 @@ export class NotificationsGateway
   // Track connected clients by userId
   private userSockets: Map<string, Set<string>> = new Map();
 
-  afterInit(server: Server) {
+  afterInit() {
     this.logger.log('WebSocket notifications gateway initialized');
   }
 

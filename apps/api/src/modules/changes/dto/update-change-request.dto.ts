@@ -2,14 +2,7 @@
  * UpdateChangeRequestDto — DTO for updating a change request (partial).
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsOptional,
-  IsEnum,
-  IsDateString,
-  MaxLength,
-} from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsDateString, MaxLength } from 'class-validator';
 import { ChangeStatus } from '../enums/change-status.enum';
 import { ChangeType } from '../enums/change-type.enum';
 import { ChangeRisk } from '../enums/change-risk.enum';

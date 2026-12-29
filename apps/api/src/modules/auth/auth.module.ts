@@ -14,27 +14,13 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import {
-  User,
-  Role,
-  Permission,
-  UserRole,
-  RolePermission,
-  Session,
-} from './entities';
+import { User, Role, Permission, UserRole, RolePermission, Session } from './entities';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
-    TypeOrmModule.forFeature([
-      User,
-      Role,
-      Permission,
-      UserRole,
-      RolePermission,
-      Session,
-    ]),
+    TypeOrmModule.forFeature([User, Role, Permission, UserRole, RolePermission, Session]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       useFactory: async (config: ConfigService) => ({
@@ -49,14 +35,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     NotificationsModule,
   ],
   controllers: [AuthController],
-  providers: [
-    AuthService,
-    MfaService,
-    JwtStrategy,
-    LocalStrategy,
-    RolesGuard,
-    PermissionsGuard,
-  ],
+  providers: [AuthService, MfaService, JwtStrategy, LocalStrategy, RolesGuard, PermissionsGuard],
   exports: [AuthService, MfaService, JwtModule, RolesGuard, PermissionsGuard],
 })
 export class AuthModule {}

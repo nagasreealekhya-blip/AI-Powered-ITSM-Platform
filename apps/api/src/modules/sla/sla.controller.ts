@@ -14,12 +14,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { SLAService } from './services/sla.service';
 import { CreateSLAPolicyDto } from './dto/create-sla-policy.dto';
 import { UpdateSLAPolicyDto } from './dto/update-sla-policy.dto';
@@ -52,7 +47,7 @@ export class SLAController {
   @ApiResponse({ status: 201, type: SLAPolicyResponseDto })
   async createPolicy(
     @Body() dto: CreateSLAPolicyDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<SLAPolicyResponseDto> {
     return this.service.createPolicy(dto, user.tenantId);
   }
@@ -75,7 +70,7 @@ export class SLAController {
   @ApiResponse({ status: 200, type: SLAPolicyResponseDto })
   async getPolicy(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<SLAPolicyResponseDto> {
     return this.service.getPolicy(id, user.tenantId);
   }
@@ -89,7 +84,7 @@ export class SLAController {
   async updatePolicy(
     @Param('id') id: string,
     @Body() dto: UpdateSLAPolicyDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<SLAPolicyResponseDto> {
     return this.service.updatePolicy(id, dto, user.tenantId);
   }
@@ -103,7 +98,7 @@ export class SLAController {
   @ApiResponse({ status: 200, description: 'Policy deleted' })
   async deletePolicy(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.deletePolicy(id, user.tenantId);
   }
@@ -130,7 +125,7 @@ export class SLAController {
   @ApiResponse({ status: 200, type: [SLABreachResponseDto] })
   async getBreaches(
     @CurrentUser() user: User,
-    @Query('escalatedOnly') escalatedOnly: string = 'false',
+    @Query('escalatedOnly') escalatedOnly: string = 'false'
   ): Promise<SLABreachResponseDto[]> {
     return this.service.getBreaches(user.tenantId, escalatedOnly === 'true');
   }
@@ -144,7 +139,7 @@ export class SLAController {
   @ApiResponse({ status: 200, description: 'Breach escalated' })
   async escalateBreach(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean; escalatedTo: string }> {
     return this.service.escalateBreach(id, user.tenantId);
   }

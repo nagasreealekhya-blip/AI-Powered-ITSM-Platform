@@ -2,7 +2,7 @@
  * CreateKBCategoryDto — DTO for creating a KB category.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, MaxLength, IsOptional, IsUUID, IsBoolean } from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength, IsOptional } from 'class-validator';
 
 export class CreateKBCategoryDto {
   @ApiProperty({ example: 'Email & Collaboration' })

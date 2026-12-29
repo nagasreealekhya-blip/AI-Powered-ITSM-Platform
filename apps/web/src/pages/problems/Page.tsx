@@ -117,7 +117,7 @@ export function ProblemsPage() {
                   </TableCell>
                   <TableCell className="font-medium">{p.title}</TableCell>
                   <TableCell>
-                    <Badge variant={STATUS_BADGE[p.status] || 'secondary'}>
+                    <Badge variant={(STATUS_BADGE[p.status] as any) || 'secondary'}>
                       {p.status}
                     </Badge>
                   </TableCell>
@@ -147,7 +147,7 @@ export function ProblemsPage() {
               ))}
               {problems.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center text-gray-500 py-4">
+                  <TableCell className="text-center text-gray-500 py-4">
                     No problems found
                   </TableCell>
                 </TableRow>

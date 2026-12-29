@@ -1,7 +1,7 @@
 /**
  * DashboardMetricsDto — executive dashboard metrics response.
  */
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class TicketVolumeByPriorityDto {
   @ApiProperty({ example: 'P1 - Critical' })

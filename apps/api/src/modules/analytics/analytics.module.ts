@@ -10,24 +10,14 @@ import { AnalyticsService } from './services/analytics.service';
 import { DashboardMetricsRepository } from './repositories/dashboard-metrics.repository';
 import { AgentPerformanceRepository } from './repositories/agent-performance.repository';
 import { CustomReportRepository } from './repositories/custom-report.repository';
-import {
-  DashboardMetrics,
-  AgentPerformance,
-  CustomReport,
-} from './entities';
+import { DashboardMetrics, AgentPerformance, CustomReport } from './entities';
 import { Ticket } from '../incidents/entities/ticket.entity';
 import { User } from '../auth/entities/user.entity';
 import { IncidentsModule } from '../incidents/incidents.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      DashboardMetrics,
-      AgentPerformance,
-      CustomReport,
-      Ticket,
-      User,
-    ]),
+    TypeOrmModule.forFeature([DashboardMetrics, AgentPerformance, CustomReport, Ticket, User]),
     IncidentsModule,
   ],
   controllers: [AnalyticsController],

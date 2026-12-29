@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { api } from '@/lib/api';
 
+declare const global: any;
+
 const originalFetch = global.fetch;
 
 beforeEach(() => {

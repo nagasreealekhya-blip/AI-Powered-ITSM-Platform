@@ -9,15 +9,14 @@ import {
   ForbiddenException,
   BadRequestException,
   Logger,
-  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { ChangeRequest } from '../entities/change-request.entity';
 import { ChangeApproval } from '../entities/change-approval.entity';
 import { ChangeRequestRepository } from '../repositories/change-request.repository';
-import { Ticket } from '../incidents/entities/ticket.entity';
-import { User } from '../auth/entities/user.entity';
+import { Ticket } from '../../incidents/entities/ticket.entity';
+import { User } from '../../auth/entities/user.entity';
 import { CreateChangeRequestDto } from '../dto/create-change-request.dto';
 import { UpdateChangeRequestDto } from '../dto/update-change-request.dto';
 import { ChangeRequestResponseDto } from '../dto/change-request-response.dto';
@@ -25,15 +24,7 @@ import { ApproveChangeDto } from '../dto/approve-change.dto';
 import { PostImplementationReviewDto } from '../dto/post-implementation-review.dto';
 import { ListChangeRequestsDto } from '../dto/list-change-requests.dto';
 import { ChangeStatus } from '../enums/change-status.enum';
-import { ChangeType } from '../enums/change-type.enum';
 import { CHANGE_STATUS_TRANSITIONS } from '../enums/change-status.enum';
-
-interface ApprovalResult {
-  decision: string;
-  approver: Record<string, unknown>;
-  comments?: string;
-  decidedAt?: string;
-}
 
 @Injectable()
 export class ChangeService {
@@ -48,16 +39,13 @@ export class ChangeService {
     private readonly ticketRepo: Repository<Ticket>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
-    private readonly dataSource: DataSource,
+    private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Create Change Request
   // ------------------------------------------------------------------
-  async create(
-    dto: CreateChangeRequestDto,
-    requestedBy: User,
-  ): Promise<ChangeRequestResponseDto> {
+  async create(dto: CreateChangeRequestDto, requestedBy: User): Promise<ChangeRequestResponseDto> {
     // Validate planned dates
     const start = new Date(dto.plannedStart);
     const end = new Date(dto.plannedEnd);
@@ -70,9 +58,7 @@ export class ChangeService {
     await queryRunner.startTransaction();
 
     try {
-      const changeNumber = await this.changeRepo.generateChangeNumber(
-        requestedBy.tenantId,
-      );
+      const changeNumber = await this.changeRepo.generateChangeNumber(requestedBy.tenantId);
 
       const change = this.changeRepo.create({
         tenantId: requestedBy.tenantId,
@@ -92,9 +78,7 @@ export class ChangeService {
 
       const saved = await queryRunner.manager.save(change);
 
-      this.logger.log(
-        `Change request created: ${saved.changeNumber} by ${requestedBy.email}`,
-      );
+      this.logger.log(`Change request created: ${saved.changeNumber} by ${requestedBy.email}`);
 
       await queryRunner.commitTransaction();
 
@@ -108,10 +92,7 @@ export class ChangeService {
   // ------------------------------------------------------------------
   // List Change Requests
   // ------------------------------------------------------------------
-  async list(
-    dto: ListChangeRequestsDto,
-    user: User,
-  ) {
+  async list(dto: ListChangeRequestsDto, user: User) {
     return this.changeRepo.findByTenant(user.tenantId, {
       page: dto.page,
       limit: dto.limit,
@@ -127,15 +108,10 @@ export class ChangeService {
   // ------------------------------------------------------------------
   // Get Change Request by ID
   // ------------------------------------------------------------------
-  async findOne(id: string, user: User): Promise<ChangeRequestResponseDto> {
+  async findOne(id: string): Promise<ChangeRequestResponseDto> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
-      relations: [
-        'requestedBy',
-        'changeManager',
-        'approvals',
-        'approvals.approver',
-      ],
+      where: { id },
+      relations: ['requestedBy', 'changeManager', 'approvals', 'approvals.approver'],
     });
 
     if (!change) {
@@ -152,10 +128,10 @@ export class ChangeService {
   async update(
     id: string,
     dto: UpdateChangeRequestDto,
-    user: User,
+    user: User
   ): Promise<ChangeRequestResponseDto> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!change) {
@@ -166,12 +142,10 @@ export class ChangeService {
     const isRequester = change.requestedById === user.id;
     const isChangeManager = change.changeManagerId === user.id;
     const canManage =
-      user.roles?.includes('admin') || user.roles?.includes('manager');
+      user.roles?.some((r) => r.name === 'admin') || user.roles?.some((r) => r.name === 'manager');
 
     if (!isRequester && !isChangeManager && !canManage) {
-      throw new ForbiddenException(
-        'You can only update change requests you requested or manage',
-      );
+      throw new ForbiddenException('You can only update change requests you requested or manage');
     }
 
     // Cannot update implemented/closed/failed changes
@@ -180,18 +154,15 @@ export class ChangeService {
       change.status === ChangeStatus.CLOSED ||
       change.status === ChangeStatus.FAILED
     ) {
-      throw new BadRequestException(
-        `Cannot update change in ${change.status} status`,
-      );
+      throw new BadRequestException(`Cannot update change in ${change.status} status`);
     }
 
     // Validate status transition
     if (dto.status && dto.status !== change.status) {
-      const allowed =
-        CHANGE_STATUS_TRANSITIONS[change.status] ?? [];
+      const allowed = CHANGE_STATUS_TRANSITIONS[change.status] ?? [];
       if (!allowed.includes(dto.status)) {
         throw new BadRequestException(
-          `Invalid status transition from ${change.status} to ${dto.status}`,
+          `Invalid status transition from ${change.status} to ${dto.status}`
         );
       }
     }
@@ -203,16 +174,13 @@ export class ChangeService {
     if (dto.risk !== undefined) change.risk = dto.risk;
     if (dto.impact !== undefined) change.impact = dto.impact;
     if (dto.rollbackPlan !== undefined) change.rollbackPlan = dto.rollbackPlan;
-    if (dto.plannedStart !== undefined)
-      change.plannedStart = new Date(dto.plannedStart);
+    if (dto.plannedStart !== undefined) change.plannedStart = new Date(dto.plannedStart);
     if (dto.plannedEnd !== undefined) change.plannedEnd = new Date(dto.plannedEnd);
     if (dto.status !== undefined) change.status = dto.status;
 
     const saved = await this.changeRepo.save(change);
 
-    this.logger.log(
-      `Change request updated: ${saved.changeNumber} by ${user.email}`,
-    );
+    this.logger.log(`Change request updated: ${saved.changeNumber} by ${user.email}`);
 
     return this.mapToResponse(saved);
   }
@@ -223,10 +191,10 @@ export class ChangeService {
   async approve(
     id: string,
     dto: ApproveChangeDto,
-    approver: User,
+    approver: User
   ): Promise<{ success: boolean; decision: string }> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
       relations: ['approvals'],
     });
 
@@ -237,23 +205,20 @@ export class ChangeService {
     // Only submitted changes can be approved/rejected
     if (change.status !== ChangeStatus.SUBMITTED) {
       throw new BadRequestException(
-        `Only submitted changes can be approved/rejected (current: ${change.status})`,
+        `Only submitted changes can be approved/rejected (current: ${change.status})`
       );
     }
 
     // RBAC: approver must have appropriate role
     const canApprove =
-      userHasRole(approver, ['admin', 'manager']) ||
-      change.changeManagerId === approver.id;
+      userHasRole(approver, ['admin', 'manager']) || change.changeManagerId === approver.id;
 
     if (!canApprove) {
       throw new ForbiddenException('You are not authorized to approve this change');
     }
 
     // Check if already approved by this user
-    const existingApproval = change.approvals?.find(
-      (a) => a.approverId === approver.id,
-    );
+    const existingApproval = change.approvals?.find((a) => a.approverId === approver.id);
     if (existingApproval) {
       throw new BadRequestException('You have already voted on this change');
     }
@@ -264,7 +229,7 @@ export class ChangeService {
 
     try {
       // Save approval
-      const approval = await queryRunner.manager.save(ChangeApproval, {
+      await queryRunner.manager.save(ChangeApproval, {
         changeRequestId: change.id,
         approverId: approver.id,
         decision: dto.decision,
@@ -277,15 +242,11 @@ export class ChangeService {
         where: { changeRequestId: change.id },
       });
 
-      const approvedCount = allApprovals.filter(
-        (a) => a.decision === 'approved',
-      ).length;
-      const rejectedCount = allApprovals.filter(
-        (a) => a.decision === 'rejected',
-      ).length;
+      const approvedCount = allApprovals.filter((a) => a.decision === 'approved').length;
+      const rejectedCount = allApprovals.filter((a) => a.decision === 'rejected').length;
 
       // Simple majority: if any rejection, reject; if 2+ approvals, approve
-      let newStatus = change.status;
+      let newStatus = change.status as ChangeStatus;
       if (rejectedCount > 0) {
         newStatus = ChangeStatus.REJECTED;
       } else if (approvedCount >= 1) {
@@ -304,9 +265,7 @@ export class ChangeService {
 
       await queryRunner.commitTransaction();
 
-      this.logger.log(
-        `Change ${change.changeNumber} ${dto.decision} by ${approver.email}`,
-      );
+      this.logger.log(`Change ${change.changeNumber} ${dto.decision} by ${approver.email}`);
 
       return { success: true, decision: dto.decision };
     } catch (error) {
@@ -321,10 +280,10 @@ export class ChangeService {
   async assignChangeManager(
     id: string,
     changeManagerId: string,
-    user: User,
+    user: User
   ): Promise<{ success: boolean }> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!change) {
@@ -333,15 +292,15 @@ export class ChangeService {
 
     // Only admin/manager can assign change manager
     if (
-      !user.roles?.includes('admin') &&
-      !user.roles?.includes('manager')
+      !user.roles?.some((r) => r.name === 'admin') &&
+      !user.roles?.some((r) => r.name === 'manager')
     ) {
       throw new ForbiddenException('Only admins and managers can assign change managers');
     }
 
     // Verify change manager exists
     const manager = await this.userRepo.findOne({
-      where: { id: changeManagerId, deletedAt: null },
+      where: { id: changeManagerId },
     });
     if (!manager) {
       throw new NotFoundException('Change manager not found');
@@ -350,9 +309,7 @@ export class ChangeService {
     change.changeManagerId = changeManagerId;
     await this.changeRepo.save(change);
 
-    this.logger.log(
-      `Change manager assigned to ${change.changeNumber}: ${manager.email}`,
-    );
+    this.logger.log(`Change manager assigned to ${change.changeNumber}: ${manager.email}`);
 
     return { success: true };
   }
@@ -360,12 +317,9 @@ export class ChangeService {
   // ------------------------------------------------------------------
   // Implement Change
   // ------------------------------------------------------------------
-  async implement(
-    id: string,
-    user: User,
-  ): Promise<{ success: boolean }> {
+  async implement(id: string, user: User): Promise<{ success: boolean }> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!change) {
@@ -374,13 +328,13 @@ export class ChangeService {
 
     if (change.status !== ChangeStatus.APPROVED) {
       throw new BadRequestException(
-        `Only approved changes can be implemented (current: ${change.status})`,
+        `Only approved changes can be implemented (current: ${change.status})`
       );
     }
 
     // RBAC: change manager or admin
     const isChangeManager = change.changeManagerId === user.id;
-    const isAdmin = user.roles?.includes('admin');
+    const isAdmin = user.roles?.some((r) => r.name === 'admin');
 
     if (!isChangeManager && !isAdmin) {
       throw new ForbiddenException('Only the change manager can implement this change');
@@ -401,10 +355,10 @@ export class ChangeService {
   async complete(
     id: string,
     dto: { status: ChangeStatus; actualEnd?: string },
-    user: User,
+    user: User
   ): Promise<{ success: boolean }> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!change) {
@@ -413,7 +367,7 @@ export class ChangeService {
 
     if (change.status !== ChangeStatus.IMPLEMENTED) {
       throw new BadRequestException(
-        `Only implemented changes can be completed (current: ${change.status})`,
+        `Only implemented changes can be completed (current: ${change.status})`
       );
     }
 
@@ -424,9 +378,7 @@ export class ChangeService {
 
     await this.changeRepo.save(change);
 
-    this.logger.log(
-      `Change ${change.changeNumber} completed as ${dto.status} by ${user.email}`,
-    );
+    this.logger.log(`Change ${change.changeNumber} completed as ${dto.status} by ${user.email}`);
 
     return { success: true };
   }
@@ -437,10 +389,10 @@ export class ChangeService {
   async postImplementationReview(
     id: string,
     dto: PostImplementationReviewDto,
-    user: User,
+    user: User
   ): Promise<{ success: boolean }> {
     const change = await this.changeRepo.findOne({
-      where: { id, deletedAt: null },
+      where: { id },
     });
 
     if (!change) {
@@ -454,7 +406,7 @@ export class ChangeService {
       change.status !== ChangeStatus.FAILED
     ) {
       throw new BadRequestException(
-        `Change must be implemented or closed before review (current: ${change.status})`,
+        `Change must be implemented or closed before review (current: ${change.status})`
       );
     }
 
@@ -465,9 +417,7 @@ export class ChangeService {
 
     await this.changeRepo.save(change);
 
-    this.logger.log(
-      `Post-implementation review added to ${change.changeNumber} by ${user.email}`,
-    );
+    this.logger.log(`Post-implementation review added to ${change.changeNumber} by ${user.email}`);
 
     return { success: true };
   }
@@ -475,11 +425,7 @@ export class ChangeService {
   // ------------------------------------------------------------------
   // Change Calendar
   // ------------------------------------------------------------------
-  async getCalendar(
-    tenantId: string,
-    startDate: Date,
-    endDate: Date,
-  ): Promise<ChangeRequest[]> {
+  async getCalendar(tenantId: string, startDate: Date, endDate: Date): Promise<ChangeRequest[]> {
     return this.changeRepo.getCalendar(tenantId, startDate, endDate);
   }
 
@@ -526,8 +472,8 @@ export class ChangeService {
           name: a.approver?.fullName ?? 'Unknown',
         },
         decision: a.decision,
-        comments: a.comments ?? null,
-        decidedAt: a.decidedAt?.toISOString() ?? null,
+        comments: a.comments ?? undefined,
+        decidedAt: a.decidedAt?.toISOString() ?? undefined,
         createdAt: a.createdAt.toISOString(),
       })),
       createdAt: change.createdAt.toISOString(),
@@ -537,5 +483,6 @@ export class ChangeService {
 }
 
 function userHasRole(user: User, roles: string[]): boolean {
-  return roles.some((role) => (user.roles as string[]).includes(role));
+  const userRoleNames = (user.roles ?? []).map((r) => r.name);
+  return roles.some((role) => userRoleNames.includes(role));
 }

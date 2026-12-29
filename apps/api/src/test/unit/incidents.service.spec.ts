@@ -2,8 +2,8 @@
  * Incidents Service Unit Tests
  * Covers ticket creation, status transitions, SLA calculation, audit trail.
  */
-import { IncidentsService } from '../modules/incidents/incidents.service';
-import { TicketStatus } from '../modules/incidents/enums/ticket-status.enum';
+import { IncidentsService } from '../../modules/incidents/incidents.service';
+import { TicketStatus } from '../../modules/incidents/enums/ticket-status.enum';
 
 describe('IncidentsService', () => {
   let service: IncidentsService;
@@ -23,17 +23,17 @@ describe('IncidentsService', () => {
     } as any;
     priorityRepo = { findOne: jest.fn() } as any;
     categoryRepo = { findOne: jest.fn() } as any;
-    aiClient = { triage: jest.fn() } as any;
+    aiClient = { triage: jest.fn().mockResolvedValue({}) } as any;
 
     service = new IncidentsService(
-      ticketRepo,
-      priorityRepo,
-      categoryRepo,
+      ticketRepo as any,
+      priorityRepo as any,
+      categoryRepo as any,
       { create: jest.fn(), save: jest.fn(), findOne: jest.fn() } as any,
       { create: jest.fn(), save: jest.fn() } as any,
       { create: jest.fn(), save: jest.fn() } as any,
       { create: jest.fn(), findOne: jest.fn() } as any,
-      aiClient,
+      aiClient as any,
       { createQueryRunner: jest.fn(() => ({
         connect: jest.fn(),
         startTransaction: jest.fn(),
@@ -41,6 +41,8 @@ describe('IncidentsService', () => {
         rollbackTransaction: jest.fn(),
         manager: { save: jest.fn(), update: jest.fn() },
       })) } as any,
+      { publishTicketCreated: jest.fn().mockResolvedValue(undefined) } as any,
+      { uploadAttachment: jest.fn().mockResolvedValue('url') } as any,
     );
   });
 
@@ -52,15 +54,15 @@ describe('IncidentsService', () => {
       priorityId: 'pri-id',
       source: 'portal',
     };
-    const requester = {
-      id: 'user-id',
-      email: 'user@acme.com',
-      tenantId: 'tenant-id',
-      roles: ['requester'],
-      permissions: ['tickets:create'],
-    } as any;
 
     it('should create a ticket with generated number and SLA due date', async () => {
+      const requester = {
+        id: 'user-id',
+        email: 'user@acme.com',
+        tenantId: 'tenant-id',
+        roles: ['requester'],
+        permissions: ['tickets:create'],
+      } as any;
       priorityRepo.findOne = jest.fn().mockResolvedValue({
         id: 'pri-id',
         name: 'P3 - Medium',
@@ -97,7 +99,15 @@ describe('IncidentsService', () => {
       ticketRepo.create = jest.fn().mockReturnValue(savedTicket);
       ticketRepo.save = jest.fn().mockResolvedValue(savedTicket);
 
-      const result = await service.create(dto, requester);
+      (service as any).dataSource.createQueryRunner = jest.fn().mockReturnValue({
+        connect: jest.fn(),
+        startTransaction: jest.fn(),
+        commitTransaction: jest.fn(),
+        rollbackTransaction: jest.fn(),
+        manager: { save: jest.fn().mockResolvedValue(savedTicket), update: jest.fn() },
+      });
+
+      const result = await service.create(dto as any, requester);
 
       expect(ticketRepo.generateTicketNumber).toHaveBeenCalledWith('tenant-id');
       expect(result.ticketNumber).toBe('INC-1001');
@@ -114,6 +124,7 @@ describe('IncidentsService', () => {
         tenantId: 'tenant-id',
         priorityId: 'pri-id',
         createdAt: new Date(),
+        updatedAt: new Date(),
         assigneeId: null,
         categoryId: null,
       };
@@ -121,8 +132,7 @@ describe('IncidentsService', () => {
 
       const user = {
         id: 'u1',
-        roles: ['technician'],
-        permissions: ['tickets:update'],
+        roles: [{ name: 'technician', permissions: [{ permission: { action: 'update', resource: 'tickets' } }] }],
       } as any;
 
       const queryRunner = {
@@ -153,8 +163,7 @@ describe('IncidentsService', () => {
 
       const user = {
         id: 'u1',
-        roles: ['technician'],
-        permissions: ['tickets:update'],
+        roles: [{ name: 'technician', permissions: [{ permission: { action: 'update', resource: 'tickets' } }] }],
       } as any;
 
       await expect(
@@ -168,7 +177,7 @@ describe('IncidentsService', () => {
 
       const requester = {
         id: 'u1',
-        roles: ['requester'],
+        roles: [{ name: 'requester' }],
         permissions: [],
       } as any;
 

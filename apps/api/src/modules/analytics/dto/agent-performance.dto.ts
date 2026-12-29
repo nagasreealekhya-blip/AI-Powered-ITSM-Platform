@@ -1,7 +1,7 @@
 /**
  * AgentPerformanceDto — per-agent performance metrics response.
  */
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class AgentPerformanceDto {
   @ApiProperty({ example: 'uuid' })

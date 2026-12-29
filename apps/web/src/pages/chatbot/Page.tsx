@@ -35,7 +35,9 @@ export function ChatbotPage() {
   const [conversationId, setConversationId] = useState<string | null>(null);
 
   const scrollToBottom = () => {
-    scrollRef.current?.scrollTop = scrollRef.current?.scrollHeight ?? 0;
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
   };
 
   // Auto-scroll when messages change
@@ -99,7 +101,7 @@ export function ChatbotPage() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      sendMessage(new Event('submit') as React.FormEvent);
+      sendMessage({ preventDefault: () => {} } as unknown as React.FormEvent);
     }
   };
 
@@ -134,7 +136,7 @@ export function ChatbotPage() {
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto p-6 space-y-4" ref={scrollRef}>
         {error && (
-          <Alert variant="destructive" className="max-w-md">
+          <Alert variant="error" className="max-w-md">
             {error}
           </Alert>
         )}

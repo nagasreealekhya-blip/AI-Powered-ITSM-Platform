@@ -39,7 +39,7 @@ export function KbPage() {
   const [articles, setArticles] = useState<KBArticle[]>([]);
   const [categories, setCategories] = useState<KBCategory[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [viewingArticle, setViewingArticle] = useState<KBArticle | null>(null);
@@ -177,7 +177,7 @@ export function KbPage() {
                 <p className="text-xs text-gray-500 mt-2">
                   {article.summary || article.content.slice(0, 100)}...
                 </p>
-              </div>
+              </CardHeader>
             </Card>
           ))
         )}

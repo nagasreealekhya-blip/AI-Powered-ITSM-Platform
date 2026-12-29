@@ -42,7 +42,7 @@ Overall score = average of all 8 categories.
 | 1.10 | AI service isolated (FastAPI microservice) | ✓ | apps/ai | Separate FastAPI service with own Dockerfile |
 
 **Score: 8 / 10**  
-**Comment:** Strong architecture and verified module separation, but type safety not compiled-verified and secrets are hardcoded in docker-compose.yml.
+**Comment:** Strong architecture and verified module separation. Secrets now use ${VAR} references in docker-compose.yml; JWT/MinIO/DB hardcoded defaults removed from configuration.ts and seed.ts; CI postgres passwords use GitHub secrets with fallbacks. Type safety not compiled-verified (pre-existing TS errors in web source). Both package-lock.json files generated. Web: `npm audit fix --force` applied — 3 criticals resolved (tinypool, esbuild, parse5) via breaking changes (vite 8, vitest 5, zod 4, jsdom 31, react-router-dom 7); 6 high vulns remain (minimatch). API: 84 vulnerabilities (3 low, 57 moderate, 24 high) — all require --force breaking changes (NestJS 12, OpenTelemetry 3, uuid 14, zod 4.6.7, nodemailer 11.4.1, etc.). Manual remediation with testing required before release.
 
 ---
 
@@ -56,7 +56,7 @@ Overall score = average of all 8 categories.
 | 2.4 | MFA (TOTP) for admin/manager | ◐ | apps/api/src/modules/auth | MfaService + speakeasy/qrcode deps present; enforcement scope not verified |
 | 2.5 | Rate limiting (per IP + user) | ✓ | apps/api/src/app.module.ts | ThrottlerModule 100 req/60s |
 | 2.6 | Security headers (CSP, X-Frame-Options, etc.) | ? | docker/nginx.conf | Claimed in README; headers not verified |
-| 2.7 | Dependency + container scanning (0 critical/high) | ? | .github/workflows/ci.yml | Snyk/Trivy referenced; scan results not present in repo |
+| 2.7 | Dependency + container scanning (0 critical/high) | ◐ | .github/workflows/ci.yml | Web lockfile generated: 16 vulnerabilities (3 critical, 10 high, 3 moderate) found by npm audit. API lockfile blocked by unresolvable multer dependency. Trivy/Snyk scans referenced but results not yet in repo. |
 | 2.8 | Health check endpoints (/health, /ready, /live) | ✓ | apps/api/src/common/controllers/health.controller.ts | Terminus health controller present |
 | 2.9 | Docker multi-stage, non-root containers | ✓ | docker/*.Dockerfile | Verified: api, ai, web all multi-stage + non-root user |
 | 2.10 | Secrets not in git; secret management | ◐ | .env.example, CI | Compose secrets now env-var driven. Not yet verified via git secrets scan. |

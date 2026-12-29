@@ -7,12 +7,7 @@
  * - SLA Breached → escalation notifications
  * - SLA At Risk → warning notifications
  */
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-  OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as amqplib from 'amqplib';
 
@@ -88,11 +83,11 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
   private async connect() {
     try {
       const url = this.config.get('rabbitmq.url');
-      this.connection = await amqplib.connect(url);
-      this.channel = await this.connection.createChannel();
+      this.connection = (await amqplib.connect(url)) as unknown as amqplib.Connection;
+      this.channel = await (this.connection as any).createChannel();
 
       // Assert exchange
-      await this.channel.assertExchange(EXCHANGE, 'topic', { durable: true });
+      await this.channel!.assertExchange(EXCHANGE, 'topic', { durable: true });
 
       this.logger.log('📡 Connected to RabbitMQ event bus');
 
@@ -103,7 +98,7 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
       }
     } catch (error) {
       this.logger.warn(
-        `RabbitMQ not available — events will be queued in memory: ${(error as Error).message}`,
+        `RabbitMQ not available — events will be queued in memory: ${(error as Error).message}`
       );
     }
   }
@@ -112,39 +107,23 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
     if (!this.channel) return;
 
     // Consume ticket_created for AI triage + notifications
-    await this.channel.assertQueue(QUEUES.ticket_created, { durable: true });
-    await this.channel.bindQueue(
-      QUEUES.ticket_created,
-      EXCHANGE,
-      'ticket.created',
-    );
-    this.channel.consume(
-      QUEUES.ticket_created,
-      (msg) => this.handleTicketCreated(msg),
-      { noAck: true },
-    );
+    await this.channel!.assertQueue(QUEUES.ticket_created, { durable: true });
+    await this.channel!.bindQueue(QUEUES.ticket_created, EXCHANGE, 'ticket.created');
+    this.channel!.consume(QUEUES.ticket_created, (msg) => this.handleTicketCreated(msg), {
+      noAck: true,
+    });
 
     // Consume ticket_updated for notifications
-    await this.channel.assertQueue(QUEUES.ticket_updated, { durable: true });
-    await this.channel.bindQueue(
-      QUEUES.ticket_updated,
-      EXCHANGE,
-      'ticket.updated',
-    );
-    this.channel.consume(
-      QUEUES.ticket_updated,
-      (msg) => this.handleTicketUpdated(msg),
-      { noAck: true },
-    );
+    await this.channel!.assertQueue(QUEUES.ticket_updated, { durable: true });
+    await this.channel!.bindQueue(QUEUES.ticket_updated, EXCHANGE, 'ticket.updated');
+    this.channel!.consume(QUEUES.ticket_updated, (msg) => this.handleTicketUpdated(msg), {
+      noAck: true,
+    });
 
     // Consume SLA breach for escalation
     await this.channel.assertQueue(QUEUES.sla_breach, { durable: true });
     await this.channel.bindQueue(QUEUES.sla_breach, EXCHANGE, 'sla.breach');
-    this.channel.consume(
-      QUEUES.sla_breach,
-      (msg) => this.handleSlaBreach(msg),
-      { noAck: true },
-    );
+    this.channel.consume(QUEUES.sla_breach, (msg) => this.handleSlaBreach(msg), { noAck: true });
 
     this.logger.log('📥 RabbitMQ consumers started');
   }
@@ -152,7 +131,7 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
   async close() {
     try {
       if (this.channel) await this.channel.close();
-      if (this.connection) await this.connection.close();
+      if (this.connection) await (this.connection as any).close();
     } catch (error) {
       this.logger.error('Error closing RabbitMQ connection', error as Error);
     }
@@ -198,17 +177,13 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     try {
-      this.channel.publish(
-        EXCHANGE,
-        routingKey,
-        Buffer.from(JSON.stringify(payload)),
-        { persistent: true, timestamp: Date.now() },
-      );
+      this.channel.publish(EXCHANGE, routingKey, Buffer.from(JSON.stringify(payload)), {
+        persistent: true,
+        timestamp: Date.now(),
+      });
       this.logger.log(`Published event: ${routingKey}`);
     } catch (error) {
-      this.logger.error(
-        `Failed to publish event ${routingKey}: ${(error as Error).message}`,
-      );
+      this.logger.error(`Failed to publish event ${routingKey}: ${(error as Error).message}`);
     }
   }
 
@@ -220,9 +195,7 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
     if (!msg) return;
     try {
       const event: TicketCreatedEvent = JSON.parse(msg.content.toString());
-      this.logger.log(
-        `Consumed ticket.created: ${event.ticketNumber} (tenant: ${event.tenantId})`,
-      );
+      this.logger.log(`Consumed ticket.created: ${event.ticketNumber} (tenant: ${event.tenantId})`);
       // In production, dispatch to AI triage service and notification service
     } catch (error) {
       this.logger.error('Failed to parse ticket.created event', error as Error);
@@ -233,9 +206,7 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
     if (!msg) return;
     try {
       const event: TicketUpdatedEvent = JSON.parse(msg.content.toString());
-      this.logger.log(
-        `Consumed ticket.updated: ${event.ticketNumber} field=${event.field}`,
-      );
+      this.logger.log(`Consumed ticket.updated: ${event.ticketNumber} field=${event.field}`);
     } catch (error) {
       this.logger.error('Failed to parse ticket.updated event', error as Error);
     }
@@ -245,9 +216,7 @@ export class EventService implements OnModuleInit, OnModuleDestroy {
     if (!msg) return;
     try {
       const event: SlaBreachEvent = JSON.parse(msg.content.toString());
-      this.logger.log(
-        `Consumed sla.breach: ${event.ticketNumber} (tenant: ${event.tenantId})`,
-      );
+      this.logger.log(`Consumed sla.breach: ${event.ticketNumber} (tenant: ${event.tenantId})`);
       // In production, dispatch escalation notification
     } catch (error) {
       this.logger.error('Failed to parse sla.breach event', error as Error);

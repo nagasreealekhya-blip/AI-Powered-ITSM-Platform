@@ -11,7 +11,7 @@ export class KBCategoryRepository extends Repository<KBCategory> {
    */
   async findByTenant(tenantId: string) {
     return this.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
       order: { sortOrder: 'ASC', name: 'ASC' },
       relations: ['parent', 'children'],
     });
@@ -22,7 +22,7 @@ export class KBCategoryRepository extends Repository<KBCategory> {
    */
   async getTopLevel(tenantId: string): Promise<KBCategory[]> {
     return this.find({
-      where: { tenantId, parentId: null, deletedAt: null },
+      where: { tenantId, parentId: null as any },
       order: { sortOrder: 'ASC', name: 'ASC' },
       relations: ['children'],
     });

@@ -2,14 +2,7 @@
  * UpdateSLAPolicyDto — DTO for updating an SLA policy (partial).
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsOptional,
-  IsInt,
-  Min,
-  IsBoolean,
-} from 'class-validator';
+import { IsString, IsUUID, IsOptional, IsInt, Min, IsBoolean } from 'class-validator';
 
 export class UpdateSLAPolicyDto {
   @ApiPropertyOptional({ example: 'P1 Critical - Email/Exchange' })

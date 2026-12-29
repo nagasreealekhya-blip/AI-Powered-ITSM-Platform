@@ -42,9 +42,7 @@ export const configuration = () => ({
     enableLlm: process.env.AI_ENABLE_LLM === 'true',
     triageThreshold: parseFloat(process.env.AI_TRIAGE_CONFIDENCE_THRESHOLD ?? '0.7'),
     priorityThreshold: parseFloat(process.env.AI_PRIORITY_CONFIDENCE_THRESHOLD ?? '0.7'),
-    assignmentThreshold: parseFloat(
-      process.env.AI_ASSIGNMENT_CONFIDENCE_THRESHOLD ?? '0.7',
-    ),
+    assignmentThreshold: parseFloat(process.env.AI_ASSIGNMENT_CONFIDENCE_THRESHOLD ?? '0.7'),
   },
   smtp: {
     host: process.env.SMTP_HOST ?? 'localhost',

@@ -6,10 +6,7 @@ import { NotificationPreference } from '../entities/notification-preference.enti
 
 @EntityRepository(NotificationPreference)
 export class NotificationPreferenceRepository extends Repository<NotificationPreference> {
-  async findByUserAndType(
-    userId: string,
-    type: string,
-  ): Promise<NotificationPreference | null> {
+  async findByUserAndType(userId: string, type: string): Promise<NotificationPreference | null> {
     return this.findOne({ where: { userId, type } });
   }
 

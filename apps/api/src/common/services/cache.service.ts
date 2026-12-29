@@ -24,9 +24,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
       await this.client.connect();
       this.logger.log('🔴 Redis cache connected');
     } catch (error) {
-      this.logger.warn(
-        `Redis not available — caching disabled: ${(error as Error).message}`,
-      );
+      this.logger.warn(`Redis not available — caching disabled: ${(error as Error).message}`);
     }
   }
 
@@ -52,11 +50,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async set(
-    key: string,
-    value: unknown,
-    ttlSeconds: number = 300,
-  ): Promise<void> {
+  async set(key: string, value: unknown, ttlSeconds: number = 300): Promise<void> {
     if (!this.isAvailable()) return;
     try {
       await this.client!.setEx(key, ttlSeconds, JSON.stringify(value));
@@ -89,11 +83,7 @@ export class CacheService implements OnModuleInit, OnModuleDestroy {
   /**
    * Cache a value with a getter function (cache-aside pattern).
    */
-  async getOrSet<T>(
-    key: string,
-    getter: () => Promise<T>,
-    ttlSeconds: number = 300,
-  ): Promise<T> {
+  async getOrSet<T>(key: string, getter: () => Promise<T>, ttlSeconds: number = 300): Promise<T> {
     const cached = await this.get<T>(key);
     if (cached !== null) {
       return cached;

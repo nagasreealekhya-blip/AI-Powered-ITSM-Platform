@@ -13,9 +13,7 @@ import { Service, ServiceRequest } from './entities';
 import { User } from '../auth/entities/user.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Service, ServiceRequest, User]),
-  ],
+  imports: [TypeOrmModule.forFeature([Service, ServiceRequest, User])],
   controllers: [CatalogController],
   providers: [CatalogService, ServiceRepository, ServiceRequestRepository],
   exports: [CatalogService],

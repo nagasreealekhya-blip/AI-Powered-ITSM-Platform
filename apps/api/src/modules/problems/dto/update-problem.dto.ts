@@ -3,13 +3,7 @@
  * Supports partial updates including root cause, workaround, status.
  */
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsOptional,
-  IsEnum,
-  MaxLength,
-} from 'class-validator';
+import { IsString, IsOptional, IsEnum, MaxLength } from 'class-validator';
 import { ProblemStatus } from '../enums/problem-status.enum';
 import { ProblemSeverity } from '../enums/problem-severity.enum';
 

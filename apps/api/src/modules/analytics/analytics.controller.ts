@@ -9,7 +9,6 @@ import {
   Post,
   Body,
   Param,
-  Patch,
   Delete,
   Query,
   UseGuards,
@@ -17,12 +16,7 @@ import {
   HttpStatus,
   Res,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AnalyticsService } from './services/analytics.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -51,10 +45,7 @@ export class AnalyticsController {
   @Permissions('analytics:read')
   @ApiOperation({ summary: 'Get executive dashboard metrics' })
   @ApiResponse({ status: 200, description: 'Dashboard metrics' })
-  async getDashboard(
-    @CurrentUser() user: User,
-    @Query('date') date?: string,
-  ) {
+  async getDashboard(@CurrentUser() user: User, @Query('date') date?: string) {
     const metricDate = date ? new Date(date) : undefined;
     return this.service.getDashboardMetrics(user.tenantId, metricDate);
   }
@@ -66,10 +57,7 @@ export class AnalyticsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Compute dashboard metrics for a date' })
   @ApiResponse({ status: 200, description: 'Metrics computed' })
-  async computeDashboard(
-    @Body() body: { date: string },
-    @CurrentUser() user: User,
-  ) {
+  async computeDashboard(@Body() body: { date: string }, @CurrentUser() user: User) {
     return this.service.computeDashboardMetrics(user.tenantId, new Date(body.date));
   }
 
@@ -82,10 +70,7 @@ export class AnalyticsController {
   @Permissions('analytics:read')
   @ApiOperation({ summary: 'Get agent performance metrics' })
   @ApiResponse({ status: 200, description: 'Agent performance list' })
-  async getAgentPerformance(
-    @CurrentUser() user: User,
-    @Query('date') date?: string,
-  ) {
+  async getAgentPerformance(@CurrentUser() user: User, @Query('date') date?: string) {
     const metricDate = date ? new Date(date) : undefined;
     return this.service.getAgentPerformance(user.tenantId, metricDate);
   }
@@ -115,7 +100,7 @@ export class AnalyticsController {
   async getTicketTrends(
     @CurrentUser() user: User,
     @Query('start') start: string,
-    @Query('end') end: string,
+    @Query('end') end: string
   ) {
     const startDate = start ? new Date(start) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const endDate = end ? new Date(end) : new Date();
@@ -134,7 +119,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 201, type: CustomReportResponseDto })
   async createReport(
     @Body() dto: CreateCustomReportDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<CustomReportResponseDto> {
     return this.service.createCustomReport(dto, user);
   }
@@ -157,7 +142,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, type: CustomReportResponseDto })
   async getReport(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<CustomReportResponseDto> {
     return this.service.getCustomReport(id, user.tenantId);
   }
@@ -171,7 +156,7 @@ export class AnalyticsController {
   @ApiResponse({ status: 200, description: 'Report deleted' })
   async deleteReport(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.deleteCustomReport(id, user.tenantId);
   }
@@ -187,13 +172,9 @@ export class AnalyticsController {
     @Param('id') id: string,
     @CurrentUser() user: User,
     @Query('format') format: ReportFormat = ReportFormat.CSV,
-    @Res() res: Response,
+    @Res() res: Response
   ) {
-    const result = await this.service.runCustomReport(
-      id,
-      user.tenantId,
-      format,
-    );
+    const result = await this.service.runCustomReport(id, user.tenantId, format);
 
     res.set({
       'Content-Type': result.mimeType,

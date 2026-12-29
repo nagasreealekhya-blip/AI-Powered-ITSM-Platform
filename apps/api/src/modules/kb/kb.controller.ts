@@ -16,12 +16,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { KBService } from './services/kb.service';
 import { CreateKBArticleDto } from './dto/create-kb-article.dto';
 import { UpdateKBArticleDto } from './dto/update-kb-article.dto';
@@ -57,7 +52,7 @@ export class KBController {
   @ApiResponse({ status: 201, type: KBArticleResponseDto })
   async createArticle(
     @Body() dto: CreateKBArticleDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBArticleResponseDto> {
     return this.service.createArticle(dto, user);
   }
@@ -68,10 +63,7 @@ export class KBController {
   @Permissions('kb:read')
   @ApiOperation({ summary: 'Search and list KB articles' })
   @ApiResponse({ status: 200, description: 'Paginated article list' })
-  async getArticles(
-    @Query() dto: SearchKbDto,
-    @CurrentUser() user: User,
-  ) {
+  async getArticles(@Query() dto: SearchKbDto, @CurrentUser() user: User) {
     return this.service.getArticles(dto, user.tenantId);
   }
 
@@ -83,7 +75,7 @@ export class KBController {
   @ApiResponse({ status: 200, type: KBArticleResponseDto })
   async getArticle(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBArticleResponseDto> {
     return this.service.getArticle(id, user);
   }
@@ -97,7 +89,7 @@ export class KBController {
   async updateArticle(
     @Param('id') id: string,
     @Body() dto: UpdateKBArticleDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBArticleResponseDto> {
     return this.service.updateArticle(id, dto, user);
   }
@@ -111,7 +103,7 @@ export class KBController {
   @ApiResponse({ status: 200, description: 'Article deleted' })
   async deleteArticle(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
     return this.service.deleteArticle(id, user);
   }
@@ -129,7 +121,7 @@ export class KBController {
   async submitFeedback(
     @Param('id') id: string,
     @Body() dto: KBFeedbackDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean; helpfulnessScore: number }> {
     return this.service.submitFeedback(id, dto, user);
   }
@@ -146,7 +138,7 @@ export class KBController {
   @ApiResponse({ status: 201, type: KBArticleResponseDto })
   async generateFromTicket(
     @Body() dto: GenerateKBFromTicketDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBArticleResponseDto> {
     return this.service.generateArticleFromTicket(dto, user);
   }
@@ -162,7 +154,7 @@ export class KBController {
   @ApiResponse({ status: 200, description: 'Most viewed articles' })
   async getMostViewed(
     @Query('limit') limit: string = '10',
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBArticleResponseDto[]> {
     return this.service.getMostViewed(user.tenantId, parseInt(limit, 10));
   }
@@ -179,7 +171,7 @@ export class KBController {
   @ApiResponse({ status: 201, type: KBCategoryResponseDto })
   async createCategory(
     @Body() dto: CreateKBCategoryDto,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBCategoryResponseDto> {
     return this.service.createCategory(dto, user.tenantId);
   }
@@ -202,7 +194,7 @@ export class KBController {
   @ApiResponse({ status: 200, type: KBCategoryResponseDto })
   async getCategory(
     @Param('id') id: string,
-    @CurrentUser() user: User,
+    @CurrentUser() user: User
   ): Promise<KBCategoryResponseDto> {
     return this.service.getCategory(id, user.tenantId);
   }

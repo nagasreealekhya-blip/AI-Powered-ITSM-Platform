@@ -10,7 +10,7 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { KBArticle } from './kb-article.entity';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 
 @Entity('kb_feedback')
 export class KBFeedback {

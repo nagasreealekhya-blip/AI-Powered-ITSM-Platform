@@ -1,13 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, cleanup, act } from '@testing-library/react';
 import { AuthProvider, useAuth } from '@/lib/auth';
+
+declare const global: any;
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  cleanup();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  cleanup();
 });
 
 function TestComponent() {
@@ -23,13 +27,18 @@ function TestComponent() {
 }
 
 describe('AuthProvider / useAuth', () => {
-  it('provides unauthenticated state initially', () => {
+  it('provides unauthenticated state initially', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ detail: 'Unauthorized' }), { status: 401 }),
+    ) as any;
+
+    document.body.innerHTML = '';
     render(
       <AuthProvider>
         <TestComponent />
       </AuthProvider>,
     );
-    expect(screen.getByTestId('not-auth')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('not-auth')).toBeInTheDocument());
   });
 
   it('fetches user profile on mount when session is valid', async () => {

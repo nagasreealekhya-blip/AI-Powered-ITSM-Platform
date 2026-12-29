@@ -2,7 +2,6 @@
  * Events Module — RabbitMQ event bus for async inter-module communication.
  */
 import { Module, Global } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
 import { EventService } from './event.service';
 
 @Global()

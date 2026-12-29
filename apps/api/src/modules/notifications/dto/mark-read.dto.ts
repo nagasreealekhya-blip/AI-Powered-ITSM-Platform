@@ -1,7 +1,8 @@
 /**
  * MarkReadDto — DTO for marking notifications as read.
  */
-import { ApiProperty, IsArray, IsUUID } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsArray, IsUUID } from 'class-validator';
 
 export class MarkReadDto {
   @ApiProperty({ type: [String], example: ['uuid-1', 'uuid-2'] })

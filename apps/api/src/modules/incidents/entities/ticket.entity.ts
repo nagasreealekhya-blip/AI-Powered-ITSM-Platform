@@ -13,10 +13,10 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
 } from 'typeorm';
-import { TicketStatus } from './enums/ticket-status.enum';
+import { TicketStatus } from '../enums/ticket-status.enum';
 import { TicketPriority } from './ticket-priority.entity';
 import { TicketCategory } from './ticket-category.entity';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 import { TicketComment } from './ticket-comment.entity';
 import { TicketAttachment } from './ticket-attachment.entity';
 import { TicketAudit } from './ticket-audit.entity';
@@ -138,9 +138,7 @@ export class Ticket {
   get isSlaAtRisk(): boolean {
     if (!this.slaDueAt || this.slaBreachedAt) return false;
     const now = new Date();
-    const warningThreshold = new Date(
-      this.slaDueAt.getTime() - 20 * 60 * 1000,
-    ); // 20 min before breach
+    const warningThreshold = new Date(this.slaDueAt.getTime() - 20 * 60 * 1000); // 20 min before breach
     return now > warningThreshold && now < this.slaDueAt;
   }
 }

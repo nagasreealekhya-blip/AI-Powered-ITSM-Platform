@@ -8,22 +8,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ChangesController } from './changes.controller';
 import { ChangeService } from './services/change.service';
 import { ChangeRequestRepository } from './repositories/change-request.repository';
-import {
-  ChangeRequest,
-  ChangeApproval,
-} from './entities';
+import { ChangeRequest, ChangeApproval } from './entities';
 import { Ticket } from '../incidents/entities/ticket.entity';
 import { User } from '../auth/entities/user.entity';
 import { IncidentsModule } from '../incidents/incidents.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      ChangeRequest,
-      ChangeApproval,
-      Ticket,
-      User,
-    ]),
+    TypeOrmModule.forFeature([ChangeRequest, ChangeApproval, Ticket, User]),
     IncidentsModule,
   ],
   controllers: [ChangesController],

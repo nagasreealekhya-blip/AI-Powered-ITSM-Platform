@@ -10,7 +10,7 @@ import {
   CreateDateColumn,
 } from 'typeorm';
 import { ChangeRequest } from './change-request.entity';
-import { User } from '../auth/entities/user.entity';
+import { User } from '../../auth/entities/user.entity';
 
 export enum ApprovalDecision {
   APPROVED = 'approved',

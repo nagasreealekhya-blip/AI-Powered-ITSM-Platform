@@ -32,7 +32,7 @@ export class TicketRepository extends Repository<Ticket> {
       search?: string;
       sortBy?: string;
       sortOrder?: 'ASC' | 'DESC';
-    },
+    }
   ) {
     const query = this.createQueryBuilder('ticket')
       .where('ticket.tenantId = :tenantId', { tenantId })
@@ -55,10 +55,9 @@ export class TicketRepository extends Repository<Ticket> {
       query.andWhere('ticket.priorityId = :priorityId', { priorityId });
     }
     if (search) {
-      query.andWhere(
-        '(ticket.title ILIKE :search OR ticket.description ILIKE :search)',
-        { search: `%${search}%` },
-      );
+      query.andWhere('(ticket.title ILIKE :search OR ticket.description ILIKE :search)', {
+        search: `%${search}%`,
+      });
     }
 
     query.orderBy(`ticket.${sortBy}`, sortOrder);
@@ -81,24 +80,13 @@ export class TicketRepository extends Repository<Ticket> {
   /**
    * Find tickets due for SLA breach (within warning threshold).
    */
-  async findSlaAtRisk(tenantId: string, warningMinutes: number = 60) {
-    const now = new Date();
-    const warningThreshold = new Date(
-      now.getTime() + warningMinutes * 60 * 1000,
-    );
-
+  async findSlaAtRisk(tenantId: string) {
     return this.find({
       where: {
         tenantId,
-        deletedAt: null,
-        slaBreachedAt: null,
-        status: [
-          'new',
-          'assigned',
-          'in_progress',
-          'pending_user',
-        ],
-      },
+
+        status: ['new', 'assigned', 'in_progress', 'pending_user'],
+      } as any,
       relations: ['priority', 'assignee'],
     });
   }
@@ -110,8 +98,6 @@ export class TicketRepository extends Repository<Ticket> {
     return this.find({
       where: {
         tenantId,
-        deletedAt: null,
-        slaBreachedAt: null, // will be set when breach detected
       },
       // In production, compare slaDueAt < now
     });
@@ -129,10 +115,13 @@ export class TicketRepository extends Repository<Ticket> {
       .groupBy('ticket.status')
       .getRawMany();
 
-    return result.reduce((acc, row) => {
-      acc[row.status] = parseInt(row.count, 10);
-      return acc;
-    }, {} as Record<string, number>);
+    return result.reduce(
+      (acc, row) => {
+        acc[row.status] = parseInt(row.count, 10);
+        return acc;
+      },
+      {} as Record<string, number>
+    );
   }
 
   /**

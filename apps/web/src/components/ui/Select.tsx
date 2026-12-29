@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 const Select = React.forwardRef<
   HTMLSelectElement,
-  React.HTMLAttributes<HTMLSelectElement> & {
+  React.SelectHTMLAttributes<HTMLSelectElement> & {
     onValueChange?: (value: string) => void;
     disabled?: boolean;
     required?: boolean;

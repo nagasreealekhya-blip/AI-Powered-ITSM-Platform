@@ -137,7 +137,7 @@ export function CatalogPage() {
             <CardTitle>Request: {selectedService.name}</CardTitle>
           </CardHeader>
           <CardContent>
-            {submitError && <Alert variant="destructive">{submitError}</Alert>}
+            {submitError && <Alert variant="error">{submitError}</Alert>}
             <form onSubmit={handleSubmitRequest} className="space-y-4">
               {selectedService.formSchema.fields.map((field: any, idx: number) => (
                 <div key={idx} className="space-y-1">

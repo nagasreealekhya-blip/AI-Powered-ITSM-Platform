@@ -6,8 +6,9 @@ import { useAuth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
-import { Bell, Clock, CheckCircle, Mail, ShieldAlert } from 'lucide-react';
+import { Bell, Clock, CheckCircle, Mail, ShieldAlert, Ticket, AlertCircle } from 'lucide-react';
 
 interface Notification {
   id: string;
@@ -140,10 +141,8 @@ export function NotificationsPage() {
               <CardContent className="py-3">
                 <div className="flex items-start gap-3">
                   <div className="mt-1">
-                    {(
-                      ICON_MAP[n.type.toLowerCase()] ?? Bell
-                    ) as unknown as React.ComponentType<{ className?: string }>}
-                  </div>
+                      <Bell className="h-5 w-5" />
+                    </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-medium">{n.title}</h3>

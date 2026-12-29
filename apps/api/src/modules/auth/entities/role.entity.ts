@@ -2,13 +2,7 @@
  * Role entity — RBAC role definition.
  * System roles (admin, manager, technician, requester, viewer) are tenant-agnostic.
  */
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  OneToMany,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, OneToMany } from 'typeorm';
 import { User } from './user.entity';
 import { RolePermission } from './role-permission.entity';
 

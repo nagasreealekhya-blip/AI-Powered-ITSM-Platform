@@ -2,12 +2,7 @@
  * DashboardMetrics entity — pre-aggregated executive dashboard metrics.
  * Computed periodically and cached for fast dashboard loading.
  */
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-} from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
 
 @Entity('dashboard_metrics')
 export class DashboardMetrics {

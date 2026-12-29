@@ -52,8 +52,7 @@ import { MetricsController } from './common/controllers/metrics.controller';
 
     // Rate limiting — per-IP + per-user (configured in guards)
     ThrottlerModule.forRoot({
-      ttl: 60,
-      limit: 100,
+      throttlers: [{ ttl: 60, limit: 100 }],
     }),
 
     // Health checks

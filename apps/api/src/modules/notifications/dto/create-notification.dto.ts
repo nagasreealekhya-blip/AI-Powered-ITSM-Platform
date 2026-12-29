@@ -2,14 +2,7 @@
  * CreateNotificationDto — DTO for creating a new notification.
  */
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsUUID,
-  IsNotEmpty,
-  IsOptional,
-  IsArray,
-  IsEnum,
-} from 'class-validator';
+import { IsString, IsUUID, IsNotEmpty, IsOptional, IsArray, IsEnum } from 'class-validator';
 import { NotificationChannel } from '../enums/notification-channel.enum';
 
 export class CreateNotificationDto {

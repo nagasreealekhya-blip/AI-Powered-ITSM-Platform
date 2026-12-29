@@ -6,10 +6,7 @@ import { WebhookEndpoint } from '../entities/webhook-endpoint.entity';
 
 @EntityRepository(WebhookEndpoint)
 export class WebhookEndpointRepository extends Repository<WebhookEndpoint> {
-  async findByTenantAndEvent(
-    tenantId: string,
-    event: string,
-  ): Promise<WebhookEndpoint[]> {
+  async findByTenantAndEvent(tenantId: string, event: string): Promise<WebhookEndpoint[]> {
     return this.createQueryBuilder('webhook')
       .where('webhook.tenantId = :tenantId', { tenantId })
       .andWhere('webhook.isActive = :isActive', { isActive: true })
@@ -19,7 +16,7 @@ export class WebhookEndpointRepository extends Repository<WebhookEndpoint> {
 
   async findByTenant(tenantId: string): Promise<WebhookEndpoint[]> {
     return this.find({
-      where: { tenantId, deletedAt: null },
+      where: { tenantId },
       order: { createdAt: 'DESC' },
     });
   }

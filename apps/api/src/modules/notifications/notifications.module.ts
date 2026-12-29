@@ -11,12 +11,7 @@ import { NotificationsGateway } from './notifications.gateway';
 import { NotificationRepository } from './repositories/notification.repository';
 import { NotificationPreferenceRepository } from './repositories/notification-preference.repository';
 import { WebhookEndpointRepository } from './repositories/webhook-endpoint.repository';
-import {
-  Notification,
-  NotificationPreference,
-  WebhookEndpoint,
-  WebhookDelivery,
-} from './entities';
+import { Notification, NotificationPreference, WebhookEndpoint, WebhookDelivery } from './entities';
 
 @Module({
   imports: [
