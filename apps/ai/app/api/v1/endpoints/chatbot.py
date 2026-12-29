@@ -3,6 +3,8 @@ AI Chatbot Endpoint — POST /api/v1/ai/chatbot
 
 Provides first-line support by grounding responses in the knowledge base.
 Escalates to a ticket when the chatbot cannot answer or confidence is low.
+When AI_ENABLE_LLM=true and an LLM API key is configured, replies are
+enhanced with a real LLM; otherwise the keyword-based fallback is used.
 """
 
 import os
@@ -39,6 +41,72 @@ class ChatbotResponse(BaseModel):
     conversationId: str
 
 
+def _llm_available() -> bool:
+    """Check if LLM enhancement is enabled and an API key is configured."""
+    return (
+        os.getenv("AI_ENABLE_LLM", "false").lower() == "true"
+        and bool(os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"))
+    )
+
+
+async def _enhance_with_llm(message: str, kb_context: str) -> Optional[str]:
+    """
+    Optionally enhance the chatbot reply with a real LLM.
+
+    Calls an OpenAI-compatible chat completion endpoint when
+    AI_ENABLE_LLM=true and LLM_API_KEY/OPENAI_API_KEY is set.
+    Returns None when LLM is not available (caller falls back to keyword reply).
+    """
+    if not _llm_available():
+        return None
+
+    api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
+    llm_base = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
+    model = os.getenv("LLM_MODEL", "gpt-3.5-turbo")
+
+    try:
+        import httpx
+
+        system_prompt = (
+            "You are a helpful IT service desk assistant. "
+            "Answer the user's question using only the provided knowledge base context. "
+            "If the context doesn't contain the answer, say so and offer to create a ticket. "
+            "Keep responses concise and professional."
+        )
+        user_prompt = (
+            f"User question: {message}\n\n"
+            f"Knowledge base context:\n{kb_context or '(no matching articles)'}\n\n"
+            f"Provide a helpful response:"
+        )
+
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                f"{llm_base}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.3,
+                    "max_tokens": 300,
+                },
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                return data["choices"][0]["message"]["content"].strip()
+            else:
+                logger.warning(f"LLM API returned {resp.status_code}: {resp.text}")
+    except Exception as exc:
+        logger.warning(f"LLM enhancement failed: {exc}")
+
+    return None
+
+
 @router.post("/chatbot", response_model=ChatbotResponse, tags=["chatbot"])
 async def chatbot(request: ChatbotMessage):
     """
@@ -46,6 +114,7 @@ async def chatbot(request: ChatbotMessage):
 
     - Searches the knowledge base for relevant articles
     - Generates a grounded reply based on KB content
+    - When LLM is enabled, enhances the reply with a real LLM
     - Flags for escalation when no relevant KB match or user asks for human
     """
     try:
@@ -69,13 +138,24 @@ async def chatbot(request: ChatbotMessage):
         should_escalate = any(t in message_lower for t in escalation_triggers)
         escalation_reason = None
 
-        # Search KB — in production this calls the NestJS API /api/v1/kb/articles
-        # with a semantic search. For MVP, we do a keyword match against
-        # synthetic KB content.
+        # Search KB — calls the NestJS API /api/v1/kb/articles
         kb_matches = await _search_kb(request.tenantId, request.message)
 
-        # Build reply grounded in KB matches
+        # Build KB context string for LLM
+        kb_context = ""
         if kb_matches:
+            kb_context = "\n".join(
+                f"- {m.title}: {m.summary}" for m in kb_matches[:3]
+            )
+
+        # Try LLM enhancement first
+        llm_reply = await _enhance_with_llm(request.message, kb_context)
+
+        if llm_reply:
+            reply = llm_reply
+            if should_escalate:
+                escalation_reason = "User requested escalation"
+        elif kb_matches:
             top = kb_matches[0]
             reply = (
                 f"Based on our knowledge base, here's what I found:\n\n"
@@ -111,72 +191,3 @@ async def chatbot(request: ChatbotMessage):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Chatbot service temporarily unavailable",
         )
-
-
-async def _search_kb(tenant_id: str, query: str) -> List[KBMatch]:
-    """
-    Search the knowledge base for relevant articles.
-
-    For the MVP this returns synthetic matches based on keyword overlap.
-    In production, this calls the NestJS KB search endpoint with
-    sentence-transformer embeddings for semantic search.
-    """
-    import httpx
-
-    ai_service_url = os.getenv("NESTJS_API_URL", "http://localhost:3000")
-    matches: List[KBMatch] = []
-
-    try:
-        async with httpx.AsyncClient(timeout=3.0) as client:
-            resp = await client.get(
-                f"{ai_service_url}/api/v1/kb/articles",
-                params={"q": query, "tenantId": tenant_id},
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                articles = data.get("data", data) if isinstance(data, dict) else data
-                for article in articles[:5]:
-                    matches.append(
-                        KBMatch(
-                            id=article.get("id", ""),
-                            title=article.get("title", ""),
-                            summary=article.get("summary", "") or "",
-                            relevance=0.85,
-                        )
-                    )
-    except Exception:
-        # KB service unreachable — return empty, chatbot handles gracefully
-        logger.debug(f"KB search unavailable for tenant {tenant_id}")
-
-    # Fallback: synthetic matches if no KB results
-    if not matches:
-        query_lower = query.lower()
-        synthetic = [
-            {
-                "title": "How to reset your password",
-                "summary": "Go to the login page, click Forgot Password, and follow the reset email instructions.",
-                "relevance": 0.9 if "password" in query_lower else 0.3,
-            },
-            {
-                "title": "Outlook not connecting - troubleshooting guide",
-                "summary": "Check internet, restart Outlook, check for updates, repair Office installation.",
-                "relevance": 0.9 if any(w in query_lower for w in ["outlook", "email"]) else 0.2,
-            },
-            {
-                "title": "How to connect to VPN",
-                "summary": "Download the VPN client, install, enter corporate credentials, connect to gateway.",
-                "relevance": 0.9 if "vpn" in query_lower else 0.2,
-            },
-        ]
-        for item in synthetic:
-            if item["relevance"] > 0.5:
-                matches.append(
-                    KBMatch(
-                        id="synthetic",
-                        title=item["title"],
-                        summary=item["summary"],
-                        relevance=item["relevance"],
-                    )
-                )
-
-    return matches

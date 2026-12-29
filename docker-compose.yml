@@ -120,7 +120,7 @@ services:
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 7d
       AI_SERVICE_URL: http://ai:8000
-      AI_ENABLE_LLM: "false"
+      AI_ENABLE_LLM: "true"
       AI_TRIAGE_CONFIDENCE_THRESHOLD: 0.7
       AI_PRIORITY_CONFIDENCE_THRESHOLD: 0.7
       AI_ASSIGNMENT_CONFIDENCE_THRESHOLD: 0.7
@@ -152,7 +152,7 @@ services:
       PYTHONUNBUFFERED: "1"
       DATABASE_URL: ${DATABASE_URL}
       REDIS_URL: redis://redis:6379
-      AI_ENABLE_LLM: "false"
+      AI_ENABLE_LLM: "true"
       MODEL_PATH: /app/models
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
