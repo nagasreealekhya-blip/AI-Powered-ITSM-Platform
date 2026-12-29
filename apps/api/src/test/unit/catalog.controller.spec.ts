@@ -2,7 +2,7 @@
  * Catalog Controller Unit Tests
  */
 import { CatalogController } from '../../modules/catalog/catalog.controller';
-import { CatalogService } from '../../modules/catalog/catalog.service';
+import { CatalogService } from '../../modules/catalog/services/catalog.service';
 import { User } from '../../modules/auth/entities/user.entity';
 
 describe('CatalogController', () => {
@@ -40,7 +40,7 @@ describe('CatalogController', () => {
 
   describe('createService', () => {
     it('should create a service', async () => {
-      const dto = { name: 'Laptop', category: 'Hardware' };
+      const dto = { name: 'Laptop', category: 'Hardware' } as any;
       const result = await controller.createService(dto, mockUser);
       expect(mockService.createService).toHaveBeenCalledWith(dto, 'tenant-id');
       expect(result.id).toBe('s1');
@@ -74,7 +74,7 @@ describe('CatalogController', () => {
 
   describe('approveServiceRequest', () => {
     it('should approve a service request', async () => {
-      const dto = { decision: 'approved', comments: 'OK' };
+      const dto = { decision: 'approved', comments: 'OK' } as any;
       const result = await controller.approveServiceRequest('sr1', dto, mockUser);
       expect(mockService.approveServiceRequest).toHaveBeenCalledWith('sr1', dto, mockUser);
       expect(result.decision).toBe('approved');

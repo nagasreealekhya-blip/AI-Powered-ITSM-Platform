@@ -38,18 +38,18 @@ describe('NotificationsController', () => {
     controller = new NotificationsController(mockService);
   });
 
-  describe('createNotification', () => {
+  describe('create', () => {
     it('should create a notification', async () => {
-      const dto = { userId: 'u1', type: 'ticket_assigned', title: 'Test', message: 'msg' };
-      const result = await controller.createNotification(dto, mockUser);
+      const dto = { userId: 'u1', type: 'ticket_assigned', title: 'Test', message: 'msg' } as any;
+      const result = await controller.create(dto);
       expect(mockService.createNotification).toHaveBeenCalledWith(dto);
       expect(result.id).toBe('n1');
     });
   });
 
-  describe('getNotifications', () => {
+  describe('list', () => {
     it('should list notifications', async () => {
-      const result = await controller.getNotifications(mockUser, {} as any);
+      const result = await controller.list({}, mockUser);
       expect(mockService.getNotifications).toHaveBeenCalled();
       expect(result).toEqual({ data: [], total: 0 });
     });
@@ -59,14 +59,14 @@ describe('NotificationsController', () => {
     it('should get unread count', async () => {
       const result = await controller.getUnreadCount(mockUser);
       expect(mockService.getUnreadCount).toHaveBeenCalledWith('user-id');
-      expect(result).toBe(0);
+      expect(result.count).toBe(0);
     });
   });
 
   describe('markAsRead', () => {
     it('should mark notifications as read', async () => {
-      const dto = { notificationIds: ['n1', 'n2'] };
-      const result = await controller.markAsRead(mockUser, dto);
+      const dto = { notificationIds: ['n1', 'n2'] } as any;
+      const result = await controller.markAsRead(dto, mockUser);
       expect(mockService.markAsRead).toHaveBeenCalledWith('user-id', dto);
       expect(result.affected).toBe(1);
     });

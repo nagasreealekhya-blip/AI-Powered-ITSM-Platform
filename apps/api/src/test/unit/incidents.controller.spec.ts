@@ -63,7 +63,7 @@ describe('IncidentsController', () => {
 
   describe('update', () => {
     it('should update ticket', async () => {
-      const dto = { status: 'resolved' };
+      const dto = { status: 'resolved' as any };
       const result = await controller.update('i1', dto, mockUser);
       expect(mockService.update).toHaveBeenCalledWith('i1', dto, mockUser);
       expect(result.ticketNumber).toBe('INC-1001');
@@ -88,7 +88,7 @@ describe('IncidentsController', () => {
 
   describe('addComment', () => {
     it('should add comment', async () => {
-      const dto = { content: 'Test comment', isInternal: false };
+      const dto = { body: 'Test comment', isInternal: false } as any;
       const result = await controller.addComment('i1', dto, mockUser);
       expect(mockService.addComment).toHaveBeenCalledWith('i1', dto, mockUser);
       expect(result.id).toBe('c1');
@@ -104,7 +104,7 @@ describe('IncidentsController', () => {
     });
 
     it('should throw when no file', async () => {
-      await expect(controller.uploadAttachment('i1', undefined, mockUser)).rejects.toThrow();
+      await expect(controller.uploadAttachment('i1', undefined as any, mockUser)).rejects.toThrow();
     });
   });
 });

@@ -38,7 +38,7 @@ describe('ProblemsController', () => {
 
   describe('create', () => {
     it('should create a problem', async () => {
-      const dto = { title: 'Email outage', severity: 'high' };
+      const dto = { title: 'Email outage', description: 'desc', severity: 'high' } as any;
       const result = await controller.create(dto, mockUser);
       expect(mockService.create).toHaveBeenCalledWith(dto, mockUser);
       expect(result.problemNumber).toBe('PRB-1001');

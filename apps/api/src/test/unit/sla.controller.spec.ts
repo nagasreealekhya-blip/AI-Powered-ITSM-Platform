@@ -1,12 +1,12 @@
 /**
  * SLA Controller Unit Tests
  */
-import { SlaController } from '../../modules/sla/sla.controller';
+import { SLAController } from '../../modules/sla/sla.controller';
 import { SLAService } from '../../modules/sla/services/sla.service';
 import { User } from '../../modules/auth/entities/user.entity';
 
-describe('SlaController', () => {
-  let controller: SlaController;
+describe('SLAController', () => {
+  let controller: SLAController;
   let mockService: any;
 
   const mockUser: User = {
@@ -32,12 +32,12 @@ describe('SlaController', () => {
       detectBreaches: jest.fn().mockResolvedValue({ breaches: [] }),
       getMetrics: jest.fn().mockResolvedValue({ overallCompliancePercent: 95 }),
     };
-    controller = new SlaController(mockService);
+    controller = new SLAController(mockService);
   });
 
   describe('createPolicy', () => {
     it('should create an SLA policy', async () => {
-      const dto = { name: 'P1 Critical', priorityId: 'pri1', responseMinutes: 15 };
+      const dto = { name: 'P1 Critical', priorityId: 'pri1', responseMinutes: 15, resolutionMinutes: 240 } as any;
       const result = await controller.createPolicy(dto, mockUser);
       expect(mockService.createPolicy).toHaveBeenCalledWith(dto, 'tenant-id');
       expect(result.id).toBe('p1');
@@ -56,7 +56,7 @@ describe('SlaController', () => {
     it('should detect SLA breaches', async () => {
       const result = await controller.detectBreaches(mockUser);
       expect(mockService.detectBreaches).toHaveBeenCalledWith('tenant-id');
-      expect(result.breaches).toEqual([]);
+      expect((result as any).breaches).toEqual([]);
     });
   });
 

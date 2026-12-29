@@ -35,7 +35,7 @@ describe('ChangesController', () => {
 
   describe('create', () => {
     it('should create a change request', async () => {
-      const dto = { title: 'DB migration', type: 'normal', risk: 'medium' };
+      const dto = { title: 'DB migration', type: 'normal', risk: 'medium' } as any;
       const result = await controller.create(dto, mockUser);
       expect(mockService.create).toHaveBeenCalledWith(dto, mockUser);
       expect(result.changeNumber).toBe('CHG-1001');
@@ -60,7 +60,7 @@ describe('ChangesController', () => {
 
   describe('approve', () => {
     it('should approve a change', async () => {
-      const dto = { decision: 'approved', comments: 'Looks good' };
+      const dto = { decision: 'approved', comments: 'Looks good' } as any;
       const result = await controller.approve('c1', dto, mockUser);
       expect(mockService.approve).toHaveBeenCalledWith('c1', dto, mockUser);
       expect(result.decision).toBe('approved');

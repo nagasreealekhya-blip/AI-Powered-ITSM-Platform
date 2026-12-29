@@ -1,12 +1,12 @@
 /**
  * KB Controller Unit Tests
  */
-import { KbController } from '../../modules/kb/kb.controller';
+import { KBController } from '../../modules/kb/kb.controller';
 import { KBService } from '../../modules/kb/services/kb.service';
 import { User } from '../../modules/auth/entities/user.entity';
 
-describe('KbController', () => {
-  let controller: KbController;
+describe('KBController', () => {
+  let controller: KBController;
   let mockService: any;
 
   const mockUser: User = {
@@ -32,7 +32,7 @@ describe('KbController', () => {
       submitFeedback: jest.fn().mockResolvedValue({ success: true, helpfulnessScore: 1 }),
       generateArticleFromTicket: jest.fn().mockResolvedValue({ id: 'a2' }),
     };
-    controller = new KbController(mockService);
+    controller = new KBController(mockService);
   });
 
   describe('createArticle', () => {
@@ -72,7 +72,7 @@ describe('KbController', () => {
   describe('generateArticleFromTicket', () => {
     it('should generate KB article from ticket', async () => {
       const dto = { ticketId: 't1', titleOverride: 'Custom Title' };
-      const result = await controller.generateArticleFromTicket(dto, mockUser);
+      const result = await controller.generateFromTicket(dto, mockUser);
       expect(mockService.generateArticleFromTicket).toHaveBeenCalledWith(dto, mockUser);
       expect(result.id).toBe('a2');
     });
