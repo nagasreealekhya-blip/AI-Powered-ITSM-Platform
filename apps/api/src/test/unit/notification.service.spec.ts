@@ -1,9 +1,13 @@
 /**
  * Notification Service Unit Tests
- * Covers notification CRUD, preferences, webhooks, and mark-as-read.
+ * Covers notification CRUD, preferences, webhooks, mark-as-read.
  */
 import { NotificationService } from '../../modules/notifications/services/notification.service';
-import { NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { NotificationChannel, NotificationStatus } from '../../modules/notifications/enums';
 
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
@@ -27,7 +31,7 @@ describe('NotificationService', () => {
   let notificationRepo: any;
   let preferenceRepo: any;
   let webhookRepo: any;
-  let userRepo: any;
+  let webhookDeliveryRepo: any;
   let dataSource: any;
 
   beforeEach(() => {
@@ -36,7 +40,7 @@ describe('NotificationService', () => {
     notificationRepo = mockRepo();
     preferenceRepo = mockRepo();
     webhookRepo = mockRepo();
-    userRepo = mockRepo();
+    webhookDeliveryRepo = mockRepo();
 
     dataSource = {
       createQueryRunner: jest.fn(() => ({
@@ -55,7 +59,7 @@ describe('NotificationService', () => {
       notificationRepo,
       preferenceRepo,
       webhookRepo,
-      userRepo,
+      webhookDeliveryRepo,
       dataSource,
     ) as any;
   });
@@ -71,16 +75,34 @@ describe('NotificationService', () => {
         title: 'Ticket assigned',
         message: 'You have been assigned a ticket',
         channel: 'in_app',
-      };
-      const saved = { id: 'notif-id', ...dto, status: 'unread', createdAt: new Date() };
-
-      notificationRepo.create = jest.fn().mockReturnValue(saved);
+      } as any;
+      const saved = { id: 'notif-1', ...dto, status: 'unread', createdAt: new Date() };
       notificationRepo.save = jest.fn().mockResolvedValue(saved);
 
-      const result = await service.createNotification(dto as any);
+      const result = await service.createNotification(dto);
 
       expect(notificationRepo.save).toHaveBeenCalled();
-      expect(result.id).toBe('notif-id');
+      expect(result.id).toBe('notif-1');
+    });
+
+    it('should mark as sent for in-app channel', async () => {
+      const dto = {
+        userId: 'user-id',
+        type: 'ticket_assigned',
+        title: 'Test',
+        message: 'Test message',
+        channel: 'in_app',
+      } as any;
+      const saved = { id: 'notif-1', ...dto, status: 'pending', createdAt: new Date() };
+      notificationRepo.save = jest.fn().mockResolvedValue(saved);
+      notificationRepo.update = jest.fn().mockResolvedValue({});
+
+      await service.createNotification(dto);
+
+      expect(notificationRepo.update).toHaveBeenCalledWith('notif-1', {
+        status: NotificationStatus.SENT,
+        sentAt: expect.any(Date),
+      });
     });
   });
 
@@ -89,16 +111,28 @@ describe('NotificationService', () => {
   // ------------------------------------------------------------------
   describe('getNotifications', () => {
     it('should return notifications for a user', async () => {
-      const userId = 'user-id';
       const notifications = [
-        { id: 'n1', title: 'Ticket assigned', userId, isRead: false },
-        { id: 'n2', title: 'SLA breached', userId, isRead: true },
+        { id: 'n1', title: 'Ticket assigned', userId: 'user-id', isRead: false },
+        { id: 'n2', title: 'SLA breached', userId: 'user-id', isRead: true },
       ];
       notificationRepo.findByUser = jest.fn().mockResolvedValue(notifications);
 
-      const result = await service.getNotifications(userId, {} as any);
+      const result = await service.getNotifications('user-id', {} as any);
 
       expect(result).toHaveLength(2);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Get Unread Count
+  // ------------------------------------------------------------------
+  describe('getUnreadCount', () => {
+    it('should return unread count', async () => {
+      notificationRepo.getUnreadCount = jest.fn().mockResolvedValue(3);
+
+      const result = await service.getUnreadCount('user-id');
+
+      expect(result).toBe(3);
     });
   });
 
@@ -107,17 +141,123 @@ describe('NotificationService', () => {
   // ------------------------------------------------------------------
   describe('markAsRead', () => {
     it('should mark notifications as read', async () => {
-      const userId = 'user-id';
-      const notificationIds = ['n1', 'n2'];
-
       notificationRepo.markAsRead = jest.fn().mockResolvedValue({ affected: 2 });
 
-      const result = await service.markAsRead(userId, {
-        notificationIds,
-      });
+      const result = await service.markAsRead('user-id', {
+        notificationIds: ['n1', 'n2'],
+      } as any);
 
-      expect(notificationRepo.markAsRead).toHaveBeenCalled();
+      expect(notificationRepo.markAsRead).toHaveBeenCalledWith('user-id', ['n1', 'n2']);
       expect(result.affected).toBe(2);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Get Preferences
+  // ------------------------------------------------------------------
+  describe('getPreferences', () => {
+    it('should return preferences for a user', async () => {
+      const preferences = [
+        { id: 'p1', userId: 'user-id', type: 'ticket_assigned', emailEnabled: true, createdAt: new Date(), updatedAt: new Date() },
+        { id: 'p2', userId: 'user-id', type: 'ticket_assigned', emailEnabled: false, createdAt: new Date(), updatedAt: new Date() },
+      ];
+      preferenceRepo.findByUser = jest.fn().mockResolvedValue(preferences);
+
+      const result = await service.getPreferences('user-id');
+
+      expect(preferenceRepo.findByUser).toHaveBeenCalledWith('user-id');
+      expect(result).toHaveLength(2);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Update Preference
+  // ------------------------------------------------------------------
+  describe('updatePreference', () => {
+    it('should update notification preference', async () => {
+      const preference = {
+        id: 'p1',
+        userId: 'user-id',
+        type: 'ticket_assigned',
+        emailEnabled: true,
+        inAppEnabled: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      preferenceRepo.findByUserAndType = jest.fn().mockResolvedValue(preference);
+      preferenceRepo.save = jest.fn().mockResolvedValue(preference);
+
+      const result = await service.updatePreference('user-id', 'ticket_assigned', {
+        emailEnabled: false,
+      } as any);
+
+      expect(preferenceRepo.save).toHaveBeenCalled();
+      expect(result.emailEnabled).toBe(false);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Create Webhook Endpoint
+  // ------------------------------------------------------------------
+  describe('createWebhookEndpoint', () => {
+    it('should create a webhook endpoint', async () => {
+      const dto = {
+        name: 'Webhook 1',
+        url: 'https://example.com/webhook',
+        events: ['ticket_assigned'],
+        tenantId: 'tenant-id',
+      } as any;
+      const saved = { id: 'w1', ...dto, createdAt: new Date(), updatedAt: new Date() };
+      webhookRepo.create = jest.fn().mockReturnValue(saved);
+      webhookRepo.save = jest.fn().mockResolvedValue(saved);
+
+      const result = await service.createWebhookEndpoint(dto, 'tenant-id');
+
+      expect(webhookRepo.create).toHaveBeenCalledWith({
+        ...dto,
+        tenantId: 'tenant-id',
+      });
+      expect(result.id).toBe('w1');
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Get Webhook Endpoints
+  // ------------------------------------------------------------------
+  describe('getWebhookEndpoints', () => {
+    it('should return webhook endpoints for a tenant', async () => {
+      const endpoints = [
+        { id: 'w1', name: 'Webhook 1', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date() },
+        { id: 'w2', name: 'Webhook 2', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date() },
+      ];
+      webhookRepo.findByTenant = jest.fn().mockResolvedValue(endpoints);
+
+      const result = await service.getWebhookEndpoints('tenant-id');
+
+      expect(webhookRepo.findByTenant).toHaveBeenCalledWith('tenant-id');
+      expect(result).toHaveLength(2);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Delete Webhook Endpoint
+  // ------------------------------------------------------------------
+  describe('deleteWebhookEndpoint', () => {
+    it('should delete a webhook endpoint', async () => {
+      webhookRepo.delete = jest.fn().mockResolvedValue({ affected: 1 });
+
+      const result = await service.deleteWebhookEndpoint('w1', 'tenant-id');
+
+      expect(webhookRepo.delete).toHaveBeenCalledWith({ id: 'w1', tenantId: 'tenant-id' });
+      expect(result.success).toBe(true);
+    });
+
+    it('should throw NotFoundException when endpoint not found', async () => {
+      webhookRepo.delete = jest.fn().mockResolvedValue({ affected: 0 });
+
+      await expect(
+        service.deleteWebhookEndpoint('missing-id', 'tenant-id'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });
