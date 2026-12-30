@@ -45,7 +45,7 @@ interface MfaChallenge {
 }
 
 // In-memory MFA challenge store (production: use Redis with TTL)
-const mfaChallenges = new Map<string, MfaChallenge>();
+export const mfaChallenges = new Map<string, MfaChallenge>();
 
 @Injectable()
 export class AuthService {

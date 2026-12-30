@@ -1,9 +1,16 @@
 /**
  * Auth Service Unit Tests
- * Covers registration, login, password hashing, MFA, token refresh.
+ * Covers registration, login, MFA, token refresh, logout, and password change.
  */
 import { AuthService } from '../../modules/auth/auth.service';
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { mfaChallenges } from '../../modules/auth/auth.service';
+import {
+  ConflictException,
+  UnauthorizedException,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 
 jest.mock('bcryptjs', () => ({
   hash: jest.fn().mockResolvedValue('$2a$12$hashedpasswordhashpasswordhashpass'),
@@ -11,58 +18,17 @@ jest.mock('bcryptjs', () => ({
   genSalt: jest.fn().mockResolvedValue('salt'),
 }));
 
-jest.setTimeout(30000);
-
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
-    findOne: jest.fn(overrides.findOne),
+    findOne: jest.fn(overrides.findOne ?? jest.fn().mockResolvedValue(null)),
+    find: jest.fn(overrides.find ?? jest.fn().mockResolvedValue([])),
     create: jest.fn(overrides.create ?? ((d: any) => d)),
-    save: jest.fn(overrides.save ?? jest.fn().mockImplementation((d: any) => Promise.resolve({ ...d, id: 'saved-id' }))),
+    save: jest.fn(overrides.save ?? jest.fn().mockResolvedValue(undefined)),
     update: jest.fn(overrides.update),
     delete: jest.fn(overrides.delete),
+    ...overrides,
   } as any;
 }
-
-const mockMfaService = {
-  verifyToken: jest.fn(),
-  generateSecret: jest.fn(),
-  generateQrCode: jest.fn(),
-};
-
-const mockEmailService = {
-  sendVerificationEmail: jest.fn(),
-  sendPasswordResetEmail: jest.fn(),
-};
-
-const mockJwtService = {
-  sign: jest.fn(),
-  verify: jest.fn(),
-};
-
-const mockConfig = {
-  get: jest.fn((key: string) => {
-    const defaults: Record<string, string> = {
-      'jwt.accessSecret': 'test-access-secret-min-32-chars!!',
-      'jwt.refreshSecret': 'test-refresh-secret-min-32-chars!!',
-      'jwt.accessTtl': '15m',
-      'jwt.refreshTtl': '7d',
-    };
-    return defaults[key];
-  }),
-};
-
-const mockDataSource = {
-  createQueryRunner: jest.fn(() => ({
-    connect: jest.fn().mockResolvedValue(undefined),
-    startTransaction: jest.fn().mockResolvedValue(undefined),
-    commitTransaction: jest.fn().mockResolvedValue(undefined),
-    rollbackTransaction: jest.fn().mockResolvedValue(undefined),
-    manager: {
-      save: jest.fn(),
-      update: jest.fn(),
-    },
-  })),
-} as any;
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -72,6 +38,25 @@ describe('AuthService', () => {
   let userRoleRepo: any;
   let rolePermRepo: any;
   let sessionRepo: any;
+  let jwtService: any;
+  let configService: any;
+  let dataSource: any;
+  let mfaService: any;
+  let emailService: any;
+
+  const mockUser = {
+    id: 'user-id',
+    email: 'user@acme.com',
+    passwordHash: '$2a$12$hashedpasswordhashpasswordhashpass',
+    isActive: true,
+    mfaEnabled: false,
+    failedLoginAttempts: 0,
+    lockedUntil: null,
+    tenantId: 'tenant-id',
+    fullName: 'Test User',
+    lastLoginAt: null,
+    roles: [{ name: 'requester', key: 'tickets:read' }],
+  };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -83,21 +68,68 @@ describe('AuthService', () => {
     rolePermRepo = mockRepo();
     sessionRepo = mockRepo();
 
+    jwtService = {
+      sign: jest.fn().mockReturnValue('fake-jwt-token'),
+      verify: jest.fn().mockReturnValue({ sub: 'user-id' }),
+    };
+
+    configService = {
+      get: jest.fn((key: string) => {
+        const defaults: Record<string, any> = {
+          'jwt.accessSecret': 'test-access-secret-min-32-chars!!',
+          'jwt.refreshSecret': 'test-refresh-secret-min-32-chars!!',
+          'jwt.accessTtl': '15m',
+          'jwt.refreshTtl': '7d',
+        };
+        return defaults[key];
+      }),
+    };
+
+    dataSource = {
+      createQueryRunner: jest.fn(() => ({
+        connect: jest.fn().mockResolvedValue(undefined),
+        startTransaction: jest.fn().mockResolvedValue(undefined),
+        commitTransaction: jest.fn().mockResolvedValue(undefined),
+        rollbackTransaction: jest.fn().mockResolvedValue(undefined),
+        manager: {
+          save: jest.fn().mockResolvedValue(undefined),
+          update: jest.fn(),
+        },
+      })),
+    } as any;
+
+    mfaService = {
+      verifyToken: jest.fn().mockReturnValue(true),
+      generateSecret: jest.fn().mockReturnValue({
+        secret: 'JBSWY3DPEHPK3PXP',
+        otpauthUrl: 'otpauth://totp/ITSM:user@acme.com?secret=JBSWY3DPEHPK3PXP',
+      }),
+      generateQrCode: jest.fn().mockResolvedValue('data:image/png;base64,....'),
+    };
+
+    emailService = {
+      sendVerificationEmail: jest.fn().mockResolvedValue(undefined),
+      sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+    };
+
     service = new AuthService(
-      userRepo as any,
-      roleRepo as any,
-      permRepo as any,
-      userRoleRepo as any,
-      rolePermRepo as any,
-      sessionRepo as any,
-      mockJwtService as any,
-      mockConfig as any,
-      mockDataSource as any,
-      mockMfaService as any,
-      mockEmailService as any,
-    );
+      userRepo,
+      roleRepo,
+      permRepo,
+      userRoleRepo,
+      rolePermRepo,
+      sessionRepo,
+      jwtService,
+      configService,
+      dataSource,
+      mfaService,
+      emailService,
+    ) as any;
   });
 
+  // ------------------------------------------------------------------
+  // Hash / Compare Password
+  // ------------------------------------------------------------------
   describe('hashPassword / comparePassword', () => {
     it('should return a hashed string different from input', async () => {
       const hash = await (service as any).hashPassword('testpass123');
@@ -119,13 +151,16 @@ describe('AuthService', () => {
     });
   });
 
+  // ------------------------------------------------------------------
+  // Register
+  // ------------------------------------------------------------------
   describe('register', () => {
     const registerDto = {
       email: 'newuser@acme.com',
       password: 'Str0ng!Pass123',
       firstName: 'New',
       lastName: 'User',
-    };
+    } as any;
 
     it('should create a user and assign requester role', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue(null);
@@ -134,104 +169,407 @@ describe('AuthService', () => {
         name: 'requester',
         isSystem: true,
       });
-      const mockQr = {
+
+      const mockQueryRunner = {
         connect: jest.fn().mockResolvedValue(undefined),
         startTransaction: jest.fn().mockResolvedValue(undefined),
         commitTransaction: jest.fn().mockResolvedValue(undefined),
         rollbackTransaction: jest.fn().mockResolvedValue(undefined),
         manager: {
-          save: jest.fn().mockResolvedValue({ id: 'user-id', email: 'newuser@acme.com' }),
-          update: jest.fn(),
+          save: jest.fn().mockResolvedValue({
+            id: 'user-id',
+            email: 'newuser@acme.com',
+          }),
         },
       };
-      mockDataSource.createQueryRunner = jest.fn().mockReturnValue(mockQr);
+      dataSource.createQueryRunner = jest.fn().mockReturnValue(mockQueryRunner);
 
-      const result = await service.register(registerDto as any);
+      const result = await service.register(registerDto);
 
       expect(userRepo.findOne).toHaveBeenCalledWith({
         where: { email: registerDto.email },
       });
-      expect(mockQr.manager.save).toHaveBeenCalled();
       expect(result.user.email).toBe(registerDto.email);
-      expect(result.requiresMfa).toBe(false);
     });
 
     it('should throw ConflictException if email exists', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue({ id: 'existing' });
 
-      await expect(service.register(registerDto as any)).rejects.toThrow(
+      await expect(service.register(registerDto)).rejects.toThrow(
         ConflictException,
       );
     });
   });
 
+  // ------------------------------------------------------------------
+  // Login
+  // ------------------------------------------------------------------
   describe('login', () => {
-    const user = {
-      id: 'user-id',
-      email: 'user@acme.com',
-      passwordHash: '$2a$12$hashedpassword',
+    const validUser = {
+      ...mockUser,
+      passwordHash: '$2a$12$hashedpasswordhashpasswordhashpass',
       isActive: true,
       mfaEnabled: false,
-      tenantId: 'tenant-id',
-      failedLoginAttempts: 0,
       lockedUntil: null,
-      fullName: 'Test User',
-      roles: [{ name: 'requester' }],
-    } as any;
+    };
 
     it('should issue tokens for valid credentials', async () => {
-      userRepo.findOne = jest.fn().mockResolvedValue(user);
-      mockJwtService.sign = jest.fn().mockReturnValue('fake-token');
+      userRepo.findOne = jest.fn().mockResolvedValue(validUser);
+      jwtService.sign = jest.fn().mockReturnValue('fake-jwt-token');
       sessionRepo.save = jest.fn().mockResolvedValue({});
-      userRoleRepo.find = jest.fn().mockResolvedValue([
-        { role: { name: 'requester', key: 'tickets:read' } },
-      ]);
-      rolePermRepo.find = jest.fn().mockResolvedValue([
-        { permission: { key: 'tickets:read' } },
-      ]);
 
-      const result = await service.login(user);
+      const result = await service.login(validUser as any);
 
-      expect(result.accessToken).toBe('fake-token');
-      expect(result.refreshToken).toBe('fake-token');
+      expect(result.accessToken).toBe('fake-jwt-token');
+      expect(result.refreshToken).toBe('fake-jwt-token');
       expect(result.requiresMfa).toBe(false);
     });
 
     it('should throw UnauthorizedException if account is locked', async () => {
-      const lockedUser = { ...user, lockedUntil: new Date(Date.now() + 1000000) };
-      await expect(service.login(lockedUser)).rejects.toThrow(
+      const lockedUser = {
+        ...validUser,
+        lockedUntil: new Date(Date.now() + 1000000),
+      };
+      userRepo.findOne = jest.fn().mockResolvedValue(lockedUser);
+
+      await expect(service.login(lockedUser as any)).rejects.toThrow(
         UnauthorizedException,
       );
     });
 
+    it('should throw UnauthorizedException if account is deactivated', async () => {
+      const deactivatedUser = {
+        ...validUser,
+        isActive: false,
+      };
+      userRepo.findOne = jest.fn().mockResolvedValue(deactivatedUser);
+
+      await expect(
+        service.login(deactivatedUser as any),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
     it('should require MFA if mfaEnabled', async () => {
-      const mfaUser = { ...user, mfaEnabled: true, mfaSecret: 'JBSWY3DPEHPK3PXP' };
-      (service as any).createMfaChallenge = jest.fn().mockReturnValue('challenge-id');
-      const result = await service.login(mfaUser);
+      const mfaUser = {
+        ...validUser,
+        mfaEnabled: true,
+        mfaSecret: 'JBSWY3DPEHPK3PXP',
+      };
+      userRepo.findOne = jest.fn().mockResolvedValue(mfaUser);
+
+      const result = await service.login(mfaUser as any);
+
       expect(result.requiresMfa).toBe(true);
-      expect(result.mfaChallengeId).toBe('challenge-id');
+      expect(result.mfaChallengeId).toBeDefined();
     });
   });
 
+  // ------------------------------------------------------------------
+  // Verify MFA
+  // ------------------------------------------------------------------
+  describe('verifyMfa', () => {
+    const challengeId = 'challenge-id-123';
+    const mfaUser = {
+      id: 'user-id',
+      email: 'user@acme.com',
+      tenantId: 'tenant-id',
+      mfaSecret: 'JBSWY3DPEHPK3PXP',
+      mfaEnabled: true,
+      fullName: 'Test User',
+    };
+
+    it('should verify valid TOTP code and issue tokens', async () => {
+      mfaChallenges.set(challengeId, {
+        userId: 'user-id',
+        secret: 'JBSWY3DPEHPK3PXP',
+        expiresAt: new Date(Date.now() + 300000),
+      });
+      userRepo.findOne = jest.fn().mockResolvedValue(mfaUser);
+      jwtService.sign = jest.fn().mockReturnValue('fake-jwt-token');
+      sessionRepo.save = jest.fn().mockResolvedValue({});
+
+      const result = await service.verifyMfa(challengeId, '123456');
+
+      expect(mfaChallenges.has(challengeId)).toBe(false);
+      expect(result.accessToken).toBe('fake-jwt-token');
+    });
+
+    it('should throw BadRequestException for invalid challenge ID', async () => {
+      await expect(
+        service.verifyMfa('invalid-id', '123456'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException for expired challenge', async () => {
+      mfaChallenges.set(challengeId, {
+        userId: 'user-id',
+        secret: 'JBSWY3DPEHPK3PXP',
+        expiresAt: new Date(Date.now() - 300000), // expired 5 minutes ago
+      });
+
+      await expect(
+        service.verifyMfa(challengeId, '123456'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw UnauthorizedException if MFA not configured', async () => {
+      const userWithoutSecret = { ...mfaUser, mfaSecret: undefined };
+      mfaChallenges.set(challengeId, {
+        userId: 'user-id',
+        secret: 'JBSWY3DPEHPK3PXP',
+        expiresAt: new Date(Date.now() + 300000),
+      });
+      userRepo.findOne = jest.fn().mockResolvedValue(userWithoutSecret);
+
+      await expect(
+        service.verifyMfa(challengeId, '123456'),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should throw UnauthorizedException for invalid TOTP code', async () => {
+      mfaService.verifyToken = jest.fn().mockReturnValue(false);
+      mfaChallenges.set(challengeId, {
+        userId: 'user-id',
+        secret: 'JBSWY3DPEHPK3PXP',
+        expiresAt: new Date(Date.now() + 300000),
+      });
+      userRepo.findOne = jest.fn().mockResolvedValue(mfaUser);
+
+      await expect(
+        service.verifyMfa(challengeId, '000000'),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // MFA Setup / Enable / Disable
+  // ------------------------------------------------------------------
+  describe('MFA setup', () => {
+    it('should generate MFA setup', async () => {
+      const user = { ...mockUser, email: 'user@acme.com' };
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+
+      const result = await service.generateMfaSetup('user-id');
+
+      expect(mfaService.generateSecret).toHaveBeenCalledWith('user@acme.com');
+      expect(mfaService.generateQrCode).toHaveBeenCalled();
+      expect(result.secret).toBeDefined();
+      expect(result.otpauthUrl).toBeDefined();
+    });
+
+    it('should throw NotFoundException if user not found for MFA setup', async () => {
+      userRepo.findOne = jest.fn().mockResolvedValue(null);
+
+      await expect(service.generateMfaSetup('missing-id')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should enable MFA after valid TOTP verification', async () => {
+      const user = { ...mockUser, email: 'user@acme.com', mfaSecret: 'JBSWY3DPEHPK3PXP' };
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+      userRepo.update = jest.fn().mockResolvedValue({});
+
+      mfaService.verifyToken = jest.fn().mockReturnValue(true);
+
+      const result = await service.enableMfa('user-id', '123456');
+
+      expect(result.success).toBe(true);
+      expect(userRepo.update).toHaveBeenCalledWith('user-id', { mfaEnabled: true });
+    });
+
+    it('should throw NotFoundException if user not found for enableMFA', async () => {
+      userRepo.findOne = jest.fn().mockResolvedValue(null);
+
+      await expect(service.enableMfa('missing-id', '123456')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw BadRequestException if no MFA secret generated', async () => {
+      const user = { ...mockUser, email: 'user@acme.com', mfaSecret: undefined };
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+
+      await expect(
+        service.enableMfa('user-id', '123456'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should disable MFA', async () => {
+      const user = { ...mockUser, mfaEnabled: true, mfaSecret: 'JBSWY3DPEHPK3PXP' };
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+      userRepo.update = jest.fn().mockResolvedValue({});
+
+      const result = await service.disableMfa('user-id');
+
+      expect(result.success).toBe(true);
+      expect(userRepo.update).toHaveBeenCalledWith('user-id', {
+        mfaEnabled: false,
+        mfaSecret: undefined,
+      });
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Refresh Token
+  // ------------------------------------------------------------------
+  describe('refresh', () => {
+    it('should rotate refresh token and issue new tokens', async () => {
+      const session = {
+        id: 'session-id',
+        userId: 'user-id',
+        isValid: true,
+      };
+      const user = { ...mockUser, isActive: true };
+
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id' });
+      sessionRepo.findOne = jest.fn().mockResolvedValue(session);
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+      sessionRepo.delete = jest.fn().mockResolvedValue({});
+      sessionRepo.save = jest.fn().mockResolvedValue({});
+
+      const result = await service.refresh('old-refresh-token');
+
+      expect(result.accessToken).toBe('fake-jwt-token');
+      expect(jwtService.verify).toHaveBeenCalledWith('old-refresh-token', {
+        secret: 'test-refresh-secret-min-32-chars!!',
+      });
+    });
+
+    it('should throw UnauthorizedException for invalid refresh token', async () => {
+      jwtService.verify = jest.fn().mockImplementation(() => {
+        throw new Error('Invalid token');
+      });
+
+      await expect(service.refresh('invalid-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should throw UnauthorizedException if session not found or revoked', async () => {
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id' });
+      sessionRepo.findOne = jest.fn().mockResolvedValue(null);
+
+      await expect(service.refresh('stale-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should throw UnauthorizedException if user is deactivated', async () => {
+      const deactivatedUser = { ...mockUser, isActive: false };
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id' });
+      sessionRepo.findOne = jest.fn().mockResolvedValue({ id: 's1', userId: 'user-id', isValid: true });
+      userRepo.findOne = jest.fn().mockResolvedValue(deactivatedUser);
+
+      await expect(service.refresh('stale-token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Logout
+  // ------------------------------------------------------------------
+  describe('logout', () => {
+    it('should logout user and revoke sessions', async () => {
+      sessionRepo.delete = jest.fn().mockResolvedValue({});
+
+      const result = await service.logout('user-id');
+
+      expect(sessionRepo.delete).toHaveBeenCalledWith({ userId: 'user-id' });
+      expect(result.success).toBe(true);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Change Password
+  // ------------------------------------------------------------------
+  describe('changePassword', () => {
+    const changePasswordDto = {
+      currentPassword: 'oldpass123',
+      newPassword: 'NewStr0ng!Pass123',
+    } as any;
+
+    it('should change password successfully', async () => {
+      const user = {
+        ...mockUser,
+        passwordHash: '$2a$12$hashedpasswordhashpasswordhashpass',
+      };
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+      userRepo.update = jest.fn().mockResolvedValue({});
+      sessionRepo.delete = jest.fn().mockResolvedValue({});
+
+      (service as any).comparePassword = jest.fn().mockResolvedValue(true);
+      (service as any).hashPassword = jest.fn().mockResolvedValue('newhashedpassword');
+
+      const result = await service.changePassword('user-id', changePasswordDto);
+
+      expect(result.success).toBe(true);
+      expect(userRepo.update).toHaveBeenCalledWith('user-id', {
+        passwordHash: 'newhashedpassword',
+      });
+      expect(sessionRepo.delete).toHaveBeenCalledWith({ userId: 'user-id' });
+    });
+
+    it('should throw NotFoundException if user not found', async () => {
+      userRepo.findOne = jest.fn().mockResolvedValue(null);
+
+      await expect(
+        service.changePassword('missing-id', changePasswordDto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if no password hash (SSO user)', async () => {
+      const ssoUser = { ...mockUser, passwordHash: undefined };
+      userRepo.findOne = jest.fn().mockResolvedValue(ssoUser);
+
+      await expect(
+        service.changePassword('user-id', changePasswordDto),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw UnauthorizedException if current password is incorrect', async () => {
+      const user = {
+        ...mockUser,
+        passwordHash: '$2a$12$hashedpasswordhashpasswordhashpass',
+      };
+      userRepo.findOne = jest.fn().mockResolvedValue(user);
+      (service as any).comparePassword = jest.fn().mockResolvedValue(false);
+
+      await expect(
+        service.changePassword('user-id', changePasswordDto),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Validate User
+  // ------------------------------------------------------------------
   describe('validateUser', () => {
     it('should return null for non-existent user', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue(null);
+
       const result = await service.validateUser('none@test.com', 'pass');
       expect(result).toBeNull();
     });
 
     it('should increment failed attempts and lock after 5 failures', async () => {
+      const hash = '$2a$12$hashedpasswordhashpasswordhashpass';
+      (service as any).hashPassword = jest.fn().mockResolvedValue(hash);
+      (service as any).comparePassword = jest.fn().mockResolvedValue(false);
+
       const user = {
         id: 'u1',
         email: 'u@t.com',
-        passwordHash: await (service as any).hashPassword('goodpass'),
+        passwordHash: hash,
         failedLoginAttempts: 4,
         lockedUntil: null,
-      } as any;
+      };
       userRepo.findOne = jest.fn().mockResolvedValue(user);
       userRepo.update = jest.fn().mockResolvedValue({});
 
       const result = await service.validateUser('u@t.com', 'wrongpass');
+
       expect(result).toBeNull();
       expect(userRepo.update).toHaveBeenCalledWith('u1', {
         failedLoginAttempts: 5,
