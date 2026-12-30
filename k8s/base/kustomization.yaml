@@ -24,21 +24,10 @@ configMapGenerator:
 secretGenerator:
   - name: itsm-api-secrets
     literals:
-      - DATABASE_HOST=${DATABASE_HOST}
-      - DATABASE_PORT=${DATABASE_PORT}
-      - DATABASE_USER=${DATABASE_USER}
-      - DATABASE_PASSWORD=${DATABASE_PASSWORD}
-      - DATABASE_NAME=${DATABASE_NAME}
-      - DATABASE_SSL=${DATABASE_SSL}
-      - REDIS_URL=${REDIS_URL}
-      - RABBITMQ_URL=${RABBITMQ_URL}
-      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - AI_SERVICE_URL=http://itsm-ai:8000
-      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN}
   - name: itsm-ai-secrets
     literals:
-      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN}
+      - AI_SERVICE_TOKEN=REPLACE_ME
 
 generatorOptions:
   disableNameSuffixHash: true
