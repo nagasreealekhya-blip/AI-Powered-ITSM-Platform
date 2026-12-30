@@ -3,7 +3,42 @@
 All notable changes to the AI-Powered ITSM Platform are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0).
+
+## [Unreleased] — Production Readiness Remediation
+
+### Added
+- PostgreSQL Row-Level Security migration: `ENABLE` + `FORCE RLS` on all tenant-owned tables, `app_runtime` NOBYPASSRLS role, policies keyed on `app.current_tenant_id`
+- Transactional outbox pattern: `outbox_events` table, `OutboxService.saveEventInTransaction()`, `OutboxPublisher` background job with retry/max-attempts
+- Audit log redaction utility: recursively redacts passwords/tokens/TOTP from `audit_logs.metadata`
+- MFA enforcement guard: `MfaRequiredGuard` as global `APP_GUARD` for admin/manager roles
+- ClamAV virus scan integration: `clamscan` CLI + `clamd` daemon (instream protocol), fail-closed config
+- Production Docker Compose: `docker-compose.prod.yml` with pinned image digests, required secrets (no defaults), healthchecks, `restart: unless-stopped`
+- AI evaluation script: `apps/ai/scripts/run_evaluation.py` + committed evaluation report in `apps/ai/data/eval/`
+- Frontend return URL preservation on 401 redirect to /login
+
+### Changed
+- `audit-report.md`: Rewritten to reflect verified evidence (score 2.5/10, NOT PRODUCTION-READY)
+- `accepted-risks.md`: Updated with current dependency vulnerability status (14 high API prod vulns documented)
+- `apps/ai/app/api/v1/endpoints/kb_generation.py`: Pydantic `max_items` -> `max_length` (v2 compatibility)
+- `apps/web/src/lib/api.ts`: Save `return_url` to localStorage on 401 redirect
+- `apps/web/src/pages/auth/Login.tsx`: Read `return_url` after login, fall back to `/dashboard`
+
+### Fixed
+- Rate limiting: Registered `ThrottlerGuard` as global `APP_GUARD` (was configured but never enforced)
+- CRLF lint noise: Added `.gitattributes` enforcing LF line endings
+- Dependency vulnerabilities: Added `overrides` for transitive deps; bumped `minio`, `nodemailer`, `zod`, `query-string`
+- Web build: Fixed 5 TypeScript errors in changes/kb/notifications pages
+- Dockerfiles: Fixed AI `--gecos`/copy/PATH; web Node 22 + nginx user; API healthcheck `/api/v1/health/*`
+- CI security jobs: Removed `continue-on-error` from npm audit + Snyk; added `pip-audit`
+- IDOR gaps: Added `tenantId` predicates to changes approvals and problems incident-link queries
+- Entity `tenant_id` columns: Added to `ChangeApproval` and `ProblemIncidentLink` entities
+
+### Removed
+- Removed false claims: `real_data_training.py`, `drift_detection.py`, `bias_audit.py` do not exist
+- Removed "10/10 Quality Target" claims from release notes
+- Removed "Testing & QA (10/10 Coverage)" claim — coverage not measured
+- Removed "Security scan report (0 vulnerabilities)" claim — contradicted by `npm audit`
 
 ## [1.0.0] - 2026-12-28 — Production Ready (10/10 Quality Target)
 
@@ -58,19 +93,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **Auth & RBAC**: Registration, login, JWT + refresh token rotation, MFA (TOTP), roles/permissions, session management, audit logging
-- **Incident Management**: Ticket CRUD, status lifecycle (new→assigned→in_progress→pending_user→resolved→closed→reopened), categories, priorities, SLA clock, comments (public/internal), attachments (MinIO), immutable audit trail, AI triage suggestions with human-in-the-loop
-- **AI Service**: FastAPI microservice with sentence-transformers + sklearn triage (category, priority, assignee), confidence scoring, model registry, training service, evaluation harness, circuit breaker fallback
-- **Problem Management**: Problem records, RCA, known errors, incident→problem linking, known error conversion
-- **Change Management**: Change requests, approval workflow, CAB, change calendar, post-implementation review
-- **Service Catalog**: Service offerings, dynamic form schemas, service requests, approval routing, fulfillment
-- **SLA Management**: SLA policies, breach detection, escalation, pause/resume, metrics dashboard
-- **Knowledge Base**: Articles, categories, full-text search, feedback, AI-assisted article generation from resolved tickets
-- **Analytics**: Executive dashboard, agent performance, SLA compliance, ticket trends, custom reports with CSV export
-- **Notifications**: In-app + email + webhook, preferences, weekly digest
-- **Database**: PostgreSQL 15 with TypeORM, multi-tenant RLS, soft deletes, JSONB for flexible data, versioned migrations
-- **Frontend**: React + TypeScript + Vite + Tailwind, responsive design, Lucide icons, TanStack Query, React Hook Form
-- **Infrastructure**: Docker multi-stage (non-root), docker-compose, Kubernetes base + overlays, nginx reverse proxy with security headers
-- **Observability**: Prometheus, Grafana, Loki, Jaeger, health endpoints, structured logging
-- **CI/CD**: GitHub Actions (lint → test → build → security scan → gate)
-- **Documentation**: Architecture (ADRs 001-010), database design, API contracts, AI architecture, security, testing strategy, deployment guide, user guide, admin guide, demo script
-- **Quality Scorecard**: 8-category independent audit framework targeting 10/10
