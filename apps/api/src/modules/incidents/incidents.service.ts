@@ -29,6 +29,7 @@ import { PaginatedIncidentResponseDto } from './dto/paginated-incident-response.
 import { AiClientService, AITriageResult } from '../ai-client/ai-client.service';
 import { User } from '../auth/entities/user.entity';
 import { EventService } from '../events/event.service';
+import { OutboxService } from '../events/services/outbox.service';
 import { AttachmentsService } from '../attachments/attachments.service';
 import { hasPermission, hasRole } from '../../common/utils/user-context';
 
@@ -60,6 +61,7 @@ export class IncidentsService {
     private readonly aiClient: AiClientService,
     private readonly dataSource: DataSource,
     private readonly eventService: EventService,
+    private readonly outboxService: OutboxService,
     private readonly attachmentsService: AttachmentsService
   ) {}
 
@@ -127,25 +129,12 @@ export class IncidentsService {
         requester.id
       );
 
-      await queryRunner.commitTransaction();
-
-      this.logger.log(`Ticket created: ${savedTicket.ticketNumber} by ${requester.email}`);
-
-      // Trigger AI triage asynchronously (fire and forget)
-      this.aiClient
-        .triage(savedTicket.id, dto.title, dto.description, requester.tenantId)
-        .then((result: AITriageResult) => {
-          this.applyAiSuggestions(savedTicket.id, requester.tenantId, result).catch((err) =>
-            this.logger.error(`AI triage apply failed: ${err.message}`)
-          );
-        })
-        .catch((err) => {
-          this.logger.warn(`AI triage call failed: ${err.message}`);
-        });
-
-      // Publish ticket created event for async consumers (AI, notifications, SLA)
-      this.eventService
-        .publishTicketCreated({
+      // Save ticket created event to outbox (same transaction as ticket)
+      await this.outboxService.saveEventInTransaction(queryRunner, {
+        aggregateType: 'Ticket',
+        aggregateId: savedTicket.id,
+        eventType: 'ticket.created',
+        payload: {
           ticketId: savedTicket.id,
           ticketNumber: savedTicket.ticketNumber,
           title: savedTicket.title,
@@ -158,9 +147,27 @@ export class IncidentsService {
           slaDueAt: savedTicket.slaDueAt?.toISOString() ?? '',
           createdAt: savedTicket.createdAt.toISOString(),
           source: savedTicket.source,
-        })
-        .catch((err: Error) => this.logger.warn(`Event publish failed: ${err.message}`));
+        },
+        tenantId: savedTicket.tenantId,
+      });
 
+      await queryRunner.commitTransaction();
+
+      await queryRunner.commitTransaction();
+
+      // Trigger AI triage asynchronously (fire and forget, outside transaction)
+      this.aiClient
+        .triage(savedTicket.id, dto.title, dto.description, requester.tenantId)
+        .then((result: AITriageResult) => {
+          this.applyAiSuggestions(savedTicket.id, requester.tenantId, result).catch((err) =>
+            this.logger.error(`AI triage apply failed: ${err.message}`)
+          );
+        })
+        .catch((err) => {
+          this.logger.warn(`AI triage call failed: ${err.message}`);
+        });
+
+      this.logger.log(`Ticket created: ${savedTicket.ticketNumber} by ${requester.email}`);
       return this.mapToResponse(savedTicket);
     } catch (error) {
       await queryRunner.rollbackTransaction();

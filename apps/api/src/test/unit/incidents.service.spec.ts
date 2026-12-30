@@ -94,6 +94,7 @@ describe('IncidentsService', () => {
   let dataSource: any;
   let eventService: any;
   let attachmentsService: any;
+  let outboxService: any;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -144,6 +145,10 @@ describe('IncidentsService', () => {
       scanForViruses: jest.fn().mockResolvedValue('clean'),
     };
 
+    outboxService = {
+      saveEventInTransaction: jest.fn().mockResolvedValue(undefined),
+    };
+
     service = new IncidentsService(
       ticketRepo,
       priorityRepo,
@@ -155,6 +160,7 @@ describe('IncidentsService', () => {
       aiClient,
       dataSource,
       eventService,
+      outboxService,
       attachmentsService
     ) as any;
   });
@@ -216,7 +222,7 @@ describe('IncidentsService', () => {
       expect(ticketRepo.generateTicketNumber).toHaveBeenCalledWith('tenant-id');
       expect(result.ticketNumber).toBe('INC-1001');
       expect(aiClient.triage).toHaveBeenCalled();
-      expect(eventService.publishTicketCreated).toHaveBeenCalled();
+      expect(outboxService.saveEventInTransaction).toHaveBeenCalled();
     });
 
     it('should use specified priority and category', async () => {
