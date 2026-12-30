@@ -92,7 +92,7 @@ class KBGenerationService:
                 )
                 if draft:
                     drafts.append(draft)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — batch draft degrades per-ticket
                 logger.warning(
                     f"Failed to generate KB draft for ticket {ticket.get('id')}: {exc}"
                 )

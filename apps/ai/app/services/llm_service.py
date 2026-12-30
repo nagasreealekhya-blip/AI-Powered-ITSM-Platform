@@ -124,7 +124,7 @@ class LLMService:
             data = resp.json()
             return data["choices"][0]["message"]["content"].strip()
 
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — LLM call degrades gracefully
             logger.warning(f"LLM chat failed: {exc}")
             return None
 

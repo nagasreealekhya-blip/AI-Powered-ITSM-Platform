@@ -133,8 +133,8 @@ async def chatbot(request: ChatbotMessage):
             conversationId=conversation_id,
         )
 
-    except Exception as exc:
-        logger.exception(f"Chatbot error: {exc}")
+    except Exception:
+        logger.exception("Chatbot error")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Chatbot service temporarily unavailable",
@@ -172,6 +172,6 @@ async def _search_kb(tenant_id: str, query: str) -> list[KBMatch]:
                 )
                 for a in articles[:5]
             ]
-    except Exception as exc:
-        logger.warning(f"KB search failed: {exc}")
+    except Exception:  # noqa: BLE001 — KB search degrades gracefully
+        logger.warning("KB search failed")
         return []
