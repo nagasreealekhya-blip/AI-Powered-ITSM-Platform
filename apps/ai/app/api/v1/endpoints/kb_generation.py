@@ -45,7 +45,7 @@ class KBArticleDraft(BaseModel):
 
 
 class GenerateRequest(BaseModel):
-    tickets: list[TicketInput] = Field(..., max_items=50)
+    tickets: list[TicketInput] = Field(..., max_length=50)
     existing_kb_context: str | None = Field(
         None, description="Related KB context to avoid duplication"
     )
