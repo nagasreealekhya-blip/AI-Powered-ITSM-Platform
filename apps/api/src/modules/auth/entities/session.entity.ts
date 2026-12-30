@@ -22,6 +22,12 @@ export class Session {
   @Column({ name: 'refresh_token_hash', type: 'varchar', length: 500 })
   refreshTokenHash: string;
 
+  @Column({ name: 'token_family_id', type: 'uuid', nullable: true })
+  tokenFamilyId: string | null;
+
+  @Column({ name: 'jti', type: 'varchar', length: 255, nullable: true })
+  jti: string | null;
+
   @Column({ name: 'user_agent', type: 'text', nullable: true })
   userAgent?: string;
 

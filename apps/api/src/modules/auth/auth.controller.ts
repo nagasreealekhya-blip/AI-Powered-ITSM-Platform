@@ -19,6 +19,7 @@ import {
 } from '@nestjs/common';
 import { Request as ExpressRequest, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -57,6 +58,7 @@ export class AuthController {
   // ------------------------------------------------------------------
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
+  @Throttle({ '*': { ttl: 60, limit: 3 } })
   @ApiOperation({ summary: 'Register a new user (requires email verification)' })
   @ApiBody({ type: RegisterDto })
   @ApiResponse({ status: 201, description: 'User registered', type: AuthResponseDto })
@@ -70,6 +72,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UseGuards(LocalAuthGuard)
+  @Throttle({ '*': { ttl: 60, limit: 5 } })
   @ApiOperation({ summary: 'Login with email + password (sets HttpOnly cookies)' })
   @ApiBody({ type: LoginDto })
   @ApiResponse({ status: 200, description: 'Tokens set as HttpOnly cookies or MFA challenge' })
@@ -133,6 +136,7 @@ export class AuthController {
 
   @Post('mfa/verify')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ '*': { ttl: 60, limit: 10 } })
   @ApiOperation({ summary: 'Verify TOTP MFA code and set HttpOnly cookies' })
   @ApiBody({ type: VerifyMfaDto })
   @ApiResponse({ status: 200, description: 'Tokens set as HttpOnly cookies' })
@@ -160,6 +164,7 @@ export class AuthController {
   // ------------------------------------------------------------------
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ '*': { ttl: 60, limit: 10 } })
   @ApiOperation({ summary: 'Refresh access token using refresh token cookie' })
   @ApiResponse({ status: 200, description: 'New access token set as HttpOnly cookie' })
   async refresh(
@@ -193,6 +198,7 @@ export class AuthController {
   // ------------------------------------------------------------------
   @Post('logout')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ '*': { ttl: 60, limit: 20 } })
   @ApiOperation({
     summary: 'Logout - clear HttpOnly cookies and revoke the session refresh token',
   })

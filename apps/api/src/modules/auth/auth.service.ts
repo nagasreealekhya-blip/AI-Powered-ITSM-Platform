@@ -12,7 +12,9 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { Throttle } from '@nestjs/throttler';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 import { EmailService } from '../notifications/email.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -36,7 +38,9 @@ interface JwtPayload {
   roles: string[];
   permissions: string[];
   tenantId: string;
-  type: 'access';
+  type: 'access' | 'refresh';
+  jti: string;
+  familyId: string;
 }
 
 interface MfaChallenge {
@@ -264,6 +268,33 @@ export class AuthService {
     }
     if (!matchedSession) {
       throw new UnauthorizedException('Session not found or revoked');
+    }
+
+    // JTI validation: the refresh token's jti must match the session's stored jti.
+    // If they differ, the token was already rotated (reuse detected).
+    if (matchedSession.jti && matchedSession.jti !== payload.jti) {
+      // Token reuse detected — revoke all sessions for this user
+      await this.sessionRepo.delete({ userId: payload.sub });
+      this.logger.warn(
+        `Token reuse detected for user ${payload.sub} — all sessions revoked`
+      );
+      throw new UnauthorizedException('Token reuse detected — sessions revoked');
+    }
+
+    // Family validation: the token's familyId must match the session's familyId.
+    // A mismatch means a token from a different login session is being used
+    // (possible cross-session token theft).
+    if (
+      matchedSession.tokenFamilyId &&
+      payload.familyId &&
+      matchedSession.tokenFamilyId !== payload.familyId
+    ) {
+      // Cross-family token usage — revoke all sessions for this user
+      await this.sessionRepo.delete({ userId: payload.sub });
+      this.logger.warn(
+        `Cross-family token usage detected for user ${payload.sub} — all sessions revoked`
+      );
+      throw new UnauthorizedException('Invalid token family — sessions revoked');
     }
 
     const user = await this.userRepo.findOne({
@@ -640,36 +671,55 @@ export class AuthService {
   private async issueTokensAndSession(user: User): Promise<AuthResponseDto> {
     const profile = await this.getProfile(user.id);
 
-    const payload: JwtPayload = {
+    const jti = randomUUID();
+    const familyId = randomUUID();
+
+    const accessPayload: JwtPayload = {
       sub: user.id,
       email: user.email,
       roles: profile.roles,
       permissions: profile.permissions,
       tenantId: user.tenantId,
       type: 'access',
+      jti,
+      familyId,
     };
 
-    const accessToken = this.jwtService.sign(payload, {
+    const refreshPayload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      roles: profile.roles,
+      permissions: profile.permissions,
+      tenantId: user.tenantId,
+      type: 'refresh',
+      jti: randomUUID(), // separate JTI for refresh token
+      familyId,
+    };
+
+    const accessToken = this.jwtService.sign(accessPayload, {
       secret: this.config.get('jwt.accessSecret'),
       expiresIn: this.config.get('jwt.accessTtl'),
       issuer: 'itsm-api',
+      jwtid: jti,
     });
 
-    const refreshToken = this.jwtService.sign(
-      { sub: user.id, email: user.email, type: 'refresh' },
-      {
-        secret: this.config.get('jwt.refreshSecret'),
-        expiresIn: this.config.get('jwt.refreshTtl'),
-        issuer: 'itsm-api',
-      }
-    );
+    const refreshToken = this.jwtService.sign(refreshPayload, {
+      secret: this.config.get('jwt.refreshSecret'),
+      expiresIn: this.config.get('jwt.refreshTtl'),
+      issuer: 'itsm-api',
+      jwtid: refreshPayload.jti,
+    });
 
-    // Store session
+    // Store session with token family tracking
     const refreshHash = await this.hashPassword(refreshToken);
     await this.sessionRepo.save({
       userId: user.id,
       refreshTokenHash: refreshHash,
-      expiresAt: new Date(Date.now() + this.parseTtl(this.config.get('jwt.refreshTtl') ?? '7d')),
+      tokenFamilyId: familyId,
+      jti: refreshPayload.jti,
+      expiresAt: new Date(
+        Date.now() + this.parseTtl(this.config.get('jwt.refreshTtl') ?? '7d')
+      ),
     });
 
     return {
