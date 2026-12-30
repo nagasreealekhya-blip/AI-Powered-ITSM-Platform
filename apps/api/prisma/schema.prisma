@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// ---------------------------------------------------------------------------
+// Users & Authentication
+// ---------------------------------------------------------------------------
+model User {
+  id            String      @id @default(uuid())
+  email         String      @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  role          String      @default("USER") // USER | ADMIN | SUPERADMIN
+  status        String      @default("ACTIVE") // ACTIVE | INACTIVE | SUSPENDED
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  // Incidents created by this user
+  createdIncidents Incident[]  @relation("CreatedBy", references: { id: "creatorId" })
+  // Incidents assigned to this user
+  assignedIncidents Incident[] @relation("AssignedTo", references: { assigneeId: "id" })
+
+  // CMDB assets owned by this user (optional)
+  ownedAssets CmdbAsset[] @relation("Owner")
+}
+
+// ---------------------------------------------------------------------------
+// Incidents (helpdesk tickets)
+// ---------------------------------------------------------------------------
+model Incident {
+  id            String      @id @default(uuid())
+  title         String
+  description   String?
+  severity      String      // P1 | P2 | P3 | P4 | P5
+  priority      String      // High | Medium | Low
+  status        String      // New | InProgress | Resolved | Closed
+  category      String?     // e.g. "Network", "Hardware", "Software", "Access"
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  resolvedAt    DateTime?   @null
+  closedAt      DateTime?   @null
+
+  // Relations
+  creatorId     String
+  creator       User        @relation("CreatedBy", references: { id: "creatorId" })
+
+  assigneeId    String?     // nullable – who is working on it
+  assignee      User?       @relation("AssignedTo", references: { id: "assigneeId" })
+
+  // One‑to‑many: incidents can have many category tags (future‑proof)
+  categoryTags  String[]    @default([])
+
+  // Audit fields (soft‑delete support)
+  deletedAt     DateTime?   @null
+}
+
+// ---------------------------------------------------------------------------
+// CMDB – Assets (hardware/software inventory)
+// ---------------------------------------------------------------------------
+model CmdbAsset {
+  id            String      @id @default(uuid())
+  name          String
+  type          String      // e.g. "Laptop", "Server", "Network Device", "Software"
+  manufacturer  String?
+  serialNumber  String?
+  status        String      // "Active" | "Retired" | "Decommissioned"
+  location      String?     // office, rack, etc.
+  purchaseDate  DateTime?
+  warrantyExpiry DateTime?   @null
+
+  ownerId       String?     // nullable – FK to User
+  owner         User?       @relation("Owner", references: { id: "ownerId" })
+
+  // Assets can be linked to incidents (e.g. the failing laptop)
+  relatedIncidents Incident[] @relation("RelatedAssets")
+
+  // Audit
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?   @null
+}
+
+// ---------------------------------------------------------------------------
+// CMDB – Configuration Items (CI)
+// ---------------------------------------------------------------------------
+model CmdbConfigurationItem {
+  id            String      @id @default(uuid())
+  assetId       String      // FK to the owning asset (optional)
+  asset         CmdbAsset?  @relation("CI", references: { id: "assetId" })
+  status        String      // "Planning" | "Deployed" | "Retired"
+  location      String?
+  environment   String?     // "Production", "Staging", "Development"
+  notes         String?
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?   @null
+}
+
+// ---------------------------------------------------------------------------
+// Relationships between CMDB items (parent‑child, dependency, etc.)
+// ---------------------------------------------------------------------------
+model CmdbRelationship {
+  id            String      @id @default(uuid())
+  sourceId      String      // could be Asset or CI id
+  sourceType    String      // "Asset" | "ConfigurationItem"
+  targetId      String      // could be Asset or CI id
+  targetType    String      // "Asset" | "ConfigurationItem"
+  kind          String      // "Contains", "DependsOn", "ConnectedTo"
+  description   String?
+
+  createdAt     DateTime    @default(now())
+
+  // Prevent duplicate reverse relationships (optional DB‑level check)
+  @@unique(sourceId, sourceType, targetId, targetType, kind)
+}
+
+// ---------------------------------------------------------------------------
+// AI Classification metadata (optional – store last classification result)
+// ---------------------------------------------------------------------------
+model AiClassification {
+  id            String      @id @default(uuid())
+  incidentId    String      // FK to incident (optional – ad‑hoc classification)
+  incident      Incident?   @relation("ClassifiedIncidents", references: { id: "incidentId" })
+
+  category      String      // e.g. "Network", "Hardware", "Software", "Access"
+  confidence    Float?
+  createdAt     DateTime    @default(now())
+
+  @@unique(incidentId) // one classification per incident at a time
+}
+
+// ---------------------------------------------------------------------------
+// AuditLog – who did what and when (for compliance / GDPR)
+// ---------------------------------------------------------------------------
+model AuditLog {
+  id            String      @id @default(uuid())
+  userId        String?     // null for system‑generated events
+  
+  action        String      // "CREATE_INCIDENT", "UPDATE_ASSET", "LOGIN", etc.
+  resourceType  String      // "Incident", "CmdbAsset", "User", …
+  resourceId    String?     // the affected record’s id
+  details       String?     // free‑form JSON string
+  ipAddress     String?     // client IP (optional)
+  userAgent     String?     // optional
+
+  createdAt     DateTime    @default(now())
+}
