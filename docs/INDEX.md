@@ -10,6 +10,8 @@
 **Top-level project documents:**
 
 - [Project README](../README.md) — overview, architecture, quick start and status
+- [Contributing](../CONTRIBUTING.md) — setup, conventions, tests and pull-request workflow
+- [Security Policy](../SECURITY.md) — private vulnerability reporting and security posture
 - [CHANGELOG](../CHANGELOG.md) — notable changes (Keep a Changelog)
 - [REMEDIATION](../REMEDIATION.md) — runbook to close the audit gaps (7.5 → 9.5+)
 - [LICENSE](../LICENSE) — MIT License
