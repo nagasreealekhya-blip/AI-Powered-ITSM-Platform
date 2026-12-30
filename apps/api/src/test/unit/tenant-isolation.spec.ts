@@ -47,7 +47,8 @@ describe('cross-tenant isolation (fail closed)', () => {
       { triage: jest.fn() } as any,
       {} as any,
       {} as any,
-      {} as any
+      {} as any, // outboxService
+      {} as any  // attachmentsService
     );
 
     beforeEach(() => ticketRepo.findOne.mockClear());
