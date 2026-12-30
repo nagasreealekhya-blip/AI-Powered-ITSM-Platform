@@ -6,6 +6,7 @@ import { AttachmentsService } from '../../modules/attachments/attachments.servic
 import { ConfigService } from '@nestjs/config';
 import { BadRequestException } from '@nestjs/common';
 import { Client as MinioClient } from 'minio';
+import { Readable } from 'stream';
 
 jest.mock('minio', () => ({
   Client: jest.fn(),
@@ -82,7 +83,7 @@ describe('AttachmentsService', () => {
     it('should upload a file and return upload result', async () => {
       await service.onModuleInit();
 
-      const stream = { pipe: jest.fn() } as any;
+      const stream = Readable.from([Buffer.from('hello world')]);
       const result = await service.uploadFile(
         stream,
         1024,
@@ -93,7 +94,7 @@ describe('AttachmentsService', () => {
       expect(mockMinioClient.putObject).toHaveBeenCalledWith(
         'itsm-attachments',
         'attachments/ticket-1/file.txt',
-        stream,
+        expect.any(Readable),
         1024,
         { 'Content-Type': 'text/plain' }
       );

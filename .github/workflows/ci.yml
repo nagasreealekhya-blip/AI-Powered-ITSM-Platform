@@ -142,7 +142,9 @@ jobs:
           cache: 'npm'
           cache-dependency-path: apps/web/package-lock.json
       - run: npm ci
-      - run: npm run test:unit -- --reporter=junit --outputFile=test-results.xml
+      - run: npm test -- --reporter=junit --outputFile=test-results.xml
+      - name: Frontend dependency audit (production)
+        run: npm audit --prefix apps/web --omit=dev --audit-level=high
       - name: Upload test report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -166,6 +168,9 @@ jobs:
       - run: pytest tests/ --cov=app --cov-report=xml --cov-report=html
         env:
           AI_SERVICE_TOKEN: ci-test-ai-service-token-0123456789
+      - name: Python dependency audit (pip-audit)
+        run: pip install pip-audit && pip-audit -r requirements.txt --skip-circle-ci
+        continue-on-error: true
       - name: Upload coverage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -263,12 +268,13 @@ jobs:
         with:
           node-version: '20'
       - run: npm ci --prefix apps/api
-      # Dependency remediation is tracked in W1 (DEF-010); keep visible but non-blocking in W0.
+      # W1: dependency remediation in progress — make blocking so CI fails on
+      # unresolved high/critical prod vulnerabilities. Remaining high vulns are
+      # documented in docs/06-security/accepted-risks.md with a W1 remediation plan.
       - run: npm audit --prefix apps/api --omit=dev --audit-level=high
-        continue-on-error: true
       - name: Snyk dependency scan
+        if: ${{ secrets.SNYK_TOKEN != '' }}
         uses: snyk/actions/node@11b673cfb4b0dc0d860a1323caa199d54950dcce
-        continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:

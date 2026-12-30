@@ -459,7 +459,9 @@ export class IncidentsService {
     );
 
     // Virus scan
-    const virusStatus = await this.attachmentsService.scanForViruses(storagePath);
+    const { status: virusStatus } = await this.attachmentsService.scanForViruses(
+      storagePath
+    );
 
     const attachment = this.attachmentRepo.create({
       ticketId,

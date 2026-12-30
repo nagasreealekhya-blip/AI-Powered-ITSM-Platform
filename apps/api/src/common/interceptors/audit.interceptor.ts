@@ -6,6 +6,7 @@ import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } fr
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { DataSource } from 'typeorm';
+import { redact } from '../utils/redaction';
 
 interface AuditContext {
   userId?: string;
@@ -38,8 +39,8 @@ export class AuditInterceptor implements NestInterceptor {
       ipAddress: request.ip,
       userAgent: request.get('user-agent'),
       metadata: {
-        body: request.method !== 'GET' ? request.body : undefined,
-        query: request.query,
+        body: request.method !== 'GET' ? redact(request.body) : undefined,
+        query: redact(request.query),
       },
     };
 
@@ -62,7 +63,7 @@ export class AuditInterceptor implements NestInterceptor {
           auditContext.metadata = {
             ...auditContext.metadata,
             responseStatus: response.statusCode,
-            responseData,
+            responseData: redact(responseData),
             durationMs: Date.now() - startTime,
           };
 
