@@ -3,27 +3,31 @@ AI Chatbot Endpoint — POST /api/v1/ai/chatbot
 
 Provides first-line support by grounding responses in the knowledge base.
 Escalates to a ticket when the chatbot cannot answer or confidence is low.
+
 When AI_ENABLE_LLM=true and an LLM API key is configured, replies are
-enhanced with a real LLM; otherwise the keyword-based fallback is used.
+enhanced via LLMService (OpenAI-compatible); otherwise a keyword-based
+fallback is used.
 """
 
-import os
 import logging
-from typing import Optional, List
+import uuid
+
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-logger = logging.getLogger("itsm-ai")
-router = AIRouter = APIRouter()
+from app.services.llm_service import LLMConfig, LLMService
+
+logger = logging.getLogger("itsm-ai.chatbot")
+router = APIRouter()
 
 
 class ChatbotMessage(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="User message")
     tenantId: str = Field(..., description="Tenant ID for KB scoping")
-    conversationId: Optional[str] = Field(
+    conversationId: str | None = Field(
         None, description="Conversation ID for context"
     )
-    userId: Optional[str] = Field(None, description="User ID if authenticated")
+    userId: str | None = Field(None, description="User ID if authenticated")
 
 
 class KBMatch(BaseModel):
@@ -35,75 +39,32 @@ class KBMatch(BaseModel):
 
 class ChatbotResponse(BaseModel):
     reply: str
-    kbMatches: List[KBMatch]
+    kbMatches: list[KBMatch]
     shouldEscalate: bool
-    escalationReason: Optional[str] = None
+    escalationReason: str | None = None
     conversationId: str
 
 
-def _llm_available() -> bool:
-    """Check if LLM enhancement is enabled and an API key is configured."""
-    return (
-        os.getenv("AI_ENABLE_LLM", "false").lower() == "true"
-        and bool(os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY"))
-    )
+# Escalation triggers — user intent to reach a human / create a ticket
+ESCALATION_TRIGGERS = [
+    "speak to human",
+    "talk to agent",
+    "escalate",
+    "create ticket",
+    "file a ticket",
+    "new ticket",
+    "urgent",
+    "emergency",
+    "critical",
+]
 
 
-async def _enhance_with_llm(message: str, kb_context: str) -> Optional[str]:
-    """
-    Optionally enhance the chatbot reply with a real LLM.
-
-    Calls an OpenAI-compatible chat completion endpoint when
-    AI_ENABLE_LLM=true and LLM_API_KEY/OPENAI_API_KEY is set.
-    Returns None when LLM is not available (caller falls back to keyword reply).
-    """
-    if not _llm_available():
-        return None
-
-    api_key = os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY")
-    llm_base = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
-    model = os.getenv("LLM_MODEL", "gpt-3.5-turbo")
-
-    try:
-        import httpx
-
-        system_prompt = (
-            "You are a helpful IT service desk assistant. "
-            "Answer the user's question using only the provided knowledge base context. "
-            "If the context doesn't contain the answer, say so and offer to create a ticket. "
-            "Keep responses concise and professional."
-        )
-        user_prompt = (
-            f"User question: {message}\n\n"
-            f"Knowledge base context:\n{kb_context or '(no matching articles)'}\n\n"
-            f"Provide a helpful response:"
-        )
-
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(
-                f"{llm_base}/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": model,
-                    "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
-                    ],
-                    "temperature": 0.3,
-                    "max_tokens": 300,
-                },
-            )
-            if resp.status_code == 200:
-                data = resp.json()
-                return data["choices"][0]["message"]["content"].strip()
-            else:
-                logger.warning(f"LLM API returned {resp.status_code}: {resp.text}")
-    except Exception as exc:
-        logger.warning(f"LLM enhancement failed: {exc}")
-
+def _should_escalate(message: str) -> str | None:
+    """Return an escalation reason if the message contains a trigger, else None."""
+    lowered = message.lower()
+    for trigger in ESCALATION_TRIGGERS:
+        if trigger in lowered:
+            return "User requested escalation to human agent"
     return None
 
 
@@ -114,29 +75,12 @@ async def chatbot(request: ChatbotMessage):
 
     - Searches the knowledge base for relevant articles
     - Generates a grounded reply based on KB content
-    - When LLM is enabled, enhances the reply with a real LLM
+    - When LLM is enabled, enhances the reply via LLMService
     - Flags for escalation when no relevant KB match or user asks for human
     """
     try:
-        import uuid
-
         conversation_id = request.conversationId or str(uuid.uuid4())
-        message_lower = request.message.lower()
-
-        # Escalation triggers
-        escalation_triggers = [
-            "speak to human",
-            "talk to agent",
-            "escalate",
-            "create ticket",
-            "file a ticket",
-            "new ticket",
-            "urgent",
-            "emergency",
-            "critical",
-        ]
-        should_escalate = any(t in message_lower for t in escalation_triggers)
-        escalation_reason = None
+        reason = _should_escalate(request.message)
 
         # Search KB — calls the NestJS API /api/v1/kb/articles
         kb_matches = await _search_kb(request.tenantId, request.message)
@@ -144,17 +88,23 @@ async def chatbot(request: ChatbotMessage):
         # Build KB context string for LLM
         kb_context = ""
         if kb_matches:
-            kb_context = "\n".join(
-                f"- {m.title}: {m.summary}" for m in kb_matches[:3]
-            )
+            kb_context = "\n".join(f"- {m.title}: {m.summary}" for m in kb_matches[:3])
 
-        # Try LLM enhancement first
-        llm_reply = await _enhance_with_llm(request.message, kb_context)
+        # Conversation history (placeholder — wire to session store in prod)
+        conversation_history: list[dict] = []
+
+        # Try LLM enhancement first (grounded in KB context)
+        llm_service = LLMService(LLMConfig.from_env())
+        llm_reply = await llm_service.answer_support_question(
+            question=request.message,
+            kb_context=kb_context,
+            conversation_history=conversation_history,
+        )
+        await llm_service.close()
 
         if llm_reply:
             reply = llm_reply
-            if should_escalate:
-                escalation_reason = "User requested escalation"
+            escalation_reason = reason
         elif kb_matches:
             top = kb_matches[0]
             reply = (
@@ -162,9 +112,8 @@ async def chatbot(request: ChatbotMessage):
                 f"**{top.title}**\n{top.summary}\n\n"
                 f"If this doesn't resolve your issue, I can help you create a ticket."
             )
-            if should_escalate:
-                escalation_reason = "User requested escalation"
-        elif should_escalate:
+            escalation_reason = reason
+        elif reason:
             reply = (
                 "I understand you'd like to speak with a support agent. "
                 "I'll create a ticket for you so our team can help right away."
@@ -176,11 +125,12 @@ async def chatbot(request: ChatbotMessage):
                 "Could you rephrase your question, or would you like me to "
                 "create a support ticket for you?"
             )
+            escalation_reason = None
 
         return ChatbotResponse(
             reply=reply,
             kbMatches=kb_matches,
-            shouldEscalate=should_escalate,
+            shouldEscalate=bool(reason),
             escalationReason=escalation_reason,
             conversationId=conversation_id,
         )
@@ -191,3 +141,39 @@ async def chatbot(request: ChatbotMessage):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Chatbot service temporarily unavailable",
         )
+
+
+async def _search_kb(tenant_id: str, query: str) -> list[KBMatch]:
+    """
+    Search the knowledge base via the NestJS API.
+
+    Falls back to an empty list if the API is unreachable — the chatbot
+    degrades gracefully without KB matches.
+    """
+    import os
+
+    import httpx
+
+    api_url = os.getenv("API_URL", "http://localhost:3000")
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(
+                f"{api_url}/api/v1/kb/articles",
+                params={"tenantId": tenant_id, "search": query, "limit": 5},
+            )
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            articles = data.get("articles", data if isinstance(data, list) else [])
+            return [
+                KBMatch(
+                    id=str(a.get("id", "")),
+                    title=a.get("title", ""),
+                    summary=a.get("summary", a.get("content", "")[:200]),
+                    relevance=float(a.get("relevance", 0.5)),
+                )
+                for a in articles[:5]
+            ]
+    except Exception as exc:
+        logger.warning(f"KB search failed: {exc}")
+        return []

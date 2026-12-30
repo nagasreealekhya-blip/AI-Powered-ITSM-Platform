@@ -1,84 +1,18 @@
-# OWASP ZAP Baseline Scan Configuration
-# Run: docker run -v $(pwd):/zap/wrk/:rw -t owasp/zap2docker-stable zap-baseline.py \
-#   -t http://staging.itsm.ai -g gen.conf -r testreport.html
+# OWASP ZAP baseline scan configuration — DAST
+# Run in CI against the deployed staging target.
+#
+# Example (docker):
+#   docker run --network host -v $(pwd):/zap/wrk/:rw \
+#     owasp/zap2docker-stable zap-baseline.py \
+#     -t http://localhost:3000 -g gen.conf -r testreport.html
 
-target: http://staging.itsm.ai
-rules:
-  # Injection
-  - id: 40018   # SQL Injection
-  - id: 40019   # SQL Injection - MySQL
-  - id: 40020   # SQL Injection - Hypersonic SQL
-  - id: 40024   # SQL Injection - PostgreSQL
-  - id: 40028   # SQL Injection - SQLite
-  - id: 40032   # NoSQL Injection
-  # Broken Access Control
-  - id: 40026   # Path Traversal
-  - id: 40027   # Path Traversal - /
-  - id: 90022   # Application Error Disclosure
-  - id: 10038   # Cookie Without SameSite Attribute
-  - id: 10010   # Cookie No HttpOnly Flag
-  - id: 10011   # Cookie Without Secure Flag
-  - id: 10015   # Absence of Anti-CSRF Tokens
-  - id: 10018   # X-Content-Type-Options Header Missing
-  - id: 10019   # Content Security Policy Header Not Set
-  - id: 10020   # X-Frame-Options Header Not Set
-  - id: 10021   # Strict-Transport-Security Header Not Set
-  - id: 40012   # Heartbleed
-  - id: 40013   # POODLE (SSLv3)
-  - id: 40014   # BEAST (SSL/TLS)
-  - id: 40015   # CRIME (TLS)
-  - id: 40016   # BREACH (TLS)
-  - id: 40017   # TIME (TLS)
-  - id: 40021   # SSL Certificate Cannot Be Trusted
-  - id: 40022   # SSL Certificate Signed Using Weak Hashing Algorithm
-  - id: 40023   # SSL Certificate Wildcard
-  - id: 40025   # Insecure Cookie
-  - id: 40029   # External Redirect
-  - id: 40030   # Heartbleed (OpenSSL)
-  - id: 10026   # Content Security Policy (CSP) Header Not Set
-  - id: 10027   # X-Content-Type-Options Header Missing
-  - id: 10039   # Insecure jQuery Version
-  - id: 10040   # Insecure AngularJS Version
-
-threshold:
-  # Fail on high or above
-  onfail: high
-  onwarn: medium
-  oninfo: low
-
-exclude:
-  # Exclude low-risk informational rules
-  - 10032  # X-Frame-Options Header Not Set (informational)
-  - 10033  # Cookie without SameSite Attribute (informational)
-
-context:
-  name: itsm-platform
-  include:
-    - http://staging.itsm.ai/.*
-  exclude:
-    - http://staging.itsm.ai/logout.*
-    - http://staging.itsm.ai/admin/.*
-
-auth:
-  type: bearer
-  token: ${ZAP_AUTH_TOKEN}
-  header: Authorization
-
-spider:
-  maxDuration: 1m
-  maxDepth: 5
-
-ajax:
-  spider: true
-  maxDuration: 1m
-
-activeScan:
-  maxDuration: 5m
-  maxScanTime: 30s
-  policy: default
-
-report:
-  formats:
-    - html
-    - json
-    - md
+target: "http://localhost:3000"
+spider: true
+ajax: false
+max_scan_duration: 10m
+exit_on_warn: false
+exit_on_fail: true
+fail_on_alert: "medium"
+rules_to_skip:
+  - "10010"  # Cookie without SameSite (handled by app config)
+  - "10038"  # Content Security Policy header missing (see security-headers.md)

@@ -3,6 +3,9 @@
 > **Enterprise-grade, AI-powered ITSM platform built to a genuine 10/10 engineering standard.**  
 > Intelligent ticket management, incident prediction, SLA management, service catalog, knowledge base, and AI support — with full observability, security, and CI/CD.
 
+[![CI Status](https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 ## 🎯 Mission
 
 Deliver a production-grade AI-ITSM platform with independently verifiable evidence across all eight quality categories:
