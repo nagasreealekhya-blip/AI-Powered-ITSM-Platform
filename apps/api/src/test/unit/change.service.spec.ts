@@ -1,6 +1,6 @@
 /**
  * Change Service Unit Tests
- * Covers change request CRUD, approval workflow, and post-implementation review.
+ * Covers change request CRUD, approval workflow.
  */
 import { ChangeService } from '../../modules/changes/services/change.service';
 import {
@@ -57,7 +57,7 @@ describe('ChangeService', () => {
         commitTransaction: jest.fn().mockResolvedValue(undefined),
         rollbackTransaction: jest.fn().mockResolvedValue(undefined),
         manager: {
-          save: jest.fn().mockResolvedValue({}),
+          save: jest.fn(),
           update: jest.fn(),
         },
       })),
@@ -85,20 +85,9 @@ describe('ChangeService', () => {
         rollbackPlan: 'Restore from backup',
         plannedStart: new Date(Date.now() + 86400000).toISOString(),
         plannedEnd: new Date(Date.now() + 172800000).toISOString(),
-      };
-      const requester = { id: 'user-id', tenantId: 'tenant-id', email: 'user@acme.com' };
-      const saved = {
-        id: 'change-id',
-        ...dto,
-        requestedById: 'user-id',
-        tenantId: 'tenant-id',
-        changeNumber: 'CHG-1001',
-        plannedStart: new Date(dto.plannedStart),
-        plannedEnd: new Date(dto.plannedEnd),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-
+      } as any;
+      const requester = { ...mockUser, email: 'user@acme.com' };
+      const saved = { id: 'change-1', ...dto, requestedById: 'user-id', tenantId: 'tenant-id', changeNumber: 'CHG-1001', plannedStart: new Date(dto.plannedStart), plannedEnd: new Date(dto.plannedEnd), createdAt: new Date(), updatedAt: new Date() };
       changeRepo.create = jest.fn().mockReturnValue(saved);
       changeRepo.save = jest.fn().mockResolvedValue(saved);
       changeRepo.generateChangeNumber = jest.fn().mockResolvedValue('CHG-1001');
@@ -113,28 +102,25 @@ describe('ChangeService', () => {
         },
       }));
 
-      const result = await service.create(dto as any, requester as any);
+      const result = await service.create(dto, requester);
 
       expect(changeRepo.create).toHaveBeenCalled();
-      expect(result.id).toBe('change-id');
+      expect(result.id).toBe('change-1');
     });
   });
 
   // ------------------------------------------------------------------
-  // List Change Requests
+  // Get Change Requests
   // ------------------------------------------------------------------
   describe('list', () => {
-    it('should return all change requests for a tenant', async () => {
+    it('should return change requests for a tenant', async () => {
       const changes = [
         { id: 'c1', title: 'DB migration', tenantId: 'tenant-id' },
         { id: 'c2', title: 'Server upgrade', tenantId: 'tenant-id' },
       ];
       changeRepo.findByTenant = jest.fn().mockResolvedValue({ data: changes, total: 2 });
 
-      const result = await service.list(
-        { page: 1, limit: 20 } as any,
-        mockUser,
-      );
+      const result = await service.list({ page: 1, limit: 20 } as any, mockUser);
 
       expect(changeRepo.findByTenant).toHaveBeenCalled();
       expect(result.data).toHaveLength(2);
@@ -146,30 +132,19 @@ describe('ChangeService', () => {
   // ------------------------------------------------------------------
   describe('findOne', () => {
     it('should return a change request by ID', async () => {
-      const change = {
-        id: 'change-id',
-        title: 'DB migration',
-        tenantId: 'tenant-id',
-        plannedStart: new Date(),
-        plannedEnd: new Date(Date.now() + 86400000),
-        requestedBy: { id: 'user-id', fullName: 'Test User' },
-        changeManager: { id: 'manager-id', fullName: 'Manager' },
-        approvals: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      const change = { id: 'change-1', title: 'DB migration', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date(), plannedStart: new Date(), plannedEnd: new Date() };
       changeRepo.findOne = jest.fn().mockResolvedValue(change);
 
-      const result = await service.findOne('change-id', mockUser);
+      const result = await service.findOne('change-1', mockUser);
 
       expect(changeRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'change-id' },
+        where: { id: 'change-1' },
         relations: ['requestedBy', 'changeManager', 'approvals', 'approvals.approver'],
       });
-      expect(result.id).toBe('change-id');
+      expect(result.id).toBe('change-1');
     });
 
-    it('should throw NotFoundException if not found', async () => {
+    it('should throw NotFoundException when not found', async () => {
       changeRepo.findOne = jest.fn().mockResolvedValue(null);
 
       await expect(service.findOne('missing-id', mockUser)).rejects.toThrow(
@@ -183,32 +158,27 @@ describe('ChangeService', () => {
   // ------------------------------------------------------------------
   describe('approve', () => {
     it('should approve a change request', async () => {
-      const change = {
-        id: 'change-id',
-        status: 'submitted',
-        changeManagerId: 'manager-id',
-        approvals: [],
-      };
+      const change = { id: 'change-1', status: 'submitted', changeManagerId: 'manager-id', approvals: [] };
       const approver = { id: 'manager-id', roles: [{ name: 'manager' }] };
       const dto = { decision: 'approved', comments: 'Looks good' };
-
-      changeRepo.findOne = jest.fn().mockResolvedValue(change);
-      changeRepo.save = jest.fn().mockResolvedValue({ ...change, status: 'approved' });
-      dataSource.createQueryRunner = jest.fn(() => ({
+      const mockQueryRunner = {
         connect: jest.fn().mockResolvedValue(undefined),
         startTransaction: jest.fn().mockResolvedValue(undefined),
         commitTransaction: jest.fn().mockResolvedValue(undefined),
         rollbackTransaction: jest.fn().mockResolvedValue(undefined),
         manager: {
-          save: jest.fn().mockResolvedValue({ id: 'approval-id' }),
+          save: jest.fn().mockResolvedValue({ id: 'approval-1' }),
           update: jest.fn(),
         },
-      }));
+      };
+      dataSource.createQueryRunner = jest.fn().mockReturnValue(mockQueryRunner);
+      changeRepo.findOne = jest.fn().mockResolvedValue(change);
       approvalRepo.find = jest.fn().mockResolvedValue([]);
 
-      const result = await service.approve('change-id', dto as any, approver as any);
+      const result = await service.approve('change-1', dto as any, approver as any);
 
-      expect(approvalRepo.find).toHaveBeenCalled();
+      expect(mockQueryRunner.manager.save).toHaveBeenCalled();
+      expect(result.success).toBe(true);
     });
   });
 });
