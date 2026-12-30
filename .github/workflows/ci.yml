@@ -62,7 +62,7 @@ jobs:
         with:
           python-version: '3.11'
           cache: 'pip'
-      - run: pip install -r requirements.txt --retries=5 --timeout=120
+      - run: pip install -r requirements-lint.txt --retries=5 --timeout=120
       - run: ruff check app tests
       - run: black --check app tests
 
