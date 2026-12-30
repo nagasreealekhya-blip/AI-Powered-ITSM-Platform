@@ -210,7 +210,7 @@ export class ProblemService {
 
     // Check if already linked
     const existing = await this.linkRepo.findOne({
-      where: { problemId, incidentId: dto.incidentId },
+      where: { problemId, incidentId: dto.incidentId, tenantId: problem.tenantId },
     });
     if (existing) {
       throw new BadRequestException('Incident already linked to this problem');
@@ -321,7 +321,7 @@ export class ProblemService {
       throw new NotFoundException('Problem not found');
     }
     const links = await this.linkRepo.find({
-      where: { problemId },
+      where: { problemId, tenantId: problem.tenantId },
       relations: ['incident'],
     });
 

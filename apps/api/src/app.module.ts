@@ -22,6 +22,8 @@ import { HealthController } from './common/controllers/health.controller';
 import { MetricsController } from './common/controllers/metrics.controller';
 import { CsrfMiddleware } from './common/middleware/csrf.middleware';
 import { MfaRequiredGuard } from './common/guards/mfa-required.guard';
+import { TenantContextMiddleware } from './common/middleware/tenant-context.middleware';
+import { TenantRlsMiddleware } from './common/middleware/tenant-rls.middleware';
 
 @Module({
   imports: [
@@ -95,10 +97,18 @@ import { MfaRequiredGuard } from './common/guards/mfa-required.guard';
       provide: APP_GUARD,
       useClass: MfaRequiredGuard,
     },
+    // Tenant RLS middleware — sets app.current_tenant_id for each request
+    // (defense-in-depth with application-level tenant filtering).
+    TenantRlsMiddleware,
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
+    // 1. Tenant context — extracts tenantId from authenticated user
+    consumer.apply(TenantContextMiddleware).forRoutes('*');
+    // 2. Tenant RLS — sets app.current_tenant_id DB session variable
+    consumer.apply(TenantRlsMiddleware).forRoutes('*');
+    // 3. CSRF protection — double-submit cookie for cookie-auth mutations
     consumer.apply(CsrfMiddleware).forRoutes('*');
   }
 }

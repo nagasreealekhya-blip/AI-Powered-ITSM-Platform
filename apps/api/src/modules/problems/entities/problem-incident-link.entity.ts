@@ -18,6 +18,9 @@ export class ProblemIncidentLink {
   @Column({ name: 'incident_id', type: 'uuid' })
   incidentId: string;
 
+  @Column({ name: 'tenant_id', type: 'uuid' })
+  tenantId: string;
+
   @Column({ name: 'linked_at', type: 'timestamptz' })
   linkedAt: Date;
 

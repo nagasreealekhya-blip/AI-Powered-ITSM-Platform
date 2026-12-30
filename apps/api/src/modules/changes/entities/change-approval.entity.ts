@@ -29,6 +29,9 @@ export class ChangeApproval {
   @Column({ name: 'approver_id', type: 'uuid' })
   approverId: string;
 
+  @Column({ name: 'tenant_id', type: 'uuid' })
+  tenantId: string;
+
   @Column({
     type: 'varchar',
     length: 50,

@@ -224,7 +224,7 @@ export class ChangeService {
 
       // Determine if change should be approved/rejected based on votes
       const allApprovals = await this.approvalRepo.find({
-        where: { changeRequestId: change.id },
+        where: { changeRequestId: change.id, tenantId: change.tenantId },
       });
 
       const approvedCount = allApprovals.filter((a) => a.decision === 'approved').length;
