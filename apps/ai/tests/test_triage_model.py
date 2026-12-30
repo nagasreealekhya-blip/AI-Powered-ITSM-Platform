@@ -3,8 +3,6 @@ Unit tests for the AI triage model.
 Covers training, prediction, confidence scoring, and persistence.
 """
 
-import json
-import os
 import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -12,8 +10,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from app.models.triage_model import TriageModel, CONFIDENCE_THRESHOLD
-
+from app.models.triage_model import CONFIDENCE_THRESHOLD, TriageModel
 
 # ---------------------------------------------------------------------------
 # Fixtures

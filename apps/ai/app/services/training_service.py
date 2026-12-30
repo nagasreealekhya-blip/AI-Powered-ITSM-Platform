@@ -6,12 +6,10 @@ For the MVP, we generate realistic synthetic data covering all categories, prior
 and assignees so models can be trained immediately.
 """
 
-import random
 import logging
-from typing import List, Dict, Any
-from datetime import datetime, timedelta
+import random
+from typing import Any
 
-from app.models.triage_model import TriageModel
 from app.services.model_registry import ModelRegistry
 
 logger = logging.getLogger("itsm-ai")
@@ -108,8 +106,8 @@ TENANTS = ["tenant-1", "tenant-2"]
 
 def generate_training_data(
     samples_per_category: int = 50,
-    tenants: List[str] = None,
-) -> List[Dict[str, Any]]:
+    tenants: list[str] | None = None,
+) -> list[dict[str, Any]]:
     """
     Generate synthetic historical ticket data for model training.
 
@@ -150,7 +148,7 @@ def generate_training_data(
 def seed_and_train(
     samples_per_category: int = 50,
     force_retrain: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Generate training data and train models for all tenants.
 

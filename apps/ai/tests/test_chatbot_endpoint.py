@@ -2,12 +2,10 @@
 Unit tests for the AI chatbot endpoint.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
 from app.api.v1.endpoints.chatbot import _search_kb
-
+from app.main import app
 
 client = TestClient(app)
 

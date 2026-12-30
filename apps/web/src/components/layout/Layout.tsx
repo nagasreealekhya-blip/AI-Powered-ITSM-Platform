@@ -1,8 +1,8 @@
-import React from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
-import { Sidebar } from './Sidebar';
-import { Navbar } from './Sidebar';
-import { ChatbotWidget } from '../incidents/ChatbotWidget';
+import React from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { Sidebar } from "./Sidebar";
+import { Navbar } from "./Sidebar";
+import { ChatbotWidget } from "../incidents/ChatbotWidget";
 
 export function Layout() {
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
@@ -19,22 +19,24 @@ export function Layout() {
     const newValue = !isDark;
     setIsDark(newValue);
     if (newValue) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
+      document.documentElement.classList.add("dark");
+      localStorage.setItem("theme", "dark");
     } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
+      document.documentElement.classList.remove("dark");
+      localStorage.setItem("theme", "light");
     }
   };
 
   // Initialize theme from localStorage or system preference
   React.useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const shouldBeDark = savedTheme ? savedTheme === 'dark' : systemDark;
+    const savedTheme = localStorage.getItem("theme");
+    const systemDark = window.matchMedia(
+      "(prefers-color-scheme: dark)",
+    ).matches;
+    const shouldBeDark = savedTheme ? savedTheme === "dark" : systemDark;
     if (shouldBeDark) {
       setIsDark(true);
-      document.documentElement.classList.add('dark');
+      document.documentElement.classList.add("dark");
     }
   }, []);
 
@@ -45,12 +47,16 @@ export function Layout() {
       </a>
       <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
       <Navbar
-        isSidebarOpen={isSidebarOpen}
         setIsSidebarOpen={setIsSidebarOpen}
         isDark={isDark}
         toggleDarkMode={toggleDarkMode}
       />
-      <main id="main-content" role="main" aria-label="Main content" className="pt-12 px-4 sm:px-6 lg:px-8">
+      <main
+        id="main-content"
+        role="main"
+        aria-label="Main content"
+        className="pt-12 px-4 sm:px-6 lg:px-8"
+      >
         <Outlet />
       </main>
       <ChatbotWidget />

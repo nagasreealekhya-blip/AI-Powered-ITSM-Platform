@@ -5,9 +5,9 @@ Forecasts incident volume and SLA breach risk using historical ticket data.
 """
 
 import logging
-from typing import Optional
+
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 logger = logging.getLogger("itsm-ai")
 router = APIRouter()
@@ -26,7 +26,7 @@ class PredictionResponse(BaseModel):
 @router.get("/predict", response_model=PredictionResponse, tags=["prediction"])
 async def predict_incidents(
     tenantId: str,
-    horizonDays: Optional[int] = 7,
+    horizonDays: int | None = 7,
 ):
     """
     Predict incident volume and SLA breach risk.
@@ -36,9 +36,9 @@ async def predict_incidents(
     - Returns risk level and breach probability
     """
     try:
-        import httpx
         import datetime
-        import random
+
+        import httpx
 
         # Fetch historical tickets from NestJS API
         ai_service_url = os_getenv("NESTJS_API_URL", "http://localhost:3000")
@@ -106,8 +106,8 @@ def _is_recent(ticket: dict, days: int = 30) -> bool:
         created = ticket.get("createdAt")
         if not created:
             return False
-        dt = datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))
-        cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+        dt = datetime.datetime.fromisoformat(created)
+        cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days)
         return dt > cutoff
     except Exception:
         return False

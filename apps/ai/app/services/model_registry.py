@@ -5,12 +5,12 @@ Loads models from disk on demand, trains if no saved model exists.
 Thread-safe for concurrent inference.
 """
 
-import threading
 import logging
+import threading
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Optional
 
-from app.models.triage_model import TriageModel, MODEL_DIR
+from app.models.triage_model import MODEL_DIR, TriageModel
 
 logger = logging.getLogger("itsm-ai")
 
@@ -24,8 +24,8 @@ class ModelRegistry:
             with cls._lock:
                 if cls._instance is None:
                     cls._instance = super().__new__(cls)
-                    cls._instance._models: Dict[str, TriageModel] = {}
-                    cls._instance._loading_locks: Dict[str, threading.Lock] = {}
+                    cls._instance._models: dict[str, TriageModel] = {}
+                    cls._instance._loading_locks: dict[str, threading.Lock] = {}
         return cls._instance
 
     def get_or_train(self, tenant_id: str) -> TriageModel:
@@ -58,7 +58,7 @@ class ModelRegistry:
             self._models[tenant_id] = model
             return model
 
-    def _find_saved_model(self, tenant_id: str) -> Optional[Path]:
+    def _find_saved_model(self, tenant_id: str) -> Path | None:
         """Find the latest saved model file for a tenant."""
         if not MODEL_DIR.exists():
             return None

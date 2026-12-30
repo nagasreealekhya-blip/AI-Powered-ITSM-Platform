@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { incidentsService } from '@/services';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
-import { Alert } from '@/components/ui/Alert';
-import { Select } from '@/components/ui/Select';
-import { Ticket, Mail, AlertTriangle } from 'lucide-react';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { incidentsService } from "@/services";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/Label";
+import { Alert } from "@/components/ui/Alert";
+import { Select } from "@/components/ui/Select";
+import { Ticket } from "lucide-react";
 
 export function IncidentsCreatePage() {
   const navigate = useNavigate();
@@ -17,21 +17,21 @@ export function IncidentsCreatePage() {
   const queryClient = useQueryClient();
 
   // --- Local form state ---
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [priorityId, setPriorityId] = useState('');
-  const [error, setError] = useState('');
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [priorityId, setPriorityId] = useState("");
+  const [error, setError] = useState("");
 
   // --- Fetch categories & priorities for dropdowns ---
   const { data: categories, isLoading: catsLoading } = useQuery({
-    queryKey: ['incident-categories'],
+    queryKey: ["incident-categories"],
     queryFn: () => incidentsService.listCategories(),
     enabled: !!user,
   });
 
   const { data: priorities, isLoading: priLoading } = useQuery({
-    queryKey: ['incident-priorities'],
+    queryKey: ["incident-priorities"],
     queryFn: () => incidentsService.listPriorities(),
     enabled: !!user,
   });
@@ -44,14 +44,14 @@ export function IncidentsCreatePage() {
         description,
         categoryId: categoryId || undefined,
         priorityId: priorityId || undefined,
-        source: 'portal',
+        source: "portal",
       }),
     onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ['incidents'] });
+      queryClient.invalidateQueries({ queryKey: ["incidents"] });
       navigate(`/incidents/${created.id}`);
     },
     onError: (err: any) => {
-      setError(err.message || 'Failed to create ticket');
+      setError(err.message || "Failed to create ticket");
     },
   });
 
@@ -59,9 +59,9 @@ export function IncidentsCreatePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     if (!title.trim() || !description.trim()) {
-      setError('Title and description are required');
+      setError("Title and description are required");
       return;
     }
     mutation.mutate();
@@ -80,11 +80,9 @@ export function IncidentsCreatePage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">New Ticket</h1>
-          <p className="text-sm text-gray-500">
-            Report an IT issue or request
-          </p>
+          <p className="text-sm text-gray-500">Report an IT issue or request</p>
         </div>
-        <Button variant="outline" onClick={() => navigate('/incidents')}>
+        <Button variant="outline" onClick={() => navigate("/incidents")}>
           Back to queue
         </Button>
       </div>
@@ -127,7 +125,7 @@ export function IncidentsCreatePage() {
                   onValueChange={(value) => setCategoryId(value)}
                 >
                   <option value="">Select a category</option>
-                  {(categories as any[] ?? []).map((cat: any) => (
+                  {((categories as any[]) ?? []).map((cat: any) => (
                     <option key={cat.id} value={cat.id}>
                       {cat.name}
                     </option>
@@ -144,7 +142,7 @@ export function IncidentsCreatePage() {
                   onValueChange={(value) => setPriorityId(value)}
                 >
                   <option value="">Select a priority</option>
-                  {(priorities as any[] ?? []).map((pri: any) => (
+                  {((priorities as any[]) ?? []).map((pri: any) => (
                     <option key={pri.id} value={pri.id}>
                       {pri.name}
                     </option>
@@ -157,13 +155,7 @@ export function IncidentsCreatePage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="source">Source</Label>
-              <Input
-                id="source"
-                type="text"
-                disabled
-                value="portal"
-                readOnly
-              />
+              <Input id="source" type="text" disabled value="portal" readOnly />
               <p className="text-xs text-gray-500">
                 This ticket was submitted via the portal
               </p>
@@ -174,7 +166,7 @@ export function IncidentsCreatePage() {
               disabled={isLoading || mutation.isPending}
             >
               <Ticket className="mr-2 h-4 w-5" />
-              {mutation.isPending ? 'Creating ticket...' : 'Create Ticket'}
+              {mutation.isPending ? "Creating ticket..." : "Create Ticket"}
             </Button>
           </form>
         </CardContent>

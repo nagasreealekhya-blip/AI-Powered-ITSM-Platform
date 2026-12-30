@@ -4,6 +4,6 @@
  * or `import { incidentsService, chatbotService } from '@/services';`
  */
 
-export { incidentsService } from './incidents';
-export { kbService } from './kb';
-export { chatbotService } from './chatbot';
+export { incidentsService } from "./incidents";
+export { kbService } from "./kb";
+export { chatbotService } from "./chatbot";

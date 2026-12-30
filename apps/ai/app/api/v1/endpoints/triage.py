@@ -7,13 +7,12 @@ category, priority, and assignee with confidence scores.
 Human-in-the-loop: predictions below confidence threshold require confirmation.
 """
 
-import os
 import logging
-from typing import Optional
+import os
+
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from app.models.triage_model import TriageModel, CONFIDENCE_THRESHOLD
 from app.services.model_registry import ModelRegistry
 
 logger = logging.getLogger("itsm-ai")
@@ -28,11 +27,11 @@ DEFAULT_THRESHOLDS = {
 
 
 class TriageRequest(BaseModel):
-    ticketId: Optional[str] = Field(None, description="Ticket ID (if already created)")
+    ticketId: str | None = Field(None, description="Ticket ID (if already created)")
     title: str = Field(..., min_length=3, max_length=500, description="Ticket title")
-    description: Optional[str] = Field(None, max_length=10000, description="Ticket description")
+    description: str | None = Field(None, max_length=10000, description="Ticket description")
     tenantId: str = Field(..., description="Tenant ID for multi-tenant model isolation")
-    thresholds: Optional[dict] = Field(
+    thresholds: dict | None = Field(
         None, description="Per-task confidence thresholds {category, priority, assignment}"
     )
 

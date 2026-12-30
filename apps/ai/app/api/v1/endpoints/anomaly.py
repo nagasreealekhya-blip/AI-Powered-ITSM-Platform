@@ -5,9 +5,9 @@ Detects ticket volume spikes and anomalies using statistical methods (z-score / 
 """
 
 import logging
-from typing import Optional
+
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 logger = logging.getLogger("itsm-ai")
 router = APIRouter()
@@ -28,7 +28,7 @@ class AnomalyResponse(BaseModel):
 @router.get("/anomaly", response_model=AnomalyResponse, tags=["anomaly"])
 async def detect_anomaly(
     tenantId: str,
-    windowMinutes: Optional[int] = 60,
+    windowMinutes: int | None = 60,
 ):
     """
     Detect anomalies in ticket volume.
@@ -38,14 +38,15 @@ async def detect_anomaly(
     - Returns anomaly score and severity
     """
     try:
-        import httpx
         import datetime
         import statistics
+
+        import httpx
 
         ai_service_url = os_getenv("NESTJS_API_URL", "http://localhost:3000")
 
         # Fetch recent and historical tickets
-        now = datetime.datetime.now(datetime.timezone.utc)
+        now = datetime.datetime.now(datetime.UTC)
         recent_cutoff = now - datetime.timedelta(minutes=windowMinutes)
         baseline_cutoff = now - datetime.timedelta(days=7)
 
@@ -65,7 +66,7 @@ async def detect_anomaly(
                         created = t.get("createdAt")
                         if not created:
                             continue
-                        dt = datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))
+                        dt = datetime.datetime.fromisoformat(created)
                         if dt > recent_cutoff:
                             recent_count += 1
                         elif dt > baseline_cutoff:

@@ -10,29 +10,28 @@ Every prediction returns a confidence score (0-1) from predict_proba.
 Low-confidence results require human confirmation (human-in-the-loop).
 """
 
-import os
-import json
 import logging
+import os
 import pickle
-import numpy as np
-from typing import Dict, List, Optional, Tuple, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
+import numpy as np
 from sentence_transformers import SentenceTransformer
-from sklearn.linear_model import LogisticRegression
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.preprocessing import LabelEncoder
-from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
+    brier_score_loss,
+    confusion_matrix,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    confusion_matrix,
-    brier_score_loss,
 )
-from sklearn.calibration import CalibratedClassifierCV
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
 
 logger = logging.getLogger("itsm-ai")
 
@@ -50,17 +49,17 @@ class TriageModel:
 
     def __init__(self, tenant_id: str = "default"):
         self.tenant_id = tenant_id
-        self.embedding_model: Optional[SentenceTransformer] = None
-        self.category_clf: Optional[CalibratedClassifierCV] = None
-        self.priority_clf: Optional[CalibratedClassifierCV] = None
-        self.assignee_clf: Optional[CalibratedClassifierCV] = None
-        self.category_encoder: Optional[LabelEncoder] = None
-        self.priority_encoder: Optional[LabelEncoder] = None
-        self.assignee_encoder: Optional[LabelEncoder] = None
+        self.embedding_model: SentenceTransformer | None = None
+        self.category_clf: CalibratedClassifierCV | None = None
+        self.priority_clf: CalibratedClassifierCV | None = None
+        self.assignee_clf: CalibratedClassifierCV | None = None
+        self.category_encoder: LabelEncoder | None = None
+        self.priority_encoder: LabelEncoder | None = None
+        self.assignee_encoder: LabelEncoder | None = None
         self.is_trained = False
         self.model_version = "1.0.0"
-        self.trained_at: Optional[datetime] = None
-        self.feature_names: List[str] = []
+        self.trained_at: datetime | None = None
+        self.feature_names: list[str] = []
 
     # ------------------------------------------------------------------
     # Embedding
@@ -71,7 +70,7 @@ class TriageModel:
             self.embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
         return self.embedding_model
 
-    def _embed_texts(self, texts: List[str]) -> np.ndarray:
+    def _embed_texts(self, texts: list[str]) -> np.ndarray:
         model = self._load_embedding_model()
         return model.encode(texts, convert_to_numpy=True, show_progress_bar=False)
 
@@ -80,9 +79,9 @@ class TriageModel:
     # ------------------------------------------------------------------
     def train(
         self,
-        training_data: List[Dict[str, Any]],
+        training_data: list[dict[str, Any]],
         test_size: float = 0.2,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Train category, priority, and assignee classifiers.
 
@@ -150,7 +149,7 @@ class TriageModel:
         metrics = self._evaluate(X_test, y_cat_test, y_pri_test, y_ass_test)
 
         self.is_trained = True
-        self.trained_at = datetime.utcnow()
+        self.trained_at = datetime.now(timezone.utc)
         self.model_version = f"1.0.{int(self.trained_at.timestamp())}"
 
         logger.info(
@@ -175,7 +174,7 @@ class TriageModel:
         y_cat_test: np.ndarray,
         y_pri_test: np.ndarray,
         y_ass_test: np.ndarray,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Compute evaluation metrics for all three tasks."""
 
         def metrics_for(y_true, y_pred, y_proba):
@@ -242,7 +241,7 @@ class TriageModel:
         title: str,
         description: str,
         confidence_threshold: float = CONFIDENCE_THRESHOLD,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Predict category, priority, assignee with confidence scores.
 
@@ -309,7 +308,7 @@ class TriageModel:
     # ------------------------------------------------------------------
     # Persistence
     # ------------------------------------------------------------------
-    def save(self, path: Optional[Path] = None) -> Path:
+    def save(self, path: Path | None = None) -> Path:
         """Save model to disk (pickle)."""
         save_path = path or MODEL_DIR / f"triage_{self.tenant_id}_{self.model_version}.pkl"
         save_path.parent.mkdir(parents=True, exist_ok=True)

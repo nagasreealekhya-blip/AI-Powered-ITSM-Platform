@@ -1,16 +1,16 @@
 /**
  * Knowledge Base Page — browse articles, search, and view details.
  */
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Alert } from '@/components/ui/Alert';
-import { Search, BookOpen, Plus, Clock, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { Search, BookOpen } from "lucide-react";
 
 interface KBArticle {
   id: string;
@@ -38,19 +38,24 @@ interface KBCategory {
 export function KbPage() {
   const [articles, setArticles] = useState<KBArticle[]>([]);
   const [categories, setCategories] = useState<KBCategory[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [viewingArticle, setViewingArticle] = useState<KBArticle | null>(null);
+  const [error] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     Promise.all([
-      api.get('/api/v1/kb/articles').then((res: any) => setArticles(res.data || res)),
-      api.get('/api/v1/kb/categories').then((res: any) => setCategories(res.data || res)),
-    ]).catch((err: any) => setError(err.message)).finally(() => setLoading(false));
+      api
+        .get("/api/v1/kb/articles")
+        .then((res: any) => setArticles(res.data || res)),
+      api
+        .get("/api/v1/kb/categories")
+        .then((res: any) => setCategories(res.data || res)),
+    ])
+      .catch((err: any) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [searchQuery, selectedCategory]);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -60,18 +65,6 @@ export function KbPage() {
       .get(`/api/v1/kb/articles?q=${encodeURIComponent(searchQuery)}`)
       .then((res: any) => setArticles(res.data || res))
       .catch((err: any) => setError(err.message));
-  };
-
-  const handleFeedback = async (articleId: string, helpful: boolean) => {
-    try {
-      await api.post(`/api/v1/kb/articles/${articleId}/feedback`, { helpful });
-      // Refresh articles
-      void api
-        .get('/api/v1/kb/articles')
-        .then((res: any) => setArticles(res.data || res));
-    } catch (err: any) {
-      setError(err.message || 'Failed to submit feedback');
-    }
   };
 
   const filteredArticles = articles.filter(
@@ -99,8 +92,8 @@ export function KbPage() {
             Find answers and solutions to common IT issues
           </p>
         </div>
-        {!user?.roles?.includes('requester') && (
-          <Button onClick={() => navigate('/dashboard')} variant="outline">
+        {!user?.roles?.includes("requester") && (
+          <Button onClick={() => navigate("/dashboard")} variant="outline">
             <BookOpen className="mr-2 h-4 w-5" />
             Browse Articles
           </Button>
@@ -124,7 +117,7 @@ export function KbPage() {
         </form>
 
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setSelectedCategory('')}>
+          <Button variant="outline" onClick={() => setSelectedCategory("")}>
             All Categories
           </Button>
           {categories.map((cat) => (
@@ -133,10 +126,10 @@ export function KbPage() {
               variant="outline"
               onClick={() => setSelectedCategory(cat.id)}
               className={cn(
-                'flex items-center gap-2',
+                "flex items-center gap-2",
                 selectedCategory === cat.id
-                  ? 'bg-blue-50 text-blue-600 border-blue-200'
-                  : '',
+                  ? "bg-blue-50 text-blue-600 border-blue-200"
+                  : "",
               )}
             >
               {cat.name}
@@ -153,7 +146,10 @@ export function KbPage() {
           </div>
         ) : (
           filteredArticles.map((article) => (
-            <Card key={article.id} className="hover:shadow-md transition-shadow cursor-pointer">
+            <Card
+              key={article.id}
+              className="hover:shadow-md transition-shadow cursor-pointer"
+            >
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between">
                   <div>
@@ -169,7 +165,11 @@ export function KbPage() {
                     </div>
                   </div>
                   {article.aiGenerated && (
-                    <Badge variant="secondary" className="text-xs" title="AI-generated">
+                    <Badge
+                      variant="secondary"
+                      className="text-xs"
+                      title="AI-generated"
+                    >
                       AI
                     </Badge>
                   )}
@@ -192,5 +192,5 @@ export function KbPage() {
 
 // Helper used inline for conditional badge styling
 function cn(...classes: (string | boolean | undefined | null)[]): string {
-  return classes.filter(Boolean).join(' ');
+  return classes.filter(Boolean).join(" ");
 }

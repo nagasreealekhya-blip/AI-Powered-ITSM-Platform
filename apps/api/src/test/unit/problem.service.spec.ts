@@ -154,7 +154,7 @@ describe('ProblemService', () => {
       const result = await service.findOne('problem-id', mockUser);
 
       expect(problemRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'problem-id' },
+        where: { id: 'problem-id', tenantId: 'tenant-id' },
         relations: ['createdBy', 'knownError', 'incidentLinks', 'incidentLinks.incident'],
       });
       expect(result.id).toBe('problem-id');

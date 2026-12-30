@@ -138,7 +138,7 @@ describe('ChangeService', () => {
       const result = await service.findOne('change-1', mockUser);
 
       expect(changeRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'change-1' },
+        where: { id: 'change-1', tenantId: 'tenant-id' },
         relations: ['requestedBy', 'changeManager', 'approvals', 'approvals.approver'],
       });
       expect(result.id).toBe('change-1');

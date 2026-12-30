@@ -1,15 +1,22 @@
 /**
  * Changes Page — view change requests and approval workflow.
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
-import { Clock, Plus, ShieldAlert, CheckCircle } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/Table";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Plus, CheckCircle } from "lucide-react";
 
 interface ChangeRequest {
   id: string;
@@ -31,30 +38,30 @@ interface ChangeRequest {
 export function ChangesPage() {
   const [changes, setChanges] = useState<ChangeRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const { user } = useAuth();
 
   const canManage =
-    user?.roles?.includes('admin') ||
-    user?.roles?.includes('manager') ||
-    user?.roles?.includes('technician');
+    user?.roles?.includes("admin") ||
+    user?.roles?.includes("manager") ||
+    user?.roles?.includes("technician");
 
   useEffect(() => {
     api
-      .get('/api/v1/changes')
+      .get("/api/v1/changes")
       .then((res: any) => setChanges(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
   const STATUS_BADGE: Record<string, string> = {
-    draft: 'outline',
-    submitted: 'secondary',
-    approved: 'success',
-    rejected: 'destructive',
-    implemented: 'info',
-    closed: 'secondary',
-    failed: 'destructive',
+    draft: "outline",
+    submitted: "secondary",
+    approved: "success",
+    rejected: "destructive",
+    implemented: "info",
+    closed: "secondary",
+    failed: "destructive",
   };
 
   if (loading) {
@@ -85,7 +92,7 @@ export function ChangesPage() {
         {canManage && (
           <Button
             onClick={() => {
-              alert('Create change request form — coming in next sprint');
+              alert("Create change request form — coming in next sprint");
             }}
           >
             <Plus className="mr-2 h-4 w-5" />
@@ -127,14 +134,22 @@ export function ChangesPage() {
                   </TableCell>
                   <TableCell>
                     <Badge
-                      variant={c.risk === 'critical' ? 'destructive' : c.risk === 'high' ? 'warning' : 'secondary'}
+                      variant={
+                        c.risk === "critical"
+                          ? "destructive"
+                          : c.risk === "high"
+                            ? "warning"
+                            : "secondary"
+                      }
                       className="text-xs"
                     >
                       {c.risk}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={(STATUS_BADGE[c.status] as any) || 'secondary'}>
+                    <Badge
+                      variant={(STATUS_BADGE[c.status] as any) || "secondary"}
+                    >
                       {c.status}
                     </Badge>
                   </TableCell>

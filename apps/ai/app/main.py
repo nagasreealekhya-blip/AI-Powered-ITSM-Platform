@@ -15,28 +15,28 @@ Design: decision support, not decision maker. Every prediction carries a
 confidence score; low-confidence results require human confirmation.
 """
 
-import os
 import logging
-import time
+import os
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1.router import router as v1_router
-from app.services.model_registry import model_registry
-from app.services.training_service import seed_and_train
-from app.services.evaluation_service import evaluate_all_tenants
-
 # Prometheus metrics
 from prometheus_client import (
-    Counter,
-    Histogram,
-    Gauge,
-    generate_latest,
     CONTENT_TYPE_LATEST,
+    Counter,
+    Gauge,
+    Histogram,
+    generate_latest,
 )
 from starlette.responses import Response
+
+from app.api.v1.router import router as v1_router
+from app.services.evaluation_service import evaluate_all_tenants
+from app.services.model_registry import model_registry
+from app.services.training_service import seed_and_train
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("itsm-ai")
@@ -66,7 +66,6 @@ def init_tracing():
         from opentelemetry.sdk.resources import Resource
         from opentelemetry.sdk.trace import TracerProvider
         from opentelemetry.sdk.trace.export import BatchSpanProcessor
-        from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
         resource = Resource.create(
             {

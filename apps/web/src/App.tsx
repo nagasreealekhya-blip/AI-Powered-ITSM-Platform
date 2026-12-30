@@ -1,26 +1,26 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuthProvider, useAuth } from '@/lib/auth';
-import { Layout } from '@/components/layout/Layout';
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { Layout } from "@/components/layout/Layout";
 
 // Pages
-import { LoginPage, RegisterPage } from '@/pages/auth/Login';
-import { DashboardPage } from '@/pages/dashboard/Page';
-import { IncidentsListPage } from '@/pages/incidents/List';
-import { IncidentDetailPage } from '@/pages/incidents/Detail';
-import { IncidentsCreatePage } from '@/pages/incidents/Create';
-import { IncidentEditPage } from '@/pages/incidents/Edit';
-import { ErrorBoundary } from '@/components/incidents/ErrorBoundary';
-import { ChatbotPage } from '@/pages/chatbot/Page';
-import { CatalogPage } from '@/pages/catalog/Page';
-import { KbPage } from '@/pages/kb/Page';
-import { AnalyticsPage } from '@/pages/analytics/Page';
-import { NotificationsPage } from '@/pages/notifications/Page';
-import { SettingsPage } from '@/pages/settings/Page';
-import { ProblemsPage } from '@/pages/problems/Page';
-import { ChangesPage } from '@/pages/changes/Page';
-import { AdminUsersPage } from '@/pages/admin/Users';
-import { AdminRolesPage } from '@/pages/admin/Roles';
+import { LoginPage, RegisterPage } from "@/pages/auth/Login";
+import { DashboardPage } from "@/pages/dashboard/Page";
+import { IncidentsListPage } from "@/pages/incidents/List";
+import { IncidentDetailPage } from "@/pages/incidents/Detail";
+import { IncidentsCreatePage } from "@/pages/incidents/Create";
+import { IncidentEditPage } from "@/pages/incidents/Edit";
+import { ErrorBoundary } from "@/components/incidents/ErrorBoundary";
+import { ChatbotPage } from "@/pages/chatbot/Page";
+import { CatalogPage } from "@/pages/catalog/Page";
+import { KbPage } from "@/pages/kb/Page";
+import { AnalyticsPage } from "@/pages/analytics/Page";
+import { NotificationsPage } from "@/pages/notifications/Page";
+import { SettingsPage } from "@/pages/settings/Page";
+import { ProblemsPage } from "@/pages/problems/Page";
+import { ChangesPage } from "@/pages/changes/Page";
+import { AdminUsersPage } from "@/pages/admin/Users";
+import { AdminRolesPage } from "@/pages/admin/Roles";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -29,7 +29,7 @@ const queryClient = new QueryClient({
 });
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { user, isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
 
   if (isLoading) {
     return (
@@ -46,7 +46,13 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-function RequireRole({ children, roles }: { children: React.ReactNode; roles: string[] }) {
+function RequireRole({
+  children,
+  roles,
+}: {
+  children: React.ReactNode;
+  roles: string[];
+}) {
   const { user } = useAuth();
 
   if (!user) {
@@ -59,7 +65,9 @@ function RequireRole({ children, roles }: { children: React.ReactNode; roles: st
       <div className="flex h-screen items-center justify-center p-4">
         <div className="text-center">
           <h2 className="text-xl font-bold">Access Denied</h2>
-          <p className="text-gray-600 mt-2">You don't have permission to view this page.</p>
+          <p className="text-gray-600 mt-2">
+            You don't have permission to view this page.
+          </p>
         </div>
       </div>
     );
@@ -93,11 +101,23 @@ export default function App() {
               <Route path="/incidents" element={<IncidentsListPage />} />
               <Route path="/incidents/new" element={<IncidentsCreatePage />} />
               <Route path="/incidents/:id" element={<IncidentDetailPage />} />
-              <Route path="/incidents/:id/edit" element={<IncidentEditPage />} />
+              <Route
+                path="/incidents/:id/edit"
+                element={<IncidentEditPage />}
+              />
               <Route path="/chatbot" element={<ChatbotPage />} />
               <Route path="/catalog" element={<CatalogPage />} />
               <Route path="/kb" element={<KbPage />} />
-              <Route path="/analytics" element={<RequireRole roles={['admin', 'manager', 'technician', 'viewer']}><AnalyticsPage /></RequireRole>} />
+              <Route
+                path="/analytics"
+                element={
+                  <RequireRole
+                    roles={["admin", "manager", "technician", "viewer"]}
+                  >
+                    <AnalyticsPage />
+                  </RequireRole>
+                }
+              />
               <Route path="/problems" element={<ProblemsPage />} />
               <Route path="/changes" element={<ChangesPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
@@ -105,7 +125,7 @@ export default function App() {
               <Route
                 path="/admin/users"
                 element={
-                  <RequireRole roles={['admin']}>
+                  <RequireRole roles={["admin"]}>
                     <AdminUsersPage />
                   </RequireRole>
                 }
@@ -113,7 +133,7 @@ export default function App() {
               <Route
                 path="/admin/roles"
                 element={
-                  <RequireRole roles={['admin']}>
+                  <RequireRole roles={["admin"]}>
                     <AdminRolesPage />
                   </RequireRole>
                 }

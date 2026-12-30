@@ -1,38 +1,43 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { useQuery } from '@tanstack/react-query';
-import { incidentsService } from '@/services';
-import { useIncidentStore } from '@/store';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
-import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
-import { Ticket, Plus, Clock, AlertTriangle, Search, Filter } from 'lucide-react';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { incidentsService } from "@/services";
+import { useIncidentStore } from "@/store";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/Table";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { Ticket, Clock, Search, Filter } from "lucide-react";
 
 const PRIORITY_BADGE: Record<string, string> = {
-  'P1 - Critical': 'destructive',
-  'P2 - High': 'warning',
-  'P3 - Medium': 'secondary',
-  'P4 - Low': 'outline',
+  "P1 - Critical": "destructive",
+  "P2 - High": "warning",
+  "P3 - Medium": "secondary",
+  "P4 - Low": "outline",
 };
 
 const STATUS_BADGE: Record<string, string> = {
-  new: 'outline',
-  assigned: 'secondary',
-  in_progress: 'info',
-  pending_user: 'warning',
-  resolved: 'success',
-  closed: 'secondary',
-  reopened: 'destructive',
+  new: "outline",
+  assigned: "secondary",
+  in_progress: "info",
+  pending_user: "warning",
+  resolved: "success",
+  closed: "secondary",
+  reopened: "destructive",
 };
 
 export function IncidentsListPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
 
   // --- Zustand store for UI/filter state ---
   const filter = useIncidentStore((s) => s.filter);
@@ -42,7 +47,7 @@ export function IncidentsListPage() {
   const setRefreshing = useIncidentStore((s) => s.setRefreshing);
 
   // --- Local UI state ---
-  const [error, setError] = useState('');
+  const [error] = useState("");
 
   // --- TanStack Query: server state ---
   const {
@@ -51,7 +56,7 @@ export function IncidentsListPage() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['incidents', filter],
+    queryKey: ["incidents", filter],
     queryFn: () =>
       incidentsService.list({
         page: filter.page,
@@ -110,7 +115,7 @@ export function IncidentsListPage() {
         </div>
         <div className="flex gap-2">
           <Button
-            onClick={() => navigate('/incidents/new')}
+            onClick={() => navigate("/incidents/new")}
             className="flex items-center"
           >
             <Ticket className="mr-2 h-4 w-5" />
@@ -127,23 +132,38 @@ export function IncidentsListPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4">
-          <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+          <form
+            onSubmit={handleSearch}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 items-end"
+          >
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-600">Search</label>
+              <label
+                className="text-xs font-medium text-gray-600"
+                htmlFor="filter-search"
+              >
+                Search
+              </label>
               <Input
-                value={filter.search ?? ''}
+                id="filter-search"
+                value={filter.search ?? ""}
                 onChange={(e) =>
-                  handleFilterChange('search', e.target.value || undefined)
+                  handleFilterChange("search", e.target.value || undefined)
                 }
                 placeholder="Search tickets..."
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-600">Status</label>
+              <label
+                className="text-xs font-medium text-gray-600"
+                htmlFor="filter-status"
+              >
+                Status
+              </label>
               <Select
-                value={filter.status ?? ''}
+                id="filter-status"
+                value={filter.status ?? ""}
                 onValueChange={(value) =>
-                  handleFilterChange('status', value || undefined)
+                  handleFilterChange("status", value || undefined)
                 }
               >
                 <option value="">All statuses</option>
@@ -156,11 +176,17 @@ export function IncidentsListPage() {
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-600">Priority</label>
+              <label
+                className="text-xs font-medium text-gray-600"
+                htmlFor="filter-priority"
+              >
+                Priority
+              </label>
               <Select
-                value={filter.priorityId ?? ''}
+                id="filter-priority"
+                value={filter.priorityId ?? ""}
                 onValueChange={(value) =>
-                  handleFilterChange('priorityId', value || undefined)
+                  handleFilterChange("priorityId", value || undefined)
                 }
               >
                 <option value="">All priorities</option>
@@ -171,11 +197,17 @@ export function IncidentsListPage() {
               </Select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-gray-600">Category</label>
+              <label
+                className="text-xs font-medium text-gray-600"
+                htmlFor="filter-category"
+              >
+                Category
+              </label>
               <Select
-                value={filter.categoryId ?? ''}
+                id="filter-category"
+                value={filter.categoryId ?? ""}
                 onValueChange={(value) =>
-                  handleFilterChange('categoryId', value || undefined)
+                  handleFilterChange("categoryId", value || undefined)
                 }
               >
                 <option value="">All categories</option>
@@ -187,11 +219,7 @@ export function IncidentsListPage() {
               </Select>
             </div>
             <div className="flex items-end gap-2">
-              <Button
-                type="submit"
-                onClick={handleSearch}
-                className="w-full"
-              >
+              <Button type="submit" onClick={handleSearch} className="w-full">
                 <Search className="mr-2 h-4 w-5" />
                 Apply
               </Button>
@@ -212,8 +240,12 @@ export function IncidentsListPage() {
       {/* Results count */}
       <div className="flex items-center justify-between">
         <span className="text-sm text-gray-500">
-          {meta ? `${meta.total} ticket${meta.total !== 1 ? 's' : ''}` : '0 tickets'}
-          {isFetching && <span className="ml-2 text-xs text-gray-400">updating…</span>}
+          {meta
+            ? `${meta.total} ticket${meta.total !== 1 ? "s" : ""}`
+            : "0 tickets"}
+          {isFetching && (
+            <span className="ml-2 text-xs text-gray-400">updating…</span>
+          )}
         </span>
         <Button
           variant="outline"
@@ -222,7 +254,9 @@ export function IncidentsListPage() {
           disabled={isFetching}
           className="flex items-center gap-2"
         >
-          <Clock className={`h-4 w-5 ${refreshing || isFetching ? 'animate-spin' : ''}`} />
+          <Clock
+            className={`h-4 w-5 ${refreshing || isFetching ? "animate-spin" : ""}`}
+          />
           Refresh
         </Button>
       </div>
@@ -241,9 +275,7 @@ export function IncidentsListPage() {
                 <TableHead>Priority</TableHead>
                 <TableHead>Assignee</TableHead>
                 <TableHead>SLA</TableHead>
-                <TableHead className="text-right">
-                  Actions
-                </TableHead>
+                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -252,22 +284,33 @@ export function IncidentsListPage() {
                   key={ticket.id}
                   onClick={() => navigate(`/incidents/${ticket.id}`)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') navigate(`/incidents/${ticket.id}`);
+                    if (e.key === "Enter") navigate(`/incidents/${ticket.id}`);
                   }}
                   role="button"
                   tabIndex={0}
                   aria-label={`View ticket ${ticket.ticketNumber}: ${ticket.title}`}
                   className="cursor-pointer hover:bg-muted/50"
                 >
-                  <TableCell className="font-mono text-sm font-medium">{ticket.ticketNumber}</TableCell>
+                  <TableCell className="font-mono text-sm font-medium">
+                    {ticket.ticketNumber}
+                  </TableCell>
                   <TableCell className="font-medium">{ticket.title}</TableCell>
                   <TableCell>
-                    <Badge variant={(STATUS_BADGE[ticket.status] as any) || 'secondary'}>
+                    <Badge
+                      variant={
+                        (STATUS_BADGE[ticket.status] as any) || "secondary"
+                      }
+                    >
                       {ticket.status}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={(PRIORITY_BADGE[ticket.priority?.name] as any) || 'secondary'}>
+                    <Badge
+                      variant={
+                        (PRIORITY_BADGE[ticket.priority?.name] as any) ||
+                        "secondary"
+                      }
+                    >
                       {ticket.priority?.name}
                     </Badge>
                   </TableCell>
@@ -278,14 +321,19 @@ export function IncidentsListPage() {
                   </TableCell>
                   <TableCell>
                     {ticket.slaBreached ? (
-                      <Badge variant="destructive" className="text-xs">Breached</Badge>
+                      <Badge variant="destructive" className="text-xs">
+                        Breached
+                      </Badge>
                     ) : (
                       <span className="text-xs text-gray-500">On track</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
                     <button
-                      onClick={(e) => { e.stopPropagation(); navigate(`/incidents/${ticket.id}`); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/incidents/${ticket.id}`);
+                      }}
                       aria-label={`View details for ${ticket.ticketNumber}`}
                     >
                       View

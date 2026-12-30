@@ -1,26 +1,35 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Alert } from '@/components/ui/Alert';
-import { Ticket, ShieldCheck, Clock, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { Ticket, ShieldCheck, Clock, AlertCircle } from "lucide-react";
 
 interface MetricCardProps {
   title: string;
   value: number | string;
   change?: string;
-  changeType?: 'positive' | 'negative' | 'neutral';
+  changeType?: "positive" | "negative" | "neutral";
   icon: React.ReactNode;
   ariaLabel?: string;
 }
 
-function MetricCard({ title, value, change, changeType = 'neutral', icon, ariaLabel }: MetricCardProps) {
+function MetricCard({
+  title,
+  value,
+  change,
+  changeType = "neutral",
+  icon,
+  ariaLabel,
+}: MetricCardProps) {
   return (
     <Card aria-label={ariaLabel || title}>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <div className="text-gray-400" aria-hidden="true">{icon}</div>
+        <div className="text-gray-400" aria-hidden="true">
+          {icon}
+        </div>
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>
@@ -28,11 +37,11 @@ function MetricCard({ title, value, change, changeType = 'neutral', icon, ariaLa
           <div className="text-xs mt-1">
             <Badge
               variant={
-                changeType === 'positive'
-                  ? 'success'
-                  : changeType === 'negative'
-                    ? 'destructive'
-                    : 'secondary'
+                changeType === "positive"
+                  ? "success"
+                  : changeType === "negative"
+                    ? "destructive"
+                    : "secondary"
               }
             >
               {change}
@@ -48,11 +57,11 @@ export function DashboardPage() {
   const { user } = useAuth();
   const [metrics, setMetrics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   useEffect(() => {
     api
-      .get('/api/v1/analytics/dashboard')
+      .get("/api/v1/analytics/dashboard")
       .then((res: any) => setMetrics(res.data))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
@@ -79,7 +88,9 @@ export function DashboardPage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <h1 className="text-2xl font-bold">Dashboard</h1>
         <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-500">Welcome back, {user?.firstName}</span>
+          <span className="text-sm text-gray-500">
+            Welcome back, {user?.firstName}
+          </span>
         </div>
       </div>
 

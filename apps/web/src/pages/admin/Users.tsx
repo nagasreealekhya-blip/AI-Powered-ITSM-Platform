@@ -2,17 +2,24 @@
  * Admin — User Management (RBAC)
  * Create, view, edit users; assign roles; MFA status.
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Alert } from '@/components/ui/Alert';
-import { Label } from '@/components/ui/Label';
-import { Plus, Search } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/Table";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Alert } from "@/components/ui/Alert";
+import { Label } from "@/components/ui/Label";
+import { Plus } from "lucide-react";
 
 interface UserRow {
   id: string;
@@ -30,16 +37,16 @@ interface UserRow {
 export function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>('');
-  const [search, setSearch] = useState('');
+  const [error, setError] = useState<string>("");
+  const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
-  const [newEmail, setNewEmail] = useState('');
-  const [newFirstName, setNewFirstName] = useState('');
-  const [newLastName, setNewLastName] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [newEmail, setNewEmail] = useState("");
+  const [newFirstName, setNewFirstName] = useState("");
+  const [newLastName, setNewLastName] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const { user } = useAuth();
 
-  const isAdmin = user?.roles?.includes('admin');
+  const isAdmin = user?.roles?.includes("admin");
 
   useEffect(() => {
     loadUsers();
@@ -47,10 +54,10 @@ export function AdminUsersPage() {
 
   async function loadUsers() {
     try {
-      const res = await api.get<UserRow[]>('/api/v1/auth/users');
+      const res = await api.get<UserRow[]>("/api/v1/auth/users");
       setUsers(res);
     } catch (err: any) {
-      setError(err.message || 'Failed to load users');
+      setError(err.message || "Failed to load users");
     } finally {
       setLoading(false);
     }
@@ -58,19 +65,22 @@ export function AdminUsersPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
     try {
-      await api.post('/api/v1/auth/users', {
+      await api.post("/api/v1/auth/users", {
         email: newEmail,
         password: newPassword,
         firstName: newFirstName,
         lastName: newLastName,
       });
       setCreating(false);
-      setNewEmail(''); setNewFirstName(''); setNewLastName(''); setNewPassword('');
+      setNewEmail("");
+      setNewFirstName("");
+      setNewLastName("");
+      setNewPassword("");
       loadUsers();
     } catch (err: any) {
-      setError(err.message || 'Failed to create user');
+      setError(err.message || "Failed to create user");
     }
   };
 
@@ -79,7 +89,7 @@ export function AdminUsersPage() {
       await api.patch(`/api/v1/auth/users/${id}`, { isActive: active });
       loadUsers();
     } catch (err: any) {
-      setError(err.message || 'Failed to update user');
+      setError(err.message || "Failed to update user");
     }
   };
 
@@ -113,11 +123,16 @@ export function AdminUsersPage() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">User Management</h1>
-          <p className="text-sm text-gray-500">Manage users, roles, and MFA status</p>
+          <p className="text-sm text-gray-500">
+            Manage users, roles, and MFA status
+          </p>
         </div>
-        <Button onClick={() => setCreating(!creating)} className="flex items-center">
+        <Button
+          onClick={() => setCreating(!creating)}
+          className="flex items-center"
+        >
           <Plus className="mr-2 h-4 w-5" />
-          {creating ? 'Cancel' : 'Add User'}
+          {creating ? "Cancel" : "Add User"}
         </Button>
       </div>
 
@@ -224,16 +239,19 @@ export function AdminUsersPage() {
                       ))}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={u.mfaEnabled ? 'success' : 'outline'} className="text-xs">
-                        {u.mfaEnabled ? 'Enabled' : 'Disabled'}
+                      <Badge
+                        variant={u.mfaEnabled ? "success" : "outline"}
+                        className="text-xs"
+                      >
+                        {u.mfaEnabled ? "Enabled" : "Disabled"}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={u.isActive ? 'success' : 'destructive'}
+                        variant={u.isActive ? "success" : "destructive"}
                         className="text-xs"
                       >
-                        {u.isActive ? 'Active' : 'Inactive'}
+                        {u.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -242,7 +260,7 @@ export function AdminUsersPage() {
                         size="sm"
                         onClick={() => handleToggleActive(u.id, !u.isActive)}
                       >
-                        {u.isActive ? 'Deactivate' : 'Activate'}
+                        {u.isActive ? "Deactivate" : "Activate"}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -255,4 +273,3 @@ export function AdminUsersPage() {
     </div>
   );
 }
-

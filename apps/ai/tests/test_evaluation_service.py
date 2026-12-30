@@ -3,16 +3,12 @@ Unit tests for the AI evaluation service.
 Covers metric computation, calibration, and result persistence.
 """
 
-import json
-import tempfile
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-import pytest
 
-from app.services.evaluation_service import evaluate_model, _calibration_curve
 from app.models.triage_model import TriageModel
+from app.services.evaluation_service import _calibration_curve, evaluate_model
 
 
 def test_calibration_curve_basic():

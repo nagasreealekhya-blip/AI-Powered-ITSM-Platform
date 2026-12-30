@@ -1,12 +1,12 @@
-import { vi } from 'vitest';
+import { vi } from "vitest";
 
 declare const global: any;
 
 // Register jest-dom matchers (toBeInTheDocument, etc.)
-import '@testing-library/jest-dom/vitest';
+import "@testing-library/jest-dom/vitest";
 
 // Mock matchMedia for jsdom
-Object.defineProperty(window, 'matchMedia', {
+Object.defineProperty(window, "matchMedia", {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({
     matches: false,
@@ -37,7 +37,7 @@ const localStorageMock = (() => {
   };
 })();
 
-Object.defineProperty(window, 'localStorage', {
+Object.defineProperty(window, "localStorage", {
   value: localStorageMock,
 });
 

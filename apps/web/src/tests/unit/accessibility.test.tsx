@@ -1,18 +1,17 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
-import axe from 'axe-core';
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import axe from "axe-core";
 
-describe('Accessibility (axe-core)', () => {
+describe("Accessibility (axe-core)", () => {
   beforeEach(() => {
     // Reset document body
-    document.body.innerHTML = '';
+    document.body.innerHTML = "";
   });
 
   afterEach(() => {
-    document.body.innerHTML = '';
+    document.body.innerHTML = "";
   });
 
-  it('should have no axe violations on a sample form', async () => {
+  it("should have no axe violations on a sample form", async () => {
     document.body.innerHTML = `
       <main>
         <form>
@@ -27,14 +26,14 @@ describe('Accessibility (axe-core)', () => {
     expect(results.violations).toEqual([]);
   });
 
-  it('should detect missing label as violation', async () => {
+  it("should detect missing label as violation", async () => {
     document.body.innerHTML = `
       <input type="email" id="email" name="email" required />
     `;
 
     const results = await axe.run(document.body);
     const labelViolations = results.violations.filter(
-      (v) => v.id === 'label' || v.id === 'aria-label' || v.id === 'title',
+      (v) => v.id === "label" || v.id === "aria-label" || v.id === "title",
     );
     expect(labelViolations.length).toBeGreaterThan(0);
   });

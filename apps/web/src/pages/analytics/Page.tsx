@@ -1,13 +1,18 @@
 /**
  * Analytics Page — executive dashboard metrics, SLA compliance, trends.
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Alert } from '@/components/ui/Alert';
-import { Ticket, ShieldCheck, Clock, AlertCircle, BarChart3 } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import {
+  Ticket,
+  ShieldCheck,
+  Clock,
+  AlertCircle,
+  BarChart3,
+} from "lucide-react";
 
 interface DashboardMetrics {
   totalTickets: number;
@@ -26,13 +31,13 @@ interface DashboardMetrics {
 export function AnalyticsPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [dateFilter, setDateFilter] = useState('');
+  const [error, setError] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
 
   useEffect(() => {
     const url = dateFilter
       ? `/api/v1/analytics/dashboard?date=${dateFilter}`
-      : '/api/v1/analytics/dashboard';
+      : "/api/v1/analytics/dashboard";
     api
       .get(url)
       .then((res: any) => setMetrics(res.data || res))
@@ -66,7 +71,9 @@ export function AnalyticsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <label className="text-sm text-gray-600">Date:</label>
+          <label className="text-sm text-gray-600" htmlFor="dateFilter">
+            Date:
+          </label>
           <input
             type="date"
             value={dateFilter}
@@ -86,7 +93,9 @@ export function AnalyticsPage() {
             <Ticket className="h-5 w-5 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">{metrics?.totalTickets ?? 0}</div>
+            <div className="text-3xl font-bold">
+              {metrics?.totalTickets ?? 0}
+            </div>
           </CardContent>
         </Card>
         <Card>
@@ -102,7 +111,9 @@ export function AnalyticsPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">SLA Compliance</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              SLA Compliance
+            </CardTitle>
             <ShieldCheck className="h-5 w-5 text-green-600" />
           </CardHeader>
           <CardContent>
@@ -113,7 +124,9 @@ export function AnalyticsPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Avg Resolution</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Avg Resolution
+            </CardTitle>
             <Clock className="h-5 w-5 text-purple-600" />
           </CardHeader>
           <CardContent>
@@ -135,7 +148,10 @@ export function AnalyticsPage() {
           <CardContent>
             <div className="space-y-3">
               {(metrics?.ticketVolumeByPriority || []).map((item) => (
-                <div key={item.priority} className="flex items-center justify-between">
+                <div
+                  key={item.priority}
+                  className="flex items-center justify-between"
+                >
                   <span className="text-sm">{item.priority}</span>
                   <Badge variant="secondary">{item.count}</Badge>
                 </div>
@@ -153,7 +169,10 @@ export function AnalyticsPage() {
           <CardContent>
             <div className="space-y-3">
               {(metrics?.ticketVolumeByCategory || []).map((item) => (
-                <div key={item.category} className="flex items-center justify-between">
+                <div
+                  key={item.category}
+                  className="flex items-center justify-between"
+                >
                   <span className="text-sm">{item.category}</span>
                   <Badge variant="outline">{item.count}</Badge>
                 </div>
@@ -164,7 +183,7 @@ export function AnalyticsPage() {
       </div>
 
       <div className="text-xs text-gray-400 text-center mt-4">
-        Generated at: {metrics?.generatedAt ?? '—'}
+        Generated at: {metrics?.generatedAt ?? "—"}
       </div>
     </div>
   );

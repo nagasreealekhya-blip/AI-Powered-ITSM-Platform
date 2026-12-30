@@ -1,19 +1,18 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
-import { Ticket, Clock, User, AlertTriangle, ShieldAlert, Mail } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
 
 export function IncidentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [ticket, setTicket] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const { user } = useAuth();
 
   useEffect(() => {
@@ -36,14 +35,14 @@ export function IncidentDetailPage() {
     return (
       <div className="p-4">
         <Alert variant="error">{error}</Alert>
-        <Button variant="outline" onClick={() => navigate('/incidents')}>
+        <Button variant="outline" onClick={() => navigate("/incidents")}>
           Back to queue
         </Button>
       </div>
     );
   }
 
-  const isRequester = user?.roles?.includes('requester');
+  const isRequester = user?.roles?.includes("requester");
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -58,7 +57,7 @@ export function IncidentDetailPage() {
               Edit
             </Button>
           )}
-          <Button variant="outline" onClick={() => navigate('/incidents')}>
+          <Button variant="outline" onClick={() => navigate("/incidents")}>
             Back
           </Button>
         </div>
@@ -73,7 +72,9 @@ export function IncidentDetailPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-xs text-gray-500 uppercase">Status</p>
-                <Badge variant={ticket.status === 'new' ? 'outline' : 'secondary'}>
+                <Badge
+                  variant={ticket.status === "new" ? "outline" : "secondary"}
+                >
                   {ticket.status}
                 </Badge>
               </div>
@@ -83,7 +84,9 @@ export function IncidentDetailPage() {
               </div>
               <div>
                 <p className="text-xs text-gray-500 uppercase">Category</p>
-                <span className="text-sm">{ticket.category?.name || 'Uncategorized'}</span>
+                <span className="text-sm">
+                  {ticket.category?.name || "Uncategorized"}
+                </span>
               </div>
               <div>
                 <p className="text-xs text-gray-500 uppercase">Source</p>
@@ -95,11 +98,15 @@ export function IncidentDetailPage() {
               </div>
               <div>
                 <p className="text-xs text-gray-500 uppercase">Assignee</p>
-                <span className="text-sm">{ticket.assignee?.name || 'Unassigned'}</span>
+                <span className="text-sm">
+                  {ticket.assignee?.name || "Unassigned"}
+                </span>
               </div>
               <div className="col-span-2">
                 <p className="text-xs text-gray-500 uppercase">Description</p>
-                <p className="text-sm whitespace-pre-wrap">{ticket.description}</p>
+                <p className="text-sm whitespace-pre-wrap">
+                  {ticket.description}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -113,34 +120,41 @@ export function IncidentDetailPage() {
             <div className="space-y-3">
               <div className="flex justify-between">
                 <span className="text-sm text-gray-600">SLA Due</span>
-                <span className="text-sm font-medium">{new Date(ticket.slaDueAt).toLocaleString()}</span>
+                <span className="text-sm font-medium">
+                  {new Date(ticket.slaDueAt).toLocaleString()}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-sm text-gray-600">SLA Breached</span>
-                <Badge variant={ticket.slaBreached ? 'destructive' : 'success'}>
-                  {ticket.slaBreached ? 'Yes' : 'No'}
+                <Badge variant={ticket.slaBreached ? "destructive" : "success"}>
+                  {ticket.slaBreached ? "Yes" : "No"}
                 </Badge>
               </div>
               <div className="flex justify-between">
                 <span className="text-sm text-gray-600">AI Confidence</span>
                 <span className="text-sm font-medium">
-                  {Math.round((ticket.aiSuggestions?.confidence?.category || 0) * 100)}%
+                  {Math.round(
+                    (ticket.aiSuggestions?.confidence?.category || 0) * 100,
+                  )}
+                  %
                 </span>
               </div>
               <div className="pt-2 border-t border-gray-100">
-                <p className="text-xs text-gray-500 uppercase">AI Suggestions</p>
+                <p className="text-xs text-gray-500 uppercase">
+                  AI Suggestions
+                </p>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
                     <span>Category:</span>
-                    <span>{ticket.aiSuggestions?.categoryId || 'N/A'}</span>
+                    <span>{ticket.aiSuggestions?.categoryId || "N/A"}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>Priority:</span>
-                    <span>{ticket.aiSuggestions?.priorityId || 'N/A'}</span>
+                    <span>{ticket.aiSuggestions?.priorityId || "N/A"}</span>
                   </div>
                   <div className="flex justify-between text-sm">
                     <span>Assignee:</span>
-                    <span>{ticket.aiSuggestions?.assigneeId || 'N/A'}</span>
+                    <span>{ticket.aiSuggestions?.assigneeId || "N/A"}</span>
                   </div>
                 </div>
               </div>

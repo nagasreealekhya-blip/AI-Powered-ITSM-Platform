@@ -1,16 +1,14 @@
 /**
  * Service Catalog Page — browse services and submit service requests.
  */
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Badge } from '@/components/ui/Badge';
-import { Alert } from '@/components/ui/Alert';
-import { Plus, FileText, Ticket, Clock } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { FileText, Clock } from "lucide-react";
 
 interface Service {
   id: string;
@@ -29,16 +27,15 @@ interface Service {
 export function CatalogPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  const { user } = useAuth();
+  const [submitError, setSubmitError] = useState("");
   const navigate = useNavigate();
 
   useEffect(() => {
     api
-      .get('/api/v1/catalog/services')
+      .get("/api/v1/catalog/services")
       .then((res: any) => setServices(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
@@ -46,7 +43,7 @@ export function CatalogPage() {
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitError('');
+    setSubmitError("");
     setSubmitting(true);
     try {
       const formData: Record<string, unknown> = {};
@@ -58,16 +55,16 @@ export function CatalogPage() {
         }
       }
 
-      await api.post('/api/v1/catalog/requests', {
+      await api.post("/api/v1/catalog/requests", {
         serviceId: selectedService!.id,
         formData,
       });
 
       setSelectedService(null);
       setSubmitting(false);
-      navigate('/catalog');
+      navigate("/catalog");
     } catch (err: any) {
-      setSubmitError(err.message || 'Failed to submit service request');
+      setSubmitError(err.message || "Failed to submit service request");
       setSubmitting(false);
     }
   };
@@ -89,7 +86,7 @@ export function CatalogPage() {
             Browse available services and submit requests
           </p>
         </div>
-        <Button onClick={() => navigate('/dashboard')} variant="outline">
+        <Button onClick={() => navigate("/dashboard")} variant="outline">
           <FileText className="mr-2 h-4 w-5" />
           Back to dashboard
         </Button>
@@ -100,9 +97,14 @@ export function CatalogPage() {
       {/* Service grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {services.map((service) => (
-          <Card key={service.id} className="hover:shadow-md transition-shadow cursor-pointer">
+          <Card
+            key={service.id}
+            className="hover:shadow-md transition-shadow cursor-pointer"
+          >
             <CardHeader>
-              <CardTitle className="text-base font-semibold">{service.name}</CardTitle>
+              <CardTitle className="text-base font-semibold">
+                {service.name}
+              </CardTitle>
               <p className="text-xs text-gray-500">{service.category}</p>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -112,10 +114,10 @@ export function CatalogPage() {
                   {service.fulfillmentGroup}
                 </span>
                 <Badge
-                  variant={service.requiresApproval ? 'warning' : 'success'}
+                  variant={service.requiresApproval ? "warning" : "success"}
                   className="text-xs"
                 >
-                  {service.requiresApproval ? 'Needs Approval' : 'Auto-approve'}
+                  {service.requiresApproval ? "Needs Approval" : "Auto-approve"}
                 </Badge>
               </div>
               <Button
@@ -123,7 +125,7 @@ export function CatalogPage() {
                 className="w-full"
                 disabled={!service.isActive}
               >
-                {service.isActive ? 'Request Service' : 'Unavailable'}
+                {service.isActive ? "Request Service" : "Unavailable"}
               </Button>
             </CardContent>
           </Card>
@@ -139,22 +141,26 @@ export function CatalogPage() {
           <CardContent>
             {submitError && <Alert variant="error">{submitError}</Alert>}
             <form onSubmit={handleSubmitRequest} className="space-y-4">
-              {selectedService.formSchema.fields.map((field: any, idx: number) => (
-                <div key={idx} className="space-y-1">
-                  <label className="text-sm font-medium text-gray-700">
-                    {field.label}
-                  </label>
-                  <input
-                    name={field.name}
-                    type={field.type === 'select' ? 'text' : field.type}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-                    placeholder={field.type === 'select'
-                      ? `Select ${field.label} (${field.options?.join(', ')})`
-                      : field.label}
-                    required={field.required}
-                  />
-                </div>
-              ))}
+              {selectedService.formSchema.fields.map(
+                (field: any, idx: number) => (
+                  <div key={idx} className="space-y-1">
+                    <label className="text-sm font-medium text-gray-700">
+                      {field.label}
+                    </label>
+                    <input
+                      name={field.name}
+                      type={field.type === "select" ? "text" : field.type}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                      placeholder={
+                        field.type === "select"
+                          ? `Select ${field.label} (${field.options?.join(", ")})`
+                          : field.label
+                      }
+                      required={field.required}
+                    />
+                  </div>
+                ),
+              )}
               <div className="flex justify-end gap-2 pt-4">
                 <Button
                   type="button"
@@ -165,7 +171,7 @@ export function CatalogPage() {
                 </Button>
                 <Button type="submit" disabled={submitting}>
                   <Clock className="mr-2 h-4 w-5" />
-                  {submitting ? 'Submitting...' : 'Submit Request'}
+                  {submitting ? "Submitting..." : "Submit Request"}
                 </Button>
               </div>
             </form>

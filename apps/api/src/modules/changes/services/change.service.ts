@@ -108,9 +108,9 @@ export class ChangeService {
   // ------------------------------------------------------------------
   // Get Change Request by ID
   // ------------------------------------------------------------------
-  async findOne(id: string): Promise<ChangeRequestResponseDto> {
+  async findOne(id: string, user: User): Promise<ChangeRequestResponseDto> {
     const change = await this.changeRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
       relations: ['requestedBy', 'changeManager', 'approvals', 'approvals.approver'],
     });
 

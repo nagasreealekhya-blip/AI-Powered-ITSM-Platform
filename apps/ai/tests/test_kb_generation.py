@@ -6,7 +6,6 @@ LLM is disabled by default (AI_ENABLE_LLM=false), so generation returns
 empty drafts and falls back gracefully.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app

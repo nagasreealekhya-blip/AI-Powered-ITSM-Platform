@@ -3,21 +3,26 @@
  * Connects to the AI service chatbot endpoint for first-line support.
  * Can escalate to ticket creation when the chatbot cannot answer.
  */
-import { useState, useEffect, useRef } from 'react';
-import { MessageCircle, X, SendHorizontal } from 'lucide-react';
-import { api } from '@/lib/api';
+import { useState, useEffect, useRef } from "react";
+import { MessageCircle, X, SendHorizontal } from "lucide-react";
+import { api } from "@/lib/api";
 
 interface ChatMessage {
   id: string;
   text: string;
-  sender: 'user' | 'bot';
+  sender: "user" | "bot";
   timestamp: string;
   isEscalation?: boolean;
 }
 
 interface ChatbotResponse {
   reply: string;
-  kbMatches: { id: string; title: string; summary: string; relevance: number }[];
+  kbMatches: {
+    id: string;
+    title: string;
+    summary: string;
+    relevance: number;
+  }[];
   shouldEscalate: boolean;
   escalationReason: string | null;
   conversationId: string;
@@ -27,7 +32,7 @@ export function ChatbotWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [escalating, setEscalating] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -38,9 +43,9 @@ export function ChatbotWidget() {
     setMessages((prev) => [
       ...prev,
       {
-        id: '1',
+        id: "1",
         text: "Hello! I'm your AI support assistant. How can I help you today?",
-        sender: 'bot',
+        sender: "bot",
         timestamp: new Date().toISOString(),
       },
     ]);
@@ -48,7 +53,7 @@ export function ChatbotWidget() {
 
   // Scroll to bottom of messages
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   const sendMessage = async (e: React.FormEvent) => {
@@ -58,25 +63,25 @@ export function ChatbotWidget() {
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
       text: input,
-      sender: 'user',
+      sender: "user",
       timestamp: new Date().toISOString(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    setInput('');
+    setInput("");
     setIsTyping(true);
 
     try {
-      const res = await api.post<ChatbotResponse>('/api/v1/ai/chatbot', {
+      const res = await api.post<ChatbotResponse>("/api/v1/ai/chatbot", {
         message: input,
-        tenantId: '00000000-0000-0000-0000-000000000001', // default tenant
+        tenantId: "00000000-0000-0000-0000-000000000001", // default tenant
         conversationId,
       });
 
       const botMessage: ChatMessage = {
         id: (Date.now() + 1).toString(),
         text: res.reply,
-        sender: 'bot',
+        sender: "bot",
         timestamp: new Date().toISOString(),
         isEscalation: res.shouldEscalate,
       };
@@ -92,7 +97,7 @@ export function ChatbotWidget() {
         {
           id: (Date.now() + 1).toString(),
           text: "I'm having trouble connecting. Please try again or create a ticket directly.",
-          sender: 'bot',
+          sender: "bot",
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -104,7 +109,7 @@ export function ChatbotWidget() {
   const handleEscalate = () => {
     setEscalating(false);
     // Navigate to create ticket page
-    window.location.href = '/incidents/new';
+    window.location.href = "/incidents/new";
   };
 
   return (
@@ -128,7 +133,9 @@ export function ChatbotWidget() {
           <div className="flex items-center justify-between px-4 py-3 bg-blue-600 dark:bg-blue-700 rounded-t-xl text-white">
             <div className="flex items-center gap-2">
               <MessageCircle className="h-5 w-5" />
-              <span className="font-semibold text-sm">AI Support Assistant</span>
+              <span className="font-semibold text-sm">
+                AI Support Assistant
+              </span>
             </div>
             <button
               onClick={() => setIsOpen(false)}
@@ -140,33 +147,40 @@ export function ChatbotWidget() {
           </div>
 
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4" id="chatbot-messages">
+          <div
+            className="flex-1 overflow-y-auto p-4 space-y-4"
+            id="chatbot-messages"
+          >
             {messages.map((msg) => (
               <div
                 key={msg.id}
                 className={`flex max-w-[80%] ${
-                  msg.sender === 'user'
-                    ? 'flex-row-reverse'
-                    : 'flex-row'
+                  msg.sender === "user" ? "flex-row-reverse" : "flex-row"
                 }`}
               >
                 <div
                   className={`px-3 py-2 rounded-lg rounded-tr-lg rounded-bl-lg ${
-                    msg.sender === 'user'
-                      ? 'bg-blue-600 text-white'
+                    msg.sender === "user"
+                      ? "bg-blue-600 text-white"
                       : msg.isEscalation
-                        ? 'bg-amber-100 dark:bg-amber-900 text-amber-900 dark:text-amber-100 border border-amber-200 dark:border-amber-700'
-                        : 'bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100'
+                        ? "bg-amber-100 dark:bg-amber-900 text-amber-900 dark:text-amber-100 border border-amber-200 dark:border-amber-700"
+                        : "bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                   }`}
                 >
                   <div className="text-xs font-medium mb-1 opacity-70">
-                    {msg.sender === 'user' ? 'You' : msg.isEscalation ? 'AI (Escalation)' : 'AI'}
+                    {msg.sender === "user"
+                      ? "You"
+                      : msg.isEscalation
+                        ? "AI (Escalation)"
+                        : "AI"}
                   </div>
-                  <div className="text-sm whitespace-pre-wrap break-words">{msg.text}</div>
+                  <div className="text-sm whitespace-pre-wrap break-words">
+                    {msg.text}
+                  </div>
                   <div className="text-[10px] text-gray-400 mt-1">
                     {new Date(msg.timestamp).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
+                      hour: "2-digit",
+                      minute: "2-digit",
                     })}
                   </div>
                 </div>
@@ -183,15 +197,13 @@ export function ChatbotWidget() {
           </div>
 
           {/* KB matches preview (when bot returns matches) */}
-          {messages.some((m) => m.sender === 'bot') && !escalating && (
+          {messages.some((m) => m.sender === "bot") && !escalating && (
             <div className="border-t border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 p-2">
               <p className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">
                 Related articles
               </p>
               <div className="flex gap-2 overflow-x-auto pb-2">
-                {messages
-                  .filter((m) => m.sender === 'bot')
-                  .slice(-1)[0]?.text
+                {messages.filter((m) => m.sender === "bot").slice(-1)[0]?.text
                   ? []
                   : []}
               </div>
@@ -202,7 +214,8 @@ export function ChatbotWidget() {
           {escalating && (
             <div className="p-3 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 text-amber-900 dark:text-amber-100">
               <p className="text-sm font-medium mb-2">
-                I can't resolve this automatically. Would you like to create a ticket?
+                I can't resolve this automatically. Would you like to create a
+                ticket?
               </p>
               <button
                 onClick={handleEscalate}
@@ -214,7 +227,10 @@ export function ChatbotWidget() {
           )}
 
           {/* Input */}
-          <form onSubmit={sendMessage} className="p-3 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-b-xl">
+          <form
+            onSubmit={sendMessage}
+            className="p-3 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-b-xl"
+          >
             <div className="flex gap-2">
               <input
                 type="text"

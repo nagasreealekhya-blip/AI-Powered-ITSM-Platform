@@ -1,16 +1,16 @@
 /**
  * Settings Page — user profile, MFA, notification preferences.
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
-import { User, ShieldCheck, Bell, Loader2 } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/Label";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { User, ShieldCheck, Bell, Loader2 } from "lucide-react";
 
 interface UserProfile {
   id: string;
@@ -28,16 +28,17 @@ interface UserProfile {
 export function SettingsPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [mfaSetup, setMfaSetup] = useState<{ secret: string; qrCode: string } | null>(
-    null,
-  );
-  const { user, logout, mfaEnabled, requireMfa } = useAuth();
+  const [mfaSetup, setMfaSetup] = useState<{
+    secret: string;
+    qrCode: string;
+  } | null>(null);
+  const { logout, mfaEnabled } = useAuth();
 
   useEffect(() => {
     api
-      .get('/api/v1/auth/me')
+      .get("/api/v1/auth/me")
       .then((res: any) => setProfile(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
@@ -46,12 +47,12 @@ export function SettingsPage() {
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
+    setError("");
     try {
       // TODO: Call update profile endpoint
-      alert('Profile update — coming in next sprint');
+      alert("Profile update — coming in next sprint");
     } catch (err: any) {
-      setError(err.message || 'Failed to update profile');
+      setError(err.message || "Failed to update profile");
     } finally {
       setSaving(false);
     }
@@ -59,23 +60,23 @@ export function SettingsPage() {
 
   const handleMfaSetup = async () => {
     try {
-      const res = await api.post('/api/v1/auth/mfa/setup');
+      const res = await api.post("/api/v1/auth/mfa/setup");
       setMfaSetup(res as any);
     } catch (err: any) {
-      setError(err.message || 'Failed to setup MFA');
+      setError(err.message || "Failed to setup MFA");
     }
   };
 
   const handleMfaEnable = async (code: string) => {
     try {
-      await api.post('/api/v1/auth/mfa/enable', { totpCode: code });
+      await api.post("/api/v1/auth/mfa/enable", { totpCode: code });
       setMfaSetup(null);
-      setError('');
+      setError("");
       // Refresh profile
-      const res = await api.get('/api/v1/auth/me');
+      const res = await api.get("/api/v1/auth/me");
       setProfile((res as any).data || res);
     } catch (err: any) {
-      setError(err.message || 'MFA enable failed');
+      setError(err.message || "MFA enable failed");
     }
   };
 
@@ -145,7 +146,7 @@ export function SettingsPage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-600">
-                {profile?.isVerified ? 'Verified' : 'Unverified'}
+                {profile?.isVerified ? "Verified" : "Unverified"}
               </span>
               {profile?.isVerified ? (
                 <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">
@@ -158,7 +159,7 @@ export function SettingsPage() {
               )}
             </div>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Changes'}
+              {saving ? "Saving..." : "Save Changes"}
             </Button>
           </form>
         </CardContent>
@@ -180,10 +181,10 @@ export function SettingsPage() {
               </p>
             </div>
             <Badge
-              variant={mfaEnabled ? 'success' : 'outline'}
+              variant={mfaEnabled ? "success" : "outline"}
               className="text-xs"
             >
-              {mfaEnabled ? 'Enabled' : 'Disabled'}
+              {mfaEnabled ? "Enabled" : "Disabled"}
             </Badge>
           </div>
 
@@ -194,7 +195,7 @@ export function SettingsPage() {
                 variant="outline"
                 disabled={mfaSetup !== null}
               >
-                {mfaSetup ? 'Setup Complete — Verify' : 'Setup MFA'}
+                {mfaSetup ? "Setup Complete — Verify" : "Setup MFA"}
               </Button>
             </div>
           )}
@@ -212,14 +213,19 @@ export function SettingsPage() {
                 {mfaSetup.secret}
               </div>
               <p className="text-xs text-amber-700">
-                Scan the QR code with your authenticator app, then enter the 6-digit
-                code below to enable MFA.
+                Scan the QR code with your authenticator app, then enter the
+                6-digit code below to enable MFA.
               </p>
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                const code = (e.target as HTMLFormElement).elements.namedItem('code') as HTMLInputElement;
-                handleMfaEnable(code.value);
-              }} className="space-y-2">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const code = (e.target as HTMLFormElement).elements.namedItem(
+                    "code",
+                  ) as HTMLInputElement;
+                  handleMfaEnable(code.value);
+                }}
+                className="space-y-2"
+              >
                 <Input
                   name="code"
                   type="text"
@@ -245,7 +251,8 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-gray-600">
-            Configure how you receive notifications for tickets, changes, and alerts.
+            Configure how you receive notifications for tickets, changes, and
+            alerts.
           </p>
           <div className="text-xs text-gray-500">
             Notification preferences — coming in next sprint

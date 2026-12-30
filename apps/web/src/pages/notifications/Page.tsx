@@ -1,14 +1,12 @@
 /**
  * Notifications Page — view and manage user notifications.
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
-import { Bell, Clock, CheckCircle, Mail, ShieldAlert, Ticket, AlertCircle } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { api } from "@/lib/api";
+import { CardContent } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Bell, CheckCircle } from "lucide-react";
 
 interface Notification {
   id: string;
@@ -23,39 +21,29 @@ interface Notification {
   entityId: string | null;
 }
 
-const ICON_MAP: Record<string, typeof Bell> = {
-  ticket_assigned: Ticket,
-  ticket_status_changed: Clock,
-  ticket_comment_added: Mail,
-  ticket_sla_breach: AlertCircle,
-  service_request_approved: CheckCircle,
-  service_request_rejected: ShieldAlert,
-  change_request_approved: CheckCircle,
-  change_request_rejected: ShieldAlert,
-  weekly_digest: Clock,
-};
-
 export function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
   useEffect(() => {
     Promise.all([
-      api.get('/api/v1/notifications').then((res: any) => {
+      api.get("/api/v1/notifications").then((res: any) => {
         const data = res.data || res;
         setNotifications(data.data || data);
       }),
-      api.get('/api/v1/notifications/unread-count').then((res: any) => {
+      api.get("/api/v1/notifications/unread-count").then((res: any) => {
         setUnreadCount(res.data?.count ?? 0);
       }),
-    ]).catch((err: any) => setError(err.message)).finally(() => setLoading(false));
+    ])
+      .catch((err: any) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
   const markAsRead = async (id: string) => {
     try {
-      await api.post('/api/v1/notifications/mark-read', {
+      await api.post("/api/v1/notifications/mark-read", {
         notificationIds: [id],
       });
       setNotifications((prev) =>
@@ -63,17 +51,17 @@ export function NotificationsPage() {
       );
       setUnreadCount((c) => Math.max(0, c - 1));
     } catch (err: any) {
-      setError(err.message || 'Failed to mark as read');
+      setError(err.message || "Failed to mark as read");
     }
   };
 
   const markAllAsRead = async () => {
     try {
-      await api.post('/api/v1/notifications/mark-all-read', {});
+      await api.post("/api/v1/notifications/mark-all-read", {});
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       setUnreadCount(0);
     } catch (err: any) {
-      setError(err.message || 'Failed to mark all as read');
+      setError(err.message || "Failed to mark all as read");
     }
   };
 
@@ -120,7 +108,7 @@ export function NotificationsPage() {
       {error && <Alert variant="error">{error}</Alert>}
 
       <div className="text-sm text-gray-600 mb-2">
-        {unreadCount} unread{unreadCount !== 1 ? 's' : ''}
+        {unreadCount} unread{unreadCount !== 1 ? "s" : ""}
       </div>
 
       <div className="space-y-2">
@@ -134,15 +122,15 @@ export function NotificationsPage() {
             <Card
               key={n.id}
               className={cn(
-                'border-l-4 transition-colors hover:bg-muted/50',
-                n.isRead ? 'border-gray-200' : 'border-blue-500 bg-blue-50/50',
+                "border-l-4 transition-colors hover:bg-muted/50",
+                n.isRead ? "border-gray-200" : "border-blue-500 bg-blue-50/50",
               )}
             >
               <CardContent className="py-3">
                 <div className="flex items-start gap-3">
                   <div className="mt-1">
-                      <Bell className="h-5 w-5" />
-                    </div>
+                    <Bell className="h-5 w-5" />
+                  </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-medium">{n.title}</h3>
@@ -180,5 +168,5 @@ export function NotificationsPage() {
 }
 
 function cn(...classes: (string | boolean | undefined | null)[]): string {
-  return classes.filter(Boolean).join(' ');
+  return classes.filter(Boolean).join(" ");
 }

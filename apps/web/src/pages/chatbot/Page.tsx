@@ -2,23 +2,27 @@
  * AI Chatbot page — first-line support with KB grounding and ticket escalation.
  * Calls the FastAI microservice POST /api/v1/ai/chatbot endpoint.
  */
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { chatbotService } from '@/services';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
-import { Alert } from '@/components/ui/Alert';
-import { Badge } from '@/components/ui/Badge';
-import { Send, Bot, MessageCircle, AlertTriangle } from 'lucide-react';
+import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
+import { chatbotService } from "@/services";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/Label";
+import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
+import { Send, Bot, MessageCircle, AlertTriangle } from "lucide-react";
 
 interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
-  kbMatches?: Array<{ id: string; title: string; summary: string; relevance: number }>;
+  kbMatches?: Array<{
+    id: string;
+    title: string;
+    summary: string;
+    relevance: number;
+  }>;
   shouldEscalate?: boolean;
   escalationReason?: string;
   createdAt: string;
@@ -28,9 +32,9 @@ export function ChatbotPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
 
@@ -52,14 +56,14 @@ export function ChatbotPage() {
 
     const userMessage: ChatMessage = {
       id: crypto.randomUUID(),
-      role: 'user',
+      role: "user",
       content: input,
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, userMessage]);
-    setInput('');
+    setInput("");
     setLoading(true);
-    setError('');
+    setError("");
 
     try {
       const response = await chatbotService.send({
@@ -73,7 +77,7 @@ export function ChatbotPage() {
 
       const assistantMessage: ChatMessage = {
         id: crypto.randomUUID(),
-        role: 'assistant',
+        role: "assistant",
         content: response.reply,
         kbMatches: response.kbMatches,
         shouldEscalate: response.shouldEscalate,
@@ -82,12 +86,12 @@ export function ChatbotPage() {
       };
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (err: any) {
-      setError(err.message || 'Failed to get response from AI assistant');
+      setError(err.message || "Failed to get response from AI assistant");
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
-          role: 'assistant',
+          role: "assistant",
           content:
             "I'm sorry, I'm having trouble connecting right now. Please try again or create a ticket directly.",
           createdAt: new Date().toISOString(),
@@ -99,14 +103,14 @@ export function ChatbotPage() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       sendMessage({ preventDefault: () => {} } as unknown as React.FormEvent);
     }
   };
 
   const createTicket = () => {
-    navigate('/incidents/new');
+    navigate("/incidents/new");
   };
 
   return (
@@ -118,7 +122,8 @@ export function ChatbotPage() {
           <div>
             <h2 className="text-lg font-bold">AI Support Assistant</h2>
             <p className="text-sm text-gray-500">
-              First-line support — I can search our knowledge base or help you create a ticket
+              First-line support — I can search our knowledge base or help you
+              create a ticket
             </p>
           </div>
         </div>
@@ -126,7 +131,8 @@ export function ChatbotPage() {
           {conversationId && (
             <div className="flex items-center justify-end gap-2">
               <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-green-500" /> Conversation active
+                <span className="w-2 h-2 rounded-full bg-green-500" />{" "}
+                Conversation active
               </span>
             </div>
           )}
@@ -143,54 +149,59 @@ export function ChatbotPage() {
         {messages.length === 0 && (
           <div className="text-center text-gray-500 mt-10">
             <MessageCircle className="mx-auto h-8 w-8 text-gray-300 mb-2" />
-            <p>Ask me anything about IT support. I'll search our knowledge base and help you resolve issues — or create a ticket if needed.</p>
+            <p>
+              Ask me anything about IT support. I'll search our knowledge base
+              and help you resolve issues — or create a ticket if needed.
+            </p>
           </div>
         )}
         {messages.map((msg) => (
           <div
             key={msg.id}
             className={`flex ${
-              msg.role === 'user' ? 'justify-end' : 'justify-start'
+              msg.role === "user" ? "justify-end" : "justify-start"
             }`}
           >
             <div
               className={`max-w-[80%] px-4 py-3 rounded-2xl ${
-                msg.role === 'user'
-                  ? 'bg-blue-600 text-white rounded-tr-none'
-                  : 'bg-gray-100 text-gray-900 rounded-tl-none'
+                msg.role === "user"
+                  ? "bg-blue-600 text-white rounded-tr-none"
+                  : "bg-gray-100 text-gray-900 rounded-tl-none"
               }`}
             >
               <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-              {msg.role === 'assistant' && msg.kbMatches && msg.kbMatches.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-xs font-semibold text-gray-600 mb-2">
-                    Based on our knowledge base:
-                  </p>
-                  <div className="space-y-1">
-                    {msg.kbMatches.slice(0, 3).map((match) => (
-                      <div
-                        key={match.id}
-                        className="p-2 bg-white border border-gray-200 rounded-lg text-xs"
-                      >
-                        <p className="font-medium">{match.title}</p>
-                        <p className="text-gray-600">{match.summary}</p>
-                        <Badge variant="outline" className="text-[10px]">
-                          Relevance: {(match.relevance * 100).toFixed(0)}%
-                        </Badge>
-                      </div>
-                    ))}
+              {msg.role === "assistant" &&
+                msg.kbMatches &&
+                msg.kbMatches.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs font-semibold text-gray-600 mb-2">
+                      Based on our knowledge base:
+                    </p>
+                    <div className="space-y-1">
+                      {msg.kbMatches.slice(0, 3).map((match) => (
+                        <div
+                          key={match.id}
+                          className="p-2 bg-white border border-gray-200 rounded-lg text-xs"
+                        >
+                          <p className="font-medium">{match.title}</p>
+                          <p className="text-gray-600">{match.summary}</p>
+                          <Badge variant="outline" className="text-[10px]">
+                            Relevance: {(match.relevance * 100).toFixed(0)}%
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
-              {msg.role === 'assistant' && msg.shouldEscalate && (
+                )}
+              {msg.role === "assistant" && msg.shouldEscalate && (
                 <div className="mt-3 flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
                   <div className="text-xs text-orange-600 bg-orange-50 px-2 py-1 rounded">
-                    {msg.escalationReason || 'Escalation recommended'}
+                    {msg.escalationReason || "Escalation recommended"}
                   </div>
                 </div>
               )}
-              {msg.role === 'assistant' && msg.shouldEscalate && (
+              {msg.role === "assistant" && msg.shouldEscalate && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -208,8 +219,14 @@ export function ChatbotPage() {
             <div className="bg-gray-100 text-gray-900 px-4 py-3 rounded-2xl rounded-tl-none animate-pulse">
               <span className="flex gap-1">
                 <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"></span>
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></span>
-                <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></span>
+                <span
+                  className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                  style={{ animationDelay: "0.1s" }}
+                ></span>
+                <span
+                  className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce"
+                  style={{ animationDelay: "0.2s" }}
+                ></span>
               </span>
             </div>
           </div>
@@ -238,7 +255,7 @@ export function ChatbotPage() {
             className="flex items-center gap-2"
           >
             <Send className="h-4 w-4" />
-            {loading ? 'Sending...' : 'Send'}
+            {loading ? "Sending..." : "Send"}
           </Button>
         </form>
         {user && (

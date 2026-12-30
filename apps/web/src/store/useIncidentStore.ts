@@ -9,9 +9,9 @@
  * Designed to be used alongside TanStack Query for server state.
  * This store holds only client/UI state.
  */
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import type { ListIncidentsQuery } from '@/types';
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { ListIncidentsQuery } from "@/types";
 
 interface IncidentFilterState extends ListIncidentsQuery {}
 
@@ -43,8 +43,8 @@ const DEFAULT_FILTER: IncidentFilterState = {
   categoryId: undefined,
   priorityId: undefined,
   search: undefined,
-  sortBy: 'createdAt',
-  sortOrder: 'DESC',
+  sortBy: "createdAt",
+  sortOrder: "DESC",
 };
 
 export const useIncidentStore = create<IncidentStore>()(
@@ -68,7 +68,7 @@ export const useIncidentStore = create<IncidentStore>()(
       resetFilter: () => set({ filter: { ...DEFAULT_FILTER } }),
     }),
     {
-      name: 'incident-store',
+      name: "incident-store",
       partialize: (state) => ({ filter: state.filter }),
     },
   ),

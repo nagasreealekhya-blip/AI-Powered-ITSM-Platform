@@ -2,18 +2,23 @@
  * Incident Edit Page — update ticket status, priority, assignee, category.
  * Enforces status lifecycle transitions and RBAC.
  */
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Label } from '@/components/ui/Label';
-import { Select, SelectTrigger, SelectContent, SelectItem } from '@/components/ui/Select';
-import { Badge } from '@/components/ui/Badge';
-import { Alert } from '@/components/ui/Alert';
-import { Ticket, ArrowLeft, Save, Clock, AlertTriangle } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Label } from "@/components/ui/Label";
+import {
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/Select";
+import { Badge } from "@/components/ui/Badge";
+import { Alert } from "@/components/ui/Alert";
+import { ArrowLeft, Save, Clock, AlertTriangle } from "lucide-react";
 
 interface TicketDetail {
   id: string;
@@ -28,7 +33,9 @@ interface TicketDetail {
   source: string;
   slaDueAt: string;
   slaBreached: boolean;
-  aiSuggestions: { confidence: { category: number; priority: number; assignee: number } };
+  aiSuggestions: {
+    confidence: { category: number; priority: number; assignee: number };
+  };
   aiRequiresConfirmation: boolean;
   createdAt: string;
   updatedAt: string;
@@ -50,13 +57,13 @@ interface UserOption {
 }
 
 const STATUS_OPTIONS = [
-  { value: 'new', label: 'New' },
-  { value: 'assigned', label: 'Assigned' },
-  { value: 'in_progress', label: 'In Progress' },
-  { value: 'pending_user', label: 'Pending User' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'closed', label: 'Closed' },
-  { value: 'reopened', label: 'Reopened' },
+  { value: "new", label: "New" },
+  { value: "assigned", label: "Assigned" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "pending_user", label: "Pending User" },
+  { value: "resolved", label: "Resolved" },
+  { value: "closed", label: "Closed" },
+  { value: "reopened", label: "Reopened" },
 ];
 
 export function IncidentEditPage() {
@@ -68,19 +75,19 @@ export function IncidentEditPage() {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [assignees, setAssignees] = useState<UserOption[]>([]);
   const [form, setForm] = useState({
-    title: '',
-    description: '',
-    status: '',
-    priorityId: '',
-    categoryId: '',
-    assigneeId: '',
-    reason: '',
+    title: "",
+    description: "",
+    status: "",
+    priorityId: "",
+    categoryId: "",
+    assigneeId: "",
+    reason: "",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
-  const canEdit = !user?.roles?.includes('requester');
+  const canEdit = !user?.roles?.includes("requester");
 
   useEffect(() => {
     loadTicket();
@@ -96,12 +103,12 @@ export function IncidentEditPage() {
         title: res.title,
         description: res.description,
         status: res.status,
-        priorityId: res.priority?.id ?? '',
-        categoryId: res.category?.id ?? '',
-        assigneeId: res.assignee?.id ?? '',
+        priorityId: res.priority?.id ?? "",
+        categoryId: res.category?.id ?? "",
+        assigneeId: res.assignee?.id ?? "",
       }));
     } catch (err: any) {
-      setError(err.message || 'Failed to load ticket');
+      setError(err.message || "Failed to load ticket");
     } finally {
       setLoading(false);
     }
@@ -110,9 +117,9 @@ export function IncidentEditPage() {
   async function loadReferenceData() {
     try {
       const [priRes, catRes, userRes] = await Promise.all([
-        api.get('/api/v1/incidents/priorities'),
-        api.get('/api/v1/incidents/categories'),
-        api.get('/api/v1/auth/users?role=technician'),
+        api.get("/api/v1/incidents/priorities"),
+        api.get("/api/v1/incidents/categories"),
+        api.get("/api/v1/auth/users?role=technician"),
       ]);
 
       setPriorities(Array.isArray(priRes) ? priRes : []);
@@ -123,17 +130,14 @@ export function IncidentEditPage() {
     }
   }
 
-  const handleChange = (
-    field: keyof typeof form,
-    value: string
-  ) => {
+  const handleChange = (field: keyof typeof form, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError('');
+    setError("");
 
     if (!ticket) return;
 
@@ -142,11 +146,11 @@ export function IncidentEditPage() {
     if (form.description !== ticket.description)
       updates.description = form.description;
     if (form.status !== ticket.status) updates.status = form.status;
-    if (form.priorityId !== (ticket.priority?.id ?? ''))
+    if (form.priorityId !== (ticket.priority?.id ?? ""))
       updates.priorityId = form.priorityId || null;
-    if (form.categoryId !== (ticket.category?.id ?? ''))
+    if (form.categoryId !== (ticket.category?.id ?? ""))
       updates.categoryId = form.categoryId || null;
-    if (form.assigneeId !== (ticket.assignee?.id ?? ''))
+    if (form.assigneeId !== (ticket.assignee?.id ?? ""))
       updates.assigneeId = form.assigneeId || null;
     if (form.reason) updates.reason = form.reason;
 
@@ -159,20 +163,10 @@ export function IncidentEditPage() {
       await api.patch(`/api/v1/incidents/${id}`, updates);
       navigate(`/incidents/${id}`);
     } catch (err: any) {
-      setError(err.message || 'Failed to update ticket');
+      setError(err.message || "Failed to update ticket");
     } finally {
       setSaving(false);
     }
-  };
-
-  const STATUS_BADGE: Record<string, string> = {
-    new: 'outline',
-    assigned: 'secondary',
-    in_progress: 'info',
-    pending_user: 'warning',
-    resolved: 'success',
-    closed: 'secondary',
-    reopened: 'destructive',
   };
 
   if (loading) {
@@ -212,7 +206,10 @@ export function IncidentEditPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate(`/incidents/${id}`)}>
+          <Button
+            variant="outline"
+            onClick={() => navigate(`/incidents/${id}`)}
+          >
             <ArrowLeft className="mr-2 h-4 w-5" />
             Cancel
           </Button>
@@ -222,7 +219,7 @@ export function IncidentEditPage() {
             disabled={!canEdit || saving}
           >
             <Save className="mr-2 h-4 w-5" />
-            {saving ? 'Saving...' : 'Save Changes'}
+            {saving ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
@@ -258,7 +255,7 @@ export function IncidentEditPage() {
             <Input
               id="title"
               value={form.title}
-              onChange={(e) => handleChange('title', e.target.value)}
+              onChange={(e) => handleChange("title", e.target.value)}
               disabled={!canEdit}
               required
             />
@@ -271,7 +268,7 @@ export function IncidentEditPage() {
               id="description"
               rows={5}
               value={form.description}
-              onChange={(e) => handleChange('description', e.target.value)}
+              onChange={(e) => handleChange("description", e.target.value)}
               disabled={!canEdit}
               required
               className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-background p-3 text-sm text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-gray-100 disabled:dark:bg-gray-800 disabled:cursor-not-allowed"
@@ -284,7 +281,7 @@ export function IncidentEditPage() {
             <select
               id="status"
               value={form.status}
-              onChange={(e) => handleChange('status', e.target.value)}
+              onChange={(e) => handleChange("status", e.target.value)}
               disabled={!canEdit}
             >
               {STATUS_OPTIONS.map((opt) => (
@@ -301,7 +298,7 @@ export function IncidentEditPage() {
             <Select
               id="priorityId"
               value={form.priorityId}
-              onValueChange={(value) => handleChange('priorityId', value)}
+              onValueChange={(value) => handleChange("priorityId", value)}
               disabled={!canEdit}
             >
               <SelectTrigger key="priority-trigger" id="priority-trigger" />
@@ -321,7 +318,7 @@ export function IncidentEditPage() {
             <Select
               id="categoryId"
               value={form.categoryId}
-              onValueChange={(value) => handleChange('categoryId', value)}
+              onValueChange={(value) => handleChange("categoryId", value)}
               disabled={!canEdit}
             >
               <SelectTrigger key="category-trigger" id="category-trigger" />
@@ -341,7 +338,7 @@ export function IncidentEditPage() {
             <Select
               id="assigneeId"
               value={form.assigneeId}
-              onValueChange={(value) => handleChange('assigneeId', value)}
+              onValueChange={(value) => handleChange("assigneeId", value)}
               disabled={!canEdit}
             >
               <SelectTrigger key="assignee-trigger" id="assignee-trigger" />
@@ -365,7 +362,7 @@ export function IncidentEditPage() {
               id="reason"
               rows={3}
               value={form.reason}
-              onChange={(e) => handleChange('reason', e.target.value)}
+              onChange={(e) => handleChange("reason", e.target.value)}
               disabled={!canEdit}
               placeholder="Why is this ticket being updated?"
               className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-background p-3 text-sm text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none disabled:bg-gray-100 disabled:dark:bg-gray-800 disabled:cursor-not-allowed"
@@ -379,14 +376,14 @@ export function IncidentEditPage() {
           <div className="grid grid-cols-2 gap-4 bg-gray-50 dark:bg-gray-800 p-4 rounded-lg">
             <div>
               <p className="text-xs text-gray-500 uppercase">SLA Due</p>
-              <p className="text-sm">{new Date(ticket.slaDueAt).toLocaleString()}</p>
+              <p className="text-sm">
+                {new Date(ticket.slaDueAt).toLocaleString()}
+              </p>
             </div>
             <div>
               <p className="text-xs text-gray-500 uppercase">SLA Status</p>
-              <Badge
-                variant={ticket.slaBreached ? 'destructive' : 'success'}
-              >
-                {ticket.slaBreached ? 'Breached' : 'On Track'}
+              <Badge variant={ticket.slaBreached ? "destructive" : "success"}>
+                {ticket.slaBreached ? "Breached" : "On Track"}
               </Badge>
             </div>
           </div>
@@ -400,14 +397,20 @@ export function IncidentEditPage() {
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-blue-600" />
                 <span className="text-sm">
-                  Confidence: {Math.round((ticket.aiSuggestions.confidence.category || 0) * 100)}%
+                  Confidence:{" "}
+                  {Math.round(
+                    (ticket.aiSuggestions.confidence.category || 0) * 100,
+                  )}
+                  %
                 </span>
               </div>
               <Badge
-                variant={ticket.aiRequiresConfirmation ? 'warning' : 'success'}
+                variant={ticket.aiRequiresConfirmation ? "warning" : "success"}
                 className="text-xs"
               >
-                {ticket.aiRequiresConfirmation ? 'Needs Confirmation' : 'Auto-applied'}
+                {ticket.aiRequiresConfirmation
+                  ? "Needs Confirmation"
+                  : "Auto-applied"}
               </Badge>
             </div>
           </div>

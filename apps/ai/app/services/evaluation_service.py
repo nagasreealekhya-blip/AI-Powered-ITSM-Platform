@@ -10,9 +10,9 @@ This is the mechanism that provides "measurable accuracy" for the 10/10 AI categ
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any
 
 import numpy as np
 
@@ -25,7 +25,7 @@ EVAL_DIR = Path(__file__).resolve().parent.parent / "data" / "eval"
 EVAL_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _calibration_curve(confidences, accuracies, n_bins: int = 10) -> List[Dict[str, Any]]:
+def _calibration_curve(confidences, accuracies, n_bins: int = 10) -> list[dict[str, Any]]:
     """Bin predictions by confidence, compute accuracy per bin."""
     bins = []
     confidences = np.array(confidences)
@@ -58,8 +58,8 @@ def _calibration_curve(confidences, accuracies, n_bins: int = 10) -> List[Dict[s
 def evaluate_model(
     tenant_id: str,
     model: TriageModel,
-    test_data: List[Dict[str, Any]],
-) -> Dict[str, Any]:
+    test_data: list[dict[str, Any]],
+) -> dict[str, Any]:
     """
     Run offline evaluation on holdout test data.
 
@@ -109,7 +109,7 @@ def evaluate_model(
     results = {
         "tenant_id": tenant_id,
         "model_version": model.model_version,
-        "evaluated_at": datetime.utcnow().isoformat(),
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
         "test_samples": len(tenant_tests),
         "category": {
             "accuracy": float(cat_acc_arr.mean()),
@@ -143,7 +143,7 @@ def evaluate_model(
     return results
 
 
-def evaluate_all_tenants() -> Dict[str, Any]:
+def evaluate_all_tenants() -> dict[str, Any]:
     """Evaluate all trained models and return combined results."""
     from app.services.model_registry import model_registry
 

@@ -1,27 +1,27 @@
-import { defineConfig } from 'vitest/config';
-import react from '@vitejs/plugin-react';
-import path from 'path';
+import { defineConfig } from "vitest/config";
+import react from "@vitejs/plugin-react";
+import path from "path";
 
 export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      "@": path.resolve(__dirname, "./src"),
     },
   },
   test: {
-    environment: 'jsdom',
-    setupFiles: './src/tests/setup.ts',
-    include: ['src/**/*.{test,spec}.?(c|m)[jt]s?(x)'],
+    environment: "jsdom",
+    setupFiles: "./src/tests/setup.ts",
+    include: ["src/**/*.{test,spec}.?(c|m)[jt]s?(x)"],
     coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json', 'html'],
-      include: ['src/**/*.{ts,tsx}'],
+      provider: "v8",
+      reporter: ["text", "json", "html"],
+      include: ["src/**/*.{ts,tsx}"],
       exclude: [
-        'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
-        'src/**/index.ts',
-        'src/main.tsx',
-        'src/vite-env.d.ts',
+        "src/**/*.{test,spec}.?(c|m)[jt]s?(x)",
+        "src/**/index.ts",
+        "src/main.tsx",
+        "src/vite-env.d.ts",
       ],
       thresholds: {
         lines: 60,

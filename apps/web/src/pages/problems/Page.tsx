@@ -1,15 +1,22 @@
 /**
  * Problems Page — view and manage problem records (RCA, known errors).
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
-import { ShieldAlert, Plus, Clock, Bug } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/Table";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Plus, Bug } from "lucide-react";
 
 interface Problem {
   id: string;
@@ -29,27 +36,27 @@ interface Problem {
 export function ProblemsPage() {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const { user } = useAuth();
 
   const canManage =
-    user?.roles?.includes('admin') ||
-    user?.roles?.includes('manager') ||
-    user?.roles?.includes('technician');
+    user?.roles?.includes("admin") ||
+    user?.roles?.includes("manager") ||
+    user?.roles?.includes("technician");
 
   useEffect(() => {
     api
-      .get('/api/v1/problems')
+      .get("/api/v1/problems")
       .then((res: any) => setProblems(res.data || res))
       .catch((err: any) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
 
   const STATUS_BADGE: Record<string, string> = {
-    open: 'outline',
-    investigating: 'secondary',
-    known_error: 'success',
-    closed: 'secondary',
+    open: "outline",
+    investigating: "secondary",
+    known_error: "success",
+    closed: "secondary",
   };
 
   if (loading) {
@@ -81,7 +88,7 @@ export function ProblemsPage() {
           <Button
             onClick={() => {
               // TODO: Navigate to create problem form
-              alert('Create problem form — coming in next sprint');
+              alert("Create problem form — coming in next sprint");
             }}
           >
             <Plus className="mr-2 h-4 w-5" />
@@ -117,12 +124,14 @@ export function ProblemsPage() {
                   </TableCell>
                   <TableCell className="font-medium">{p.title}</TableCell>
                   <TableCell>
-                    <Badge variant={(STATUS_BADGE[p.status] as any) || 'secondary'}>
+                    <Badge
+                      variant={(STATUS_BADGE[p.status] as any) || "secondary"}
+                    >
                       {p.status}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <span className="text-sm">{p.severity || '—'}</span>
+                    <span className="text-sm">{p.severity || "—"}</span>
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs">
@@ -165,9 +174,9 @@ export function ProblemsPage() {
               What is Problem Management?
             </h3>
             <p className="text-sm text-blue-800 mt-1">
-              Problems are root causes behind recurring incidents. Link incidents to
-              problems, document root cause and workaround, and convert to known
-              errors for faster resolution.
+              Problems are root causes behind recurring incidents. Link
+              incidents to problems, document root cause and workaround, and
+              convert to known errors for faster resolution.
             </p>
           </div>
         </div>

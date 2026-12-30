@@ -135,10 +135,9 @@ export class ProblemsController {
   @ApiResponse({ status: 200, description: 'Incident unlinked' })
   async unlinkIncident(
     @Param('id') id: string,
-    @Param('incidentId') incidentId: string,
-    @CurrentUser() user: User
+    @Param('incidentId') incidentId: string
   ): Promise<{ success: boolean }> {
-    return this.service.unlinkIncident(id, incidentId, user);
+    return this.service.unlinkIncident(id, incidentId);
   }
 
   // ------------------------------------------------------------------

@@ -3,8 +3,8 @@ Unit tests — Evaluation Service
 Tests offline model evaluation metrics.
 """
 
-from app.services.evaluation_service import evaluate_model, _calibration_curve
 from app.models.triage_model import TriageModel
+from app.services.evaluation_service import _calibration_curve, evaluate_model
 from app.services.training_service import generate_training_data
 
 

@@ -4,7 +4,7 @@ import {
   useState,
   useEffect,
   ReactNode,
-} from 'react';
+} from "react";
 
 export interface User {
   id: string;
@@ -32,20 +32,23 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
 
 async function fetchWithCredentials(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
-  return fetch(`${API_URL}${input.toString().startsWith('/') ? input : '/' + input}`, {
-    ...init,
-    credentials: 'include', // Send HttpOnly cookies
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers as Record<string, string> || {}),
+  return fetch(
+    `${API_URL}${input.toString().startsWith("/") ? input : "/" + input}`,
+    {
+      ...init,
+      credentials: "include", // Send HttpOnly cookies
+      headers: {
+        "Content-Type": "application/json",
+        ...((init?.headers as Record<string, string>) || {}),
+      },
     },
-  });
+  );
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -59,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetchWithCredentials('/api/v1/auth/me');
+        const res = await fetchWithCredentials("/api/v1/auth/me");
         if (res.ok && !cancelled) {
           const data = await res.json();
           setUser(data.user || data);
@@ -76,14 +79,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const res = await fetchWithCredentials('/api/v1/auth/login', {
-      method: 'POST',
+    const res = await fetchWithCredentials("/api/v1/auth/login", {
+      method: "POST",
       body: JSON.stringify({ email, password }),
     });
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Login failed');
+      throw new Error(err.detail || "Login failed");
     }
 
     const data = await res.json();
@@ -100,14 +103,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const verifyMfa = async (totpCode: string) => {
-    const res = await fetchWithCredentials('/api/v1/auth/mfa/verify', {
-      method: 'POST',
+    const res = await fetchWithCredentials("/api/v1/auth/mfa/verify", {
+      method: "POST",
       body: JSON.stringify({ mfaChallengeId, totpCode }),
     });
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'MFA verification failed');
+      throw new Error(err.detail || "MFA verification failed");
     }
 
     const data = await res.json();
@@ -118,14 +121,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
-      await fetchWithCredentials('/api/v1/auth/logout', { method: 'POST' });
+      await fetchWithCredentials("/api/v1/auth/logout", { method: "POST" });
     } catch {
       // Ignore logout errors — clear local state regardless
     }
     setUser(null);
     setRequireMfa(false);
     setMfaChallengeId(null);
-    window.location.href = '/login';
+    window.location.href = "/login";
   };
 
   return (
@@ -149,6 +152,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }

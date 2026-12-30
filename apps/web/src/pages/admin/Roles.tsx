@@ -2,15 +2,14 @@
  * Admin — Roles & Permissions Management
  * View and manage system roles and their permissions.
  */
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/lib/auth';
-import { api } from '@/lib/api';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Alert } from '@/components/ui/Alert';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { useState, useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Alert } from "@/components/ui/Alert";
+import { Plus, ShieldCheck } from "lucide-react";
 
 interface Role {
   id: string;
@@ -30,48 +29,195 @@ interface Permission {
 }
 
 const ALL_PERMISSIONS: Permission[] = [
-  { id: '1', resource: 'tickets', action: 'create', description: 'Create incident tickets' },
-  { id: '2', resource: 'tickets', action: 'read', description: 'View tickets' },
-  { id: '3', resource: 'tickets', action: 'update', description: 'Update ticket fields' },
-  { id: '4', resource: 'tickets', action: 'delete', description: 'Delete tickets' },
-  { id: '5', resource: 'tickets', action: 'assign', description: 'Assign tickets to agents' },
-  { id: '6', resource: 'users', action: 'manage', description: 'Create and manage users' },
-  { id: '7', resource: 'users', action: 'read', description: 'View user profiles' },
-  { id: '8', resource: 'roles', action: 'manage', description: 'Manage roles and permissions' },
-  { id: '9', resource: 'sla', action: 'configure', description: 'Configure SLA policies' },
-  { id: '10', resource: 'kb', action: 'publish', description: 'Publish knowledge base articles' },
-  { id: '11', resource: 'analytics', action: 'read', description: 'View analytics and reports' },
-  { id: '12', resource: 'analytics', action: 'manage', description: 'Manage analytics and reports' },
-  { id: '13', resource: 'audit', action: 'read', description: 'View audit logs' },
-  { id: '14', resource: 'problems', action: 'create', description: 'Create problem records' },
-  { id: '15', resource: 'problems', action: 'read', description: 'View problems' },
-  { id: '16', resource: 'problems', action: 'update', description: 'Update problem records' },
-  { id: '17', resource: 'changes', action: 'create', description: 'Create change requests' },
-  { id: '18', resource: 'changes', action: 'read', description: 'View changes' },
-  { id: '19', resource: 'changes', action: 'update', description: 'Update change requests' },
-  { id: '20', resource: 'changes', action: 'approve', description: 'Approve or reject changes' },
-  { id: '21', resource: 'catalog', action: 'manage', description: 'Manage service catalog' },
-  { id: '22', resource: 'catalog', action: 'read', description: 'View service catalog' },
-  { id: '23', resource: 'service_requests', action: 'create', description: 'Submit service requests' },
-  { id: '24', resource: 'service_requests', action: 'read', description: 'View service requests' },
-  { id: '25', resource: 'service_requests', action: 'approve', description: 'Approve or reject service requests' },
-  { id: '26', resource: 'service_requests', action: 'fulfill', description: 'Fulfill service requests' },
-  { id: '27', resource: 'kb', action: 'manage', description: 'Manage knowledge base' },
-  { id: '28', resource: 'notifications', action: 'read', description: 'View notifications' },
-  { id: '29', resource: 'notifications', action: 'send', description: 'Send notifications' },
-  { id: '30', resource: 'notifications', action: 'manage', description: 'Manage notification settings' },
+  {
+    id: "1",
+    resource: "tickets",
+    action: "create",
+    description: "Create incident tickets",
+  },
+  { id: "2", resource: "tickets", action: "read", description: "View tickets" },
+  {
+    id: "3",
+    resource: "tickets",
+    action: "update",
+    description: "Update ticket fields",
+  },
+  {
+    id: "4",
+    resource: "tickets",
+    action: "delete",
+    description: "Delete tickets",
+  },
+  {
+    id: "5",
+    resource: "tickets",
+    action: "assign",
+    description: "Assign tickets to agents",
+  },
+  {
+    id: "6",
+    resource: "users",
+    action: "manage",
+    description: "Create and manage users",
+  },
+  {
+    id: "7",
+    resource: "users",
+    action: "read",
+    description: "View user profiles",
+  },
+  {
+    id: "8",
+    resource: "roles",
+    action: "manage",
+    description: "Manage roles and permissions",
+  },
+  {
+    id: "9",
+    resource: "sla",
+    action: "configure",
+    description: "Configure SLA policies",
+  },
+  {
+    id: "10",
+    resource: "kb",
+    action: "publish",
+    description: "Publish knowledge base articles",
+  },
+  {
+    id: "11",
+    resource: "analytics",
+    action: "read",
+    description: "View analytics and reports",
+  },
+  {
+    id: "12",
+    resource: "analytics",
+    action: "manage",
+    description: "Manage analytics and reports",
+  },
+  {
+    id: "13",
+    resource: "audit",
+    action: "read",
+    description: "View audit logs",
+  },
+  {
+    id: "14",
+    resource: "problems",
+    action: "create",
+    description: "Create problem records",
+  },
+  {
+    id: "15",
+    resource: "problems",
+    action: "read",
+    description: "View problems",
+  },
+  {
+    id: "16",
+    resource: "problems",
+    action: "update",
+    description: "Update problem records",
+  },
+  {
+    id: "17",
+    resource: "changes",
+    action: "create",
+    description: "Create change requests",
+  },
+  {
+    id: "18",
+    resource: "changes",
+    action: "read",
+    description: "View changes",
+  },
+  {
+    id: "19",
+    resource: "changes",
+    action: "update",
+    description: "Update change requests",
+  },
+  {
+    id: "20",
+    resource: "changes",
+    action: "approve",
+    description: "Approve or reject changes",
+  },
+  {
+    id: "21",
+    resource: "catalog",
+    action: "manage",
+    description: "Manage service catalog",
+  },
+  {
+    id: "22",
+    resource: "catalog",
+    action: "read",
+    description: "View service catalog",
+  },
+  {
+    id: "23",
+    resource: "service_requests",
+    action: "create",
+    description: "Submit service requests",
+  },
+  {
+    id: "24",
+    resource: "service_requests",
+    action: "read",
+    description: "View service requests",
+  },
+  {
+    id: "25",
+    resource: "service_requests",
+    action: "approve",
+    description: "Approve or reject service requests",
+  },
+  {
+    id: "26",
+    resource: "service_requests",
+    action: "fulfill",
+    description: "Fulfill service requests",
+  },
+  {
+    id: "27",
+    resource: "kb",
+    action: "manage",
+    description: "Manage knowledge base",
+  },
+  {
+    id: "28",
+    resource: "notifications",
+    action: "read",
+    description: "View notifications",
+  },
+  {
+    id: "29",
+    resource: "notifications",
+    action: "send",
+    description: "Send notifications",
+  },
+  {
+    id: "30",
+    resource: "notifications",
+    action: "manage",
+    description: "Manage notification settings",
+  },
 ];
 
 export function AdminRolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>('');
-  const [search, setSearch] = useState('');
+  const [error, setError] = useState<string>("");
+  const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Role | null>(null);
-  const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(new Set());
+  const [selectedPermissions, setSelectedPermissions] = useState<Set<string>>(
+    new Set(),
+  );
   const { user } = useAuth();
 
-  const isAdmin = user?.roles?.includes('admin');
+  const isAdmin = user?.roles?.includes("admin");
 
   useEffect(() => {
     loadRoles();
@@ -83,45 +229,45 @@ export function AdminRolesPage() {
       // For now, simulate with default roles
       setRoles([
         {
-          id: '1',
-          name: 'admin',
-          description: 'Full system access',
+          id: "1",
+          name: "admin",
+          description: "Full system access",
           isSystem: true,
           isActive: true,
           permissionCount: 30,
           createdAt: new Date().toISOString(),
         },
         {
-          id: '2',
-          name: 'manager',
-          description: 'Service desk management',
+          id: "2",
+          name: "manager",
+          description: "Service desk management",
           isSystem: true,
           isActive: true,
           permissionCount: 25,
           createdAt: new Date().toISOString(),
         },
         {
-          id: '3',
-          name: 'technician',
-          description: 'Ticket resolution',
+          id: "3",
+          name: "technician",
+          description: "Ticket resolution",
           isSystem: true,
           isActive: true,
           permissionCount: 15,
           createdAt: new Date().toISOString(),
         },
         {
-          id: '4',
-          name: 'requester',
-          description: 'End user / ticket requester',
+          id: "4",
+          name: "requester",
+          description: "End user / ticket requester",
           isSystem: true,
           isActive: true,
           permissionCount: 5,
           createdAt: new Date().toISOString(),
         },
         {
-          id: '5',
-          name: 'viewer',
-          description: 'Read-only access',
+          id: "5",
+          name: "viewer",
+          description: "Read-only access",
           isSystem: true,
           isActive: true,
           permissionCount: 8,
@@ -129,7 +275,7 @@ export function AdminRolesPage() {
         },
       ]);
     } catch (err: any) {
-      setError(err.message || 'Failed to load roles');
+      setError(err.message || "Failed to load roles");
     } finally {
       setLoading(false);
     }
@@ -146,14 +292,14 @@ export function AdminRolesPage() {
   };
 
   const handleSaveRole = async () => {
-    setError('');
+    setError("");
     try {
       // TODO: Call role save endpoint
       setEditing(null);
       setSelectedPermissions(new Set());
       loadRoles();
     } catch (err: any) {
-      setError(err.message || 'Failed to save role');
+      setError(err.message || "Failed to save role");
     }
   };
 
@@ -193,12 +339,20 @@ export function AdminRolesPage() {
         </div>
         <Button
           onClick={() => {
-            setEditing({ id: '', name: '', description: '', isSystem: false, isActive: true, permissionCount: 0, createdAt: '' });
+            setEditing({
+              id: "",
+              name: "",
+              description: "",
+              isSystem: false,
+              isActive: true,
+              permissionCount: 0,
+              createdAt: "",
+            });
             setSelectedPermissions(new Set());
           }}
         >
           <Plus className="mr-2 h-4 w-5" />
-          {editing ? 'Cancel' : 'New Role'}
+          {editing ? "Cancel" : "New Role"}
         </Button>
       </div>
 
@@ -209,26 +363,41 @@ export function AdminRolesPage() {
         <Card>
           <CardHeader>
             <CardTitle>
-              {editing.id ? 'Edit Role' : 'Create New Role'}
+              {editing.id ? "Edit Role" : "Create New Role"}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Role Name</label>
+              <label
+                className="text-sm font-medium text-gray-700"
+                htmlFor="roleName"
+              >
+                Role Name
+              </label>
               <input
                 className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                 defaultValue={editing.name}
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Description</label>
+              <label
+                className="text-sm font-medium text-gray-700"
+                htmlFor="roleDescription"
+              >
+                Description
+              </label>
               <input
                 className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                 defaultValue={editing.description}
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Is System Role</label>
+              <label
+                className="text-sm font-medium text-gray-700"
+                htmlFor="isSystemRole"
+              >
+                Is System Role
+              </label>
               <select className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
                 <option value="true">Yes</option>
                 <option value="false">No</option>
@@ -236,17 +405,28 @@ export function AdminRolesPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Permissions</label>
+              <label
+                className="text-sm font-medium text-gray-700"
+                htmlFor="permissions-group"
+              >
+                Permissions
+              </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto p-2 bg-gray-50 rounded border">
                 {ALL_PERMISSIONS.map((perm) => (
-                  <label key={perm.id} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <label
+                    key={perm.id}
+                    className="flex items-center gap-2 text-sm cursor-pointer"
+                  >
                     <input
                       type="checkbox"
                       checked={selectedPermissions.has(perm.id)}
                       onChange={() => handleTogglePermission(perm.id)}
                       className="rounded text-blue-600 focus:ring-blue-500"
                     />
-                    <span className="truncate" title={`${perm.resource}:${perm.action}`}>
+                    <span
+                      className="truncate"
+                      title={`${perm.resource}:${perm.action}`}
+                    >
                       {perm.resource}:{perm.action}
                     </span>
                   </label>
@@ -258,8 +438,8 @@ export function AdminRolesPage() {
               <Button variant="outline" onClick={() => setEditing(null)}>
                 Cancel
               </Button>
-              <Button onClick={handleSaveRole} disabled={editing.id === ''}>
-                {editing.id ? 'Update Role' : 'Create Role'}
+              <Button onClick={handleSaveRole} disabled={editing.id === ""}>
+                {editing.id ? "Update Role" : "Create Role"}
               </Button>
             </div>
           </CardContent>
@@ -309,31 +489,39 @@ export function AdminRolesPage() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
+                    <td
+                      colSpan={6}
+                      className="px-4 py-8 text-center text-gray-500"
+                    >
                       No roles found
                     </td>
                   </tr>
                 ) : (
                   filtered.map((role) => (
-                    <tr key={role.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                      <td className="px-4 py-3 text-sm font-medium">{role.name}</td>
+                    <tr
+                      key={role.id}
+                      className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/50"
+                    >
+                      <td className="px-4 py-3 text-sm font-medium">
+                        {role.name}
+                      </td>
                       <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
                         {role.description}
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <Badge
-                          variant={role.isSystem ? 'secondary' : 'outline'}
+                          variant={role.isSystem ? "secondary" : "outline"}
                           className="text-xs"
                         >
-                          {role.isSystem ? 'System' : 'Custom'}
+                          {role.isSystem ? "System" : "Custom"}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <Badge
-                          variant={role.isActive ? 'success' : 'destructive'}
+                          variant={role.isActive ? "success" : "destructive"}
                           className="text-xs"
                         >
-                          {role.isActive ? 'Active' : 'Inactive'}
+                          {role.isActive ? "Active" : "Inactive"}
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-sm">
@@ -342,7 +530,11 @@ export function AdminRolesPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-sm text-right">
-                        <Button variant="outline" size="sm" onClick={() => setEditing(role)}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setEditing(role)}
+                        >
                           Edit
                         </Button>
                       </td>
