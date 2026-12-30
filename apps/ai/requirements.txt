@@ -14,10 +14,10 @@ redis==5.0.1
 aio-pika==9.1.1
 
 # ML / AI
-scikit-learn==1.3.2
-numpy==1.26.0
-pandas==2.1.4
-sentence-transformers==2.5.1
+scikit-learn==1.6.1
+numpy==1.26.4
+pandas==2.2.3
+sentence-transformers==3.0.1
 
 # Validation & testing
 pytest==7.4.3
