@@ -2,11 +2,14 @@
 AI Service — FastAPI microservice for the ITSM Platform.
 
 Capabilities:
-- POST /api/v1/ai/triage      — categorize, prioritize, suggest assignee
+- POST /api/v1/ai/triage        — categorize, prioritize, suggest assignee
 - GET  /api/v1/ai/triage/status — model training status per tenant
-- POST /api/v1/ai/train       — train/retrain models (admin)
-- GET  /api/v1/ai/evaluate    — offline model evaluation metrics
-- GET  /health                 — health check
+- POST /api/v1/ai/chatbot       — first-line support with KB grounding + LLM
+- POST /api/v1/ai/kb/generate   — AI-assisted KB drafts from resolved tickets
+- POST /api/v1/ai/kb/review     — human review (approve/reject/request_changes)
+- POST /api/v1/ai/train         — train/retrain models (admin)
+- GET  /api/v1/ai/evaluate      — offline model evaluation metrics
+- GET  /health                   — health check
 
 Design: decision support, not decision maker. Every prediction carries a
 confidence score; low-confidence results require human confirmation.

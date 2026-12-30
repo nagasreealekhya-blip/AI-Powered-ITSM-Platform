@@ -32,7 +32,6 @@
     "zustand": "^4.4.0"
   },
   "overrides": {
-    "minimatch": "^9.0.0",
     "decode-uri-component": "^0.2.2"
   },
   "devDependencies": {
