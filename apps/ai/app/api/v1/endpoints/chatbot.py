@@ -24,9 +24,7 @@ router = APIRouter()
 class ChatbotMessage(BaseModel):
     message: str = Field(..., min_length=1, max_length=2000, description="User message")
     tenantId: str = Field(..., description="Tenant ID for KB scoping")
-    conversationId: str | None = Field(
-        None, description="Conversation ID for context"
-    )
+    conversationId: str | None = Field(None, description="Conversation ID for context")
     userId: str | None = Field(None, description="User ID if authenticated")
 
 
