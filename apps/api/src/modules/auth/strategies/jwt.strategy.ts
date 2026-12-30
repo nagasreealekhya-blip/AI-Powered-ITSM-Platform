@@ -39,7 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         extractAccessTokenFromCookie,
       ]),
       ignoreExpiration: false,
-      secretOrKey: config.get('jwt.accessSecret'),
+      secretOrKey: config.get('jwt.accessSecret') as string,
       issuer: 'itsm-api',
     });
   }

@@ -30,8 +30,8 @@ import { MfaRequiredGuard } from './common/guards/mfa-required.guard';
       isGlobal: true,
       envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env'],
       load: [configuration],
-      validationSchema,
-      validationOptions: { allowUnknown: true, abortEarly: false },
+      validationSchema: validationSchema as any,
+      validationOptions: { allowUnknown: true, abortEarly: false } as any,
       expandVariables: true,
     }),
 
