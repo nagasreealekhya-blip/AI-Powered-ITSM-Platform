@@ -28,6 +28,11 @@ async function request<T>(
   if (res.status === 401) {
     // Session expired or invalid - redirect to login
     localStorage.removeItem("user");
+    // Preserve the intended destination so the user can return after login
+    const currentPath = typeof window !== "undefined" ? window.location.pathname : "";
+    if (currentPath && currentPath !== "/login") {
+      localStorage.setItem("return_url", currentPath);
+    }
     window.location.href = "/login";
     throw new ApiError("Unauthorized", 401);
   }

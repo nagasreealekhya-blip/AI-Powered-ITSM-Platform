@@ -33,7 +33,9 @@ export function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      navigate("/dashboard");
+      const returnUrl = localStorage.getItem("return_url");
+      localStorage.removeItem("return_url");
+      navigate(returnUrl || "/dashboard");
     } catch (err: any) {
       setError(err.message || "Login failed");
     } finally {
