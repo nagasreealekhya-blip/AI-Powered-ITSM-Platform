@@ -134,12 +134,7 @@ describe('AiClientService', () => {
 
       // First 4 failures — circuit stays closed, each returns fallback
       for (let i = 0; i < 4; i++) {
-        const result = await service.triage(
-          'ticket-1',
-          'Test',
-          'desc',
-          'tenant-1'
-        );
+        const result = await service.triage('ticket-1', 'Test', 'desc', 'tenant-1');
         expect(result.fallback).toBe(true);
       }
 
@@ -147,12 +142,7 @@ describe('AiClientService', () => {
       expect((service as any).circuitBreaker.isOpen).toBe(false);
 
       // 5th failure — circuit opens
-      const result = await service.triage(
-        'ticket-1',
-        'Test',
-        'desc',
-        'tenant-1'
-      );
+      const result = await service.triage('ticket-1', 'Test', 'desc', 'tenant-1');
       expect(result.fallback).toBe(true);
       expect((service as any).circuitBreaker.failures).toBe(5);
       expect((service as any).circuitBreaker.isOpen).toBe(true);
@@ -166,12 +156,7 @@ describe('AiClientService', () => {
         isOpen: true,
       };
 
-      const result = await service.triage(
-        'ticket-1',
-        'Test',
-        'desc',
-        'tenant-1'
-      );
+      const result = await service.triage('ticket-1', 'Test', 'desc', 'tenant-1');
 
       expect(result.fallback).toBe(true);
       expect(result.suggestions.modelVersion).toBe('fallback');
@@ -199,12 +184,7 @@ describe('AiClientService', () => {
         })
       );
 
-      const result = await service.triage(
-        'ticket-1',
-        'Test',
-        'desc',
-        'tenant-1'
-      );
+      const result = await service.triage('ticket-1', 'Test', 'desc', 'tenant-1');
 
       // Circuit should be half-open, allowing the request through
       expect(mockHttpService.post).toHaveBeenCalled();
@@ -230,12 +210,7 @@ describe('AiClientService', () => {
         })
       );
 
-      const result = await service.triage(
-        'ticket-1',
-        'Test',
-        'desc',
-        'tenant-1'
-      );
+      const result = await service.triage('ticket-1', 'Test', 'desc', 'tenant-1');
 
       expect(result.fallback).toBe(false);
       expect((service as any).circuitBreaker.failures).toBe(0);

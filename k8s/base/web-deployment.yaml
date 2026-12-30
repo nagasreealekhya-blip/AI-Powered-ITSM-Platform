@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/itsm-platform/itsm-web:sha-{{GIT_SHA}}
+          image: ghcr.io/itsm-platform/itsm-web:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80

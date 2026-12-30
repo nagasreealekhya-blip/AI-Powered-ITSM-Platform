@@ -25,6 +25,7 @@ import { PostImplementationReviewDto } from '../dto/post-implementation-review.d
 import { ListChangeRequestsDto } from '../dto/list-change-requests.dto';
 import { ChangeStatus } from '../enums/change-status.enum';
 import { CHANGE_STATUS_TRANSITIONS } from '../enums/change-status.enum';
+import { hasAnyRole, hasRole } from '../../../common/utils/user-context';
 
 @Injectable()
 export class ChangeService {
@@ -109,14 +110,12 @@ export class ChangeService {
   // Get Change Request by ID
   // ------------------------------------------------------------------
   async findOne(id: string, user: User): Promise<ChangeRequestResponseDto> {
-    const change = await this.changeRepo.findOne({
-      where: { id, tenantId: user.tenantId },
-      relations: ['requestedBy', 'changeManager', 'approvals', 'approvals.approver'],
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, user.tenantId, [
+      'requestedBy',
+      'changeManager',
+      'approvals',
+      'approvals.approver',
+    ]);
 
     // RBAC: all authenticated roles can view changes
     return this.mapToResponse(change);
@@ -130,19 +129,12 @@ export class ChangeService {
     dto: UpdateChangeRequestDto,
     user: User
   ): Promise<ChangeRequestResponseDto> {
-    const change = await this.changeRepo.findOne({
-      where: { id },
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, user.tenantId);
 
     // RBAC: only requester, change manager, admin, manager can update
     const isRequester = change.requestedById === user.id;
     const isChangeManager = change.changeManagerId === user.id;
-    const canManage =
-      user.roles?.some((r) => r.name === 'admin') || user.roles?.some((r) => r.name === 'manager');
+    const canManage = hasAnyRole(user as any, ['admin', 'manager']);
 
     if (!isRequester && !isChangeManager && !canManage) {
       throw new ForbiddenException('You can only update change requests you requested or manage');
@@ -193,14 +185,7 @@ export class ChangeService {
     dto: ApproveChangeDto,
     approver: User
   ): Promise<{ success: boolean; decision: string }> {
-    const change = await this.changeRepo.findOne({
-      where: { id },
-      relations: ['approvals'],
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, approver.tenantId, ['approvals']);
 
     // Only submitted changes can be approved/rejected
     if (change.status !== ChangeStatus.SUBMITTED) {
@@ -211,7 +196,7 @@ export class ChangeService {
 
     // RBAC: approver must have appropriate role
     const canApprove =
-      userHasRole(approver, ['admin', 'manager']) || change.changeManagerId === approver.id;
+      hasAnyRole(approver as any, ['admin', 'manager']) || change.changeManagerId === approver.id;
 
     if (!canApprove) {
       throw new ForbiddenException('You are not authorized to approve this change');
@@ -282,27 +267,18 @@ export class ChangeService {
     changeManagerId: string,
     user: User
   ): Promise<{ success: boolean }> {
-    const change = await this.changeRepo.findOne({
-      where: { id },
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, user.tenantId);
 
     // Only admin/manager can assign change manager
-    if (
-      !user.roles?.some((r) => r.name === 'admin') &&
-      !user.roles?.some((r) => r.name === 'manager')
-    ) {
+    if (!hasAnyRole(user as any, ['admin', 'manager'])) {
       throw new ForbiddenException('Only admins and managers can assign change managers');
     }
 
-    // Verify change manager exists
+    // Verify change manager exists in the same tenant
     const manager = await this.userRepo.findOne({
-      where: { id: changeManagerId },
+      where: { id: changeManagerId, tenantId: user.tenantId },
     });
-    if (!manager) {
+    if (!manager || manager.tenantId !== user.tenantId) {
       throw new NotFoundException('Change manager not found');
     }
 
@@ -318,13 +294,7 @@ export class ChangeService {
   // Implement Change
   // ------------------------------------------------------------------
   async implement(id: string, user: User): Promise<{ success: boolean }> {
-    const change = await this.changeRepo.findOne({
-      where: { id },
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, user.tenantId);
 
     if (change.status !== ChangeStatus.APPROVED) {
       throw new BadRequestException(
@@ -334,7 +304,7 @@ export class ChangeService {
 
     // RBAC: change manager or admin
     const isChangeManager = change.changeManagerId === user.id;
-    const isAdmin = user.roles?.some((r) => r.name === 'admin');
+    const isAdmin = hasRole(user as any, 'admin');
 
     if (!isChangeManager && !isAdmin) {
       throw new ForbiddenException('Only the change manager can implement this change');
@@ -357,18 +327,23 @@ export class ChangeService {
     dto: { status: ChangeStatus; actualEnd?: string },
     user: User
   ): Promise<{ success: boolean }> {
-    const change = await this.changeRepo.findOne({
-      where: { id },
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, user.tenantId);
 
     if (change.status !== ChangeStatus.IMPLEMENTED) {
       throw new BadRequestException(
         `Only implemented changes can be completed (current: ${change.status})`
       );
+    }
+
+    if (dto.status !== ChangeStatus.CLOSED && dto.status !== ChangeStatus.FAILED) {
+      throw new BadRequestException('Completed changes must be CLOSED or FAILED');
+    }
+
+    // RBAC: change manager or admin/manager
+    const isChangeManager = change.changeManagerId === user.id;
+    const canManage = hasAnyRole(user as any, ['admin', 'manager']);
+    if (!isChangeManager && !canManage) {
+      throw new ForbiddenException('Only the change manager can complete this change');
     }
 
     change.status = dto.status;
@@ -391,13 +366,7 @@ export class ChangeService {
     dto: PostImplementationReviewDto,
     user: User
   ): Promise<{ success: boolean }> {
-    const change = await this.changeRepo.findOne({
-      where: { id },
-    });
-
-    if (!change) {
-      throw new NotFoundException('Change request not found');
-    }
+    const change = await this.findScopedChange(id, user.tenantId);
 
     // Only implemented or closed changes can have a review
     if (
@@ -439,6 +408,27 @@ export class ChangeService {
   // ------------------------------------------------------------------
   // Private Helpers
   // ------------------------------------------------------------------
+  /**
+   * Loads a change request strictly within the caller's tenant.
+   * Cross-tenant IDs fail closed with 404.
+   */
+  private async findScopedChange(
+    id: string,
+    tenantId: string,
+    relations: string[] = []
+  ): Promise<ChangeRequest> {
+    const change = await this.changeRepo.findOne({
+      where: { id, tenantId },
+      relations,
+    });
+
+    if (!change || change.tenantId !== tenantId) {
+      throw new NotFoundException('Change request not found');
+    }
+
+    return change;
+  }
+
   private mapToResponse(change: ChangeRequest): ChangeRequestResponseDto {
     return {
       id: change.id,
@@ -480,9 +470,4 @@ export class ChangeService {
       updatedAt: change.updatedAt.toISOString(),
     };
   }
-}
-
-function userHasRole(user: User, roles: string[]): boolean {
-  const userRoleNames = (user.roles ?? []).map((r) => r.name);
-  return roles.some((role) => userRoleNames.includes(role));
 }

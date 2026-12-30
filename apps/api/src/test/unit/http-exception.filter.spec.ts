@@ -41,7 +41,7 @@ describe('HttpExceptionFilter', () => {
           status: 404,
           title: 'Not Found',
           instance: '/test',
-        }),
+        })
       );
     });
 
@@ -53,7 +53,7 @@ describe('HttpExceptionFilter', () => {
         expect.objectContaining({
           status: 400,
           title: 'Bad Request',
-        }),
+        })
       );
     });
 
@@ -65,7 +65,7 @@ describe('HttpExceptionFilter', () => {
         expect.objectContaining({
           status: 500,
           title: 'Internal Server Error',
-        }),
+        })
       );
     });
 

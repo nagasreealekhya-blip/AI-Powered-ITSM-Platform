@@ -19,7 +19,7 @@ spec:
       serviceAccountName: itsm-ai
       containers:
         - name: ai
-          image: ghcr.io/itsm-platform/itsm-ai:sha-{{GIT_SHA}}
+          image: ghcr.io/itsm-platform/itsm-ai:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

@@ -6,10 +6,12 @@ Requires human review before publishing (human-in-the-loop).
 """
 
 import logging
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from app.api.security import require_trusted_tenant
 from app.services.kb_generation_service import KBGenerationService
 
 logger = logging.getLogger("itsm-ai.kb-endpoint")
@@ -61,13 +63,19 @@ class ReviewRequest(BaseModel):
 @router.post(
     "/kb/generate", response_model=list[KBArticleDraft], tags=["kb-generation"]
 )
-async def generate_kb_drafts(request: GenerateRequest):
+async def generate_kb_drafts(request: GenerateRequest, http_request: Request):
     """
     Generate AI-assisted KB article drafts from resolved tickets.
 
     Each draft is created with ai_generated=True and status=pending_review.
     A human editor must approve before publishing.
     """
+    trusted_tenant_id = require_trusted_tenant(http_request)
+    if any(ticket.tenant_id != trusted_tenant_id for ticket in request.tickets):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tenant mismatch",
+        )
     service = KBGenerationService()
     ticket_dicts = [
         {
@@ -87,23 +95,30 @@ async def generate_kb_drafts(request: GenerateRequest):
 
 
 @router.post("/kb/review", response_model=KBArticleDraft, tags=["kb-generation"])
-async def review_kb_draft(request: ReviewRequest):
+async def review_kb_draft(request: ReviewRequest, http_request: Request):
     """
     Apply a human review decision to a KB draft.
 
     Actions: approve (publish), reject, request_changes.
     """
+    trusted_tenant_id = require_trusted_tenant(http_request)
     service = KBGenerationService()
     # In production, load the draft from persistent storage by draft_id.
     # Here we return a minimal acknowledged draft.
+    now = datetime.now(timezone.utc).isoformat()
     draft = {
         "id": request.draft_id,
-        "status": request.action,
-        "reviewed_by": request.reviewer_id,
-        "reviewed_at": __import__("datetime")
-        .datetime.now(__import__("datetime").timezone.utc)
-        .isoformat(),
+        "ticket_id": "",
+        "tenant_id": trusted_tenant_id,
+        "title": "",
+        "summary": "",
+        "content": "",
+        "tags": [],
         "ai_generated": True,
+        "status": "pending_review",
+        "created_at": now,
+        "reviewed_by": request.reviewer_id,
+        "reviewed_at": now,
     }
     try:
         reviewed = service.review_draft(draft, request.action, request.reviewer_id)

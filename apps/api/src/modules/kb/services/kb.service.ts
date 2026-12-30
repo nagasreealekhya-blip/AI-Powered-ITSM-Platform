@@ -28,6 +28,7 @@ import { GenerateKBFromTicketDto } from '../dto/generate-kb-from-ticket.dto';
 import { CreateKBCategoryDto } from '../dto/create-kb-category.dto';
 import { KBCategoryResponseDto } from '../dto/kb-category-response.dto';
 import { KBArticleStatus } from '../enums/kb-article-status.enum';
+import { hasAnyRole, hasPermission } from '../../../common/utils/user-context';
 
 @Injectable()
 export class KBService {
@@ -70,6 +71,15 @@ export class KBService {
       notHelpfulCount: 0,
     });
 
+    if (article.categoryId) {
+      const category = await this.categoryRepo.findOne({
+        where: { id: article.categoryId, tenantId: author.tenantId },
+      });
+      if (!category) {
+        throw new BadRequestException('KB category not found for this tenant');
+      }
+    }
+
     if (dto.status === KBArticleStatus.PUBLISHED) {
       article.publishedAt = new Date();
     }
@@ -95,23 +105,17 @@ export class KBService {
 
   async getArticle(id: string, user: User): Promise<KBArticleResponseDto> {
     const article = await this.articleRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
       relations: ['category', 'author'],
     });
 
-    if (!article) {
+    if (!article || article.tenantId !== user.tenantId) {
       throw new NotFoundException('KB article not found');
     }
 
     // RBAC: only published articles visible to non-authors unless they have manage permission
     const canManage =
-      user.roles?.some((r) => r.name === 'admin') ||
-      user.roles?.some((r) => r.name === 'manager') ||
-      user.roles?.some((r) =>
-        r.permissions?.some(
-          (p) => p.permission?.action === 'manage' && p.permission?.resource === 'kb'
-        )
-      );
+      hasAnyRole(user as any, ['admin', 'manager']) || hasPermission(user as any, 'kb', 'manage');
 
     if (
       article.status !== KBArticleStatus.PUBLISHED &&
@@ -133,22 +137,16 @@ export class KBService {
     user: User
   ): Promise<KBArticleResponseDto> {
     const article = await this.articleRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
     });
 
-    if (!article) {
+    if (!article || article.tenantId !== user.tenantId) {
       throw new NotFoundException('KB article not found');
     }
 
     // RBAC: only author or manage permission
     const canManage =
-      user.roles?.some((r) => r.name === 'admin') ||
-      user.roles?.some((r) => r.name === 'manager') ||
-      user.roles?.some((r) =>
-        r.permissions?.some(
-          (p) => p.permission?.action === 'manage' && p.permission?.resource === 'kb'
-        )
-      );
+      hasAnyRole(user as any, ['admin', 'manager']) || hasPermission(user as any, 'kb', 'manage');
 
     if (article.authorId !== user.id && !canManage) {
       throw new ForbiddenException('You can only edit your own articles');
@@ -164,7 +162,17 @@ export class KBService {
 
     if (dto.content !== undefined) article.content = dto.content;
     if (dto.summary !== undefined) article.summary = dto.summary;
-    if (dto.categoryId !== undefined) article.categoryId = dto.categoryId;
+    if (dto.categoryId !== undefined) {
+      if (dto.categoryId) {
+        const category = await this.categoryRepo.findOne({
+          where: { id: dto.categoryId, tenantId: user.tenantId },
+        });
+        if (!category) {
+          throw new BadRequestException('KB category not found for this tenant');
+        }
+      }
+      article.categoryId = dto.categoryId;
+    }
     if (dto.tags !== undefined) article.tags = dto.tags;
     if (dto.status !== undefined) {
       article.status = dto.status;
@@ -182,27 +190,21 @@ export class KBService {
 
   async deleteArticle(id: string, user: User): Promise<{ success: boolean }> {
     const article = await this.articleRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
     });
 
-    if (!article) {
+    if (!article || article.tenantId !== user.tenantId) {
       throw new NotFoundException('KB article not found');
     }
 
     const canManage =
-      user.roles?.some((r) => r.name === 'admin') ||
-      user.roles?.some((r) => r.name === 'manager') ||
-      user.roles?.some((r) =>
-        r.permissions?.some(
-          (p) => p.permission?.action === 'manage' && p.permission?.resource === 'kb'
-        )
-      );
+      hasAnyRole(user as any, ['admin', 'manager']) || hasPermission(user as any, 'kb', 'manage');
 
     if (article.authorId !== user.id && !canManage) {
       throw new ForbiddenException('You can only delete your own articles');
     }
 
-    await this.articleRepo.delete({ id });
+    await this.articleRepo.delete({ id, tenantId: user.tenantId });
 
     return { success: true };
   }
@@ -216,10 +218,10 @@ export class KBService {
     user: User
   ): Promise<{ success: boolean; helpfulnessScore: number }> {
     const article = await this.articleRepo.findOne({
-      where: { id: articleId },
+      where: { id: articleId, tenantId: user.tenantId },
     });
 
-    if (!article) {
+    if (!article || article.tenantId !== user.tenantId) {
       throw new NotFoundException('KB article not found');
     }
 
@@ -282,10 +284,10 @@ export class KBService {
   ): Promise<KBArticleResponseDto> {
     // Find the ticket
     const ticket = await this.ticketRepo.findOne({
-      where: { id: dto.ticketId },
+      where: { id: dto.ticketId, tenantId: author.tenantId },
     });
 
-    if (!ticket) {
+    if (!ticket || ticket.tenantId !== author.tenantId) {
       throw new NotFoundException('Ticket not found');
     }
 

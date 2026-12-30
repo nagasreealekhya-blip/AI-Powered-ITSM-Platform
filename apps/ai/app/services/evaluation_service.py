@@ -25,7 +25,9 @@ EVAL_DIR = Path(__file__).resolve().parent.parent / "data" / "eval"
 EVAL_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _calibration_curve(confidences, accuracies, n_bins: int = 10) -> list[dict[str, Any]]:
+def _calibration_curve(
+    confidences, accuracies, n_bins: int = 10
+) -> list[dict[str, Any]]:
     """Bin predictions by confidence, compute accuracy per bin."""
     bins = []
     confidences = np.array(confidences)

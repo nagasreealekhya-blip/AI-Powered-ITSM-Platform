@@ -1,8 +1,12 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString } from 'class-validator';
 
 export class RefreshDto {
-  @ApiProperty({ description: 'Refresh token (from cookie or body)' })
+  @ApiPropertyOptional({
+    description:
+      'Refresh token. Preferred source is the HttpOnly refresh_token cookie; body accepted for non-browser clients.',
+  })
+  @IsOptional()
   @IsString()
-  refreshToken: string;
+  refreshToken?: string;
 }

@@ -2,49 +2,46 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - namespace.yaml
+  - serviceaccounts.yaml
   - api-deployment.yaml
   - ai-deployment.yaml
   - web-deployment.yaml
   - ingress.yaml
-
-images:
-  - name: ghcr.io/itsm-platform/itsm-api
-    newName: ghcr.io/itsm-platform/itsm-api
-    newTag: sha-{{GIT_SHA}}
-  - name: ghcr.io/itsm-platform/itsm-ai
-    newName: ghcr.io/itsm-platform/itsm-ai
-    newTag: sha-{{GIT_SHA}}
-  - name: ghcr.io/itsm-platform/itsm-web
-    newName: ghcr.io/itsm-platform/itsm-web
-    newTag: sha-{{GIT_SHA}}
 
 configMapGenerator:
   - name: itsm-api-config
     literals:
       - NODE_ENV=production
       - LOG_LEVEL=info
+      - CORS_ORIGINS=https://itsm.ai,https://app.itsm.ai
   - name: itsm-ai-config
     literals:
       - PYTHONUNBUFFERED=1
-      - AI_TRAIN_ON_STARTUP=true
+      - AI_TRAIN_ON_STARTUP=false
+      - CORS_ORIGINS=https://itsm.ai
+      - API_URL=http://itsm-api:3000
 
 secretGenerator:
   - name: itsm-api-secrets
     literals:
-      - DATABASE_URL=${DATABASE_URL}
+      - DATABASE_HOST=${DATABASE_HOST}
+      - DATABASE_PORT=${DATABASE_PORT}
+      - DATABASE_USER=${DATABASE_USER}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD}
+      - DATABASE_NAME=${DATABASE_NAME}
+      - DATABASE_SSL=${DATABASE_SSL}
       - REDIS_URL=${REDIS_URL}
       - RABBITMQ_URL=${RABBITMQ_URL}
       - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
       - AI_SERVICE_URL=http://itsm-ai:8000
+      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN}
   - name: itsm-ai-secrets
     literals:
-      - DATABASE_URL=${DATABASE_URL}
+      - AI_SERVICE_TOKEN=${AI_SERVICE_TOKEN}
 
 generatorOptions:
   disableNameSuffixHash: true
 
 commonLabels:
   app: itsm
-  environment: production

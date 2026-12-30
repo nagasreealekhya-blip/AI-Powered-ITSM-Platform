@@ -27,6 +27,7 @@ import { FulfillServiceRequestDto } from '../dto/fulfill-service-request.dto';
 import { ListServicesDto } from '../dto/list-services.dto';
 import { ListServiceRequestsDto } from '../dto/list-service-requests.dto';
 import { ServiceRequestStatus } from '../enums/service-request-status.enum';
+import { hasAnyRole, hasPermission, hasRole } from '../../../common/utils/user-context';
 
 @Injectable()
 export class CatalogService {
@@ -171,12 +172,8 @@ export class CatalogService {
 
   async getServiceRequests(dto: ListServiceRequestsDto, user: User) {
     // Requesters only see their own requests unless they have global read
-    const isRequesterOnly = user.roles?.some((r) => r.name === 'requester');
-    const hasGlobalRead = user.roles?.some((r) =>
-      r.permissions?.some(
-        (p) => p.permission?.action === 'read' && p.permission?.resource === 'service_requests'
-      )
-    );
+    const isRequesterOnly = hasRole(user as any, 'requester');
+    const hasGlobalRead = hasPermission(user as any, 'service_requests', 'read');
 
     let requesterFilter: string | undefined;
     if (isRequesterOnly && !hasGlobalRead) {
@@ -197,21 +194,17 @@ export class CatalogService {
 
   async getServiceRequest(id: string, user: User): Promise<ServiceRequestResponseDto> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
       relations: ['service', 'requester'],
     });
 
-    if (!sr) {
+    if (!sr || sr.tenantId !== user.tenantId) {
       throw new NotFoundException('Service request not found');
     }
 
     // RBAC: requester sees their own; others need global read
     const isRequester = sr.requesterId === user.id;
-    const hasGlobalRead = user.roles?.some((r) =>
-      r.permissions?.some(
-        (p) => p.permission?.action === 'read' && p.permission?.resource === 'service_requests'
-      )
-    );
+    const hasGlobalRead = hasPermission(user as any, 'service_requests', 'read');
 
     if (!isRequester && !hasGlobalRead) {
       throw new ForbiddenException('You can only view your own service requests');
@@ -229,10 +222,10 @@ export class CatalogService {
     approver: User
   ): Promise<{ success: boolean; decision: string }> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id },
+      where: { id, tenantId: approver.tenantId },
     });
 
-    if (!sr) {
+    if (!sr || sr.tenantId !== approver.tenantId) {
       throw new NotFoundException('Service request not found');
     }
 
@@ -244,13 +237,8 @@ export class CatalogService {
 
     // RBAC: approver must be manager/admin or fulfillment group member
     const canApprove =
-      approver.roles?.some((r) => r.name === 'admin') ||
-      approver.roles?.some((r) => r.name === 'manager') ||
-      approver.roles?.some((r) =>
-        r.permissions?.some(
-          (p) => p.permission?.action === 'approve' && p.permission?.resource === 'service_requests'
-        )
-      );
+      hasAnyRole(approver as any, ['admin', 'manager']) ||
+      hasPermission(approver as any, 'service_requests', 'approve');
 
     if (!canApprove) {
       throw new ForbiddenException('You are not authorized to approve this service request');
@@ -281,10 +269,10 @@ export class CatalogService {
     fulfiller: User
   ): Promise<{ success: boolean }> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id },
+      where: { id, tenantId: fulfiller.tenantId },
     });
 
-    if (!sr) {
+    if (!sr || sr.tenantId !== fulfiller.tenantId) {
       throw new NotFoundException('Service request not found');
     }
 
@@ -299,12 +287,8 @@ export class CatalogService {
 
     // RBAC: fulfillment group members or admin/manager
     const canFulfill =
-      userHasRole(fulfiller, ['admin', 'manager']) ||
-      fulfiller.roles?.some((r) =>
-        r.permissions?.some(
-          (p) => p.permission?.action === 'fulfill' && p.permission?.resource === 'service_requests'
-        )
-      );
+      hasAnyRole(fulfiller as any, ['admin', 'manager']) ||
+      hasPermission(fulfiller as any, 'service_requests', 'fulfill');
 
     if (!canFulfill) {
       throw new ForbiddenException('You are not authorized to fulfill this service request');
@@ -325,10 +309,10 @@ export class CatalogService {
   // ------------------------------------------------------------------
   async cancelServiceRequest(id: string, user: User): Promise<{ success: boolean }> {
     const sr = await this.serviceRequestRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
     });
 
-    if (!sr) {
+    if (!sr || sr.tenantId !== user.tenantId) {
       throw new NotFoundException('Service request not found');
     }
 
@@ -414,9 +398,4 @@ export class CatalogService {
       updatedAt: sr.updatedAt.toISOString(),
     };
   }
-}
-
-function userHasRole(user: User, roles: string[]): boolean {
-  const userRoleNames = (user.roles ?? []).map((r) => r.name);
-  return roles.some((role) => userRoleNames.includes(role));
 }

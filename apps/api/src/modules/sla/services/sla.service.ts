@@ -183,7 +183,8 @@ export class SLAService {
       if (now > effectiveDueAt) {
         // Check if breach already recorded
         const existing = await this.breachRepo.findOne({
-          where: { ticketId: ticket.id, ticket: {} },
+          where: { ticketId: ticket.id, ticket: { tenantId } },
+          relations: ['ticket'],
         });
         if (existing) continue;
 
@@ -198,9 +199,12 @@ export class SLAService {
         const saved = await this.breachRepo.save(breach);
 
         // Mark ticket as breached
-        await this.ticketRepo.update(ticket.id, {
-          slaBreachedAt: now,
-        });
+        await this.ticketRepo.update(
+          { id: ticket.id, tenantId },
+          {
+            slaBreachedAt: now,
+          }
+        );
 
         newBreaches.push(saved);
 
@@ -244,10 +248,10 @@ export class SLAService {
     tenantId: string
   ): Promise<{ success: boolean; escalatedTo: string }> {
     const breach = await this.breachRepo.findOne({
-      where: { id: breachId },
+      where: { id: breachId, ticket: { tenantId } },
       relations: ['ticket'],
     });
-    if (!breach) {
+    if (!breach || breach.ticket?.tenantId !== tenantId) {
       throw new NotFoundException('SLA breach not found');
     }
 
@@ -282,27 +286,35 @@ export class SLAService {
   /**
    * Pause SLA clock (ticket goes to PENDING_USER).
    */
-  async pauseSLA(ticketId: string): Promise<void> {
-    await this.ticketRepo.update(ticketId, {
-      slaPausedAt: new Date(),
-    });
+  async pauseSLA(ticketId: string, tenantId: string): Promise<void> {
+    await this.ticketRepo.update(
+      { id: ticketId, tenantId },
+      {
+        slaPausedAt: new Date(),
+      }
+    );
   }
 
   /**
    * Resume SLA clock (user replies, ticket leaves PENDING_USER).
    */
-  async resumeSLA(ticketId: string): Promise<void> {
-    const ticket = await this.ticketRepo.findOne({ where: { id: ticketId } });
-    if (!ticket || !ticket.slaPausedAt) return;
+  async resumeSLA(ticketId: string, tenantId: string): Promise<void> {
+    const ticket = await this.ticketRepo.findOne({
+      where: { id: ticketId, tenantId },
+    });
+    if (!ticket || ticket.tenantId !== tenantId || !ticket.slaPausedAt) return;
 
     const pausedMinutes = Math.floor(
       (new Date().getTime() - ticket.slaPausedAt.getTime()) / (1000 * 60)
     );
 
-    await this.ticketRepo.update(ticketId, {
-      slaPausedAt: undefined,
-      slaPausedDurationMinutes: (ticket.slaPausedDurationMinutes || 0) + pausedMinutes,
-    });
+    await this.ticketRepo.update(
+      { id: ticketId, tenantId },
+      {
+        slaPausedAt: undefined,
+        slaPausedDurationMinutes: (ticket.slaPausedDurationMinutes || 0) + pausedMinutes,
+      }
+    );
   }
 
   // ------------------------------------------------------------------

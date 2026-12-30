@@ -96,6 +96,7 @@ services:
     build:
       context: .
       dockerfile: docker/api.Dockerfile
+      target: dev
     container_name: itsm-api
     depends_on:
       db:
@@ -107,7 +108,12 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
-      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+      DATABASE_USER: ${POSTGRES_USER:-itsm_user}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-itsm_pass}
+      DATABASE_NAME: ${POSTGRES_DB:-itsm_db}
+      DATABASE_SSL: "false"
       REDIS_URL: redis://redis:6379
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672}
       MINIO_ENDPOINT: minio:9000
@@ -120,7 +126,8 @@ services:
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 7d
       AI_SERVICE_URL: http://ai:8000
-      AI_ENABLE_LLM: "true"
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set (min 16 chars)}
+      AI_ENABLE_LLM: ${AI_ENABLE_LLM:-false}
       AI_TRIAGE_CONFIDENCE_THRESHOLD: 0.7
       AI_PRIORITY_CONFIDENCE_THRESHOLD: 0.7
       AI_ASSIGNMENT_CONFIDENCE_THRESHOLD: 0.7
@@ -137,6 +144,16 @@ services:
       - ./apps/api:/usr/src/app
       - /usr/src/app/node_modules
     command: npm run start:dev
+    healthcheck:
+      test:
+        - "CMD"
+        - "node"
+        - "-e"
+        - "fetch('http://localhost:3000/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - itsm-net
 
@@ -150,9 +167,14 @@ services:
     container_name: itsm-ai
     environment:
       PYTHONUNBUFFERED: "1"
-      DATABASE_URL: ${DATABASE_URL}
+      DATABASE_URL: ${DATABASE_URL:-}
       REDIS_URL: redis://redis:6379
-      AI_ENABLE_LLM: "true"
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set (min 16 chars)}
+      AI_TRAIN_ON_STARTUP: "false"
+      AI_ENABLE_LLM: ${AI_ENABLE_LLM:-false}
+      CORS_ORIGINS: http://localhost:5173
+      API_URL: http://api:3000
+      NESTJS_API_URL: http://api:3000
       MODEL_PATH: /app/models
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
     ports:
@@ -170,9 +192,11 @@ services:
     build:
       context: .
       dockerfile: docker/web.Dockerfile
+      target: dev
     container_name: itsm-web
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     environment:
       VITE_API_URL: http://localhost:3000
     ports:

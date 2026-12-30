@@ -51,19 +51,13 @@ describe('AnalyticsController', () => {
 
     it('should pass date when provided', async () => {
       await controller.getDashboard(mockUser, '2026-01-01');
-      expect(mockService.getDashboardMetrics).toHaveBeenCalledWith(
-        'tenant-id',
-        expect.any(Date),
-      );
+      expect(mockService.getDashboardMetrics).toHaveBeenCalledWith('tenant-id', expect.any(Date));
     });
   });
 
   describe('computeDashboard', () => {
     it('should compute dashboard metrics', async () => {
-      const result = await controller.computeDashboard(
-        { date: '2026-01-01' },
-        mockUser,
-      );
+      const result = await controller.computeDashboard({ date: '2026-01-01' }, mockUser);
       expect(mockService.computeDashboardMetrics).toHaveBeenCalled();
       expect((result as any).computed).toBe(true);
     });
@@ -91,7 +85,7 @@ describe('AnalyticsController', () => {
       expect(mockService.getTicketTrends).toHaveBeenCalledWith(
         'tenant-id',
         expect.any(Date),
-        expect.any(Date),
+        expect.any(Date)
       );
       expect(result).toEqual([]);
     });
@@ -99,7 +93,14 @@ describe('AnalyticsController', () => {
 
   describe('createReport', () => {
     it('should create a custom report', async () => {
-      const dto = { name: 'Test', format: 'csv', frequency: 'weekly', filters: {}, reportType: 'custom', recipients: [] } as any;
+      const dto = {
+        name: 'Test',
+        format: 'csv',
+        frequency: 'weekly',
+        filters: {},
+        reportType: 'custom',
+        recipients: [],
+      } as any;
       const result = await controller.createReport(dto, mockUser);
       expect(mockService.createCustomReport).toHaveBeenCalled();
       expect((result as any).id).toBe('r1');

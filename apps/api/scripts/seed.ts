@@ -8,7 +8,7 @@
  *   docker compose exec api npm run seed
  */
 import 'reflect-metadata';
-import { DataSource } from 'typeorm';
+import { AppDataSource } from '../src/database/data-source';
 import * as bcrypt from 'bcryptjs';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -302,17 +302,7 @@ const SERVICE_CATALOG = [
 async function main() {
   console.log('🌱 Starting database seed...');
 
-  const dataSource = new DataSource({
-    type: 'postgres',
-    host: process.env.DB_HOST || 'localhost',
-    port: parseInt(process.env.DB_PORT ?? '5432', 10),
-    username: process.env.DB_USER || 'itsm_user',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'itsm_db',
-    entities: [],
-    synchronize: false,
-  });
-
+  const dataSource = AppDataSource;
   await dataSource.initialize();
   console.log('✅ Connected to database');
 

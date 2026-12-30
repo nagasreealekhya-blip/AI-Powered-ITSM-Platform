@@ -6,6 +6,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../../app.module';
+import { getCookieValue } from './test-helpers';
 import { v4 as uuidv4 } from 'uuid';
 
 describe('Incidents (integration)', () => {
@@ -25,7 +26,7 @@ describe('Incidents (integration)', () => {
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
-      }),
+      })
     );
     await app.init();
 
@@ -41,7 +42,7 @@ describe('Incidents (integration)', () => {
       .send({ email, password: 'Str0ng!Pass123!' })
       .expect(200);
 
-    authToken = loginRes.body.accessToken;
+    authToken = getCookieValue(loginRes.headers['set-cookie'], 'access_token');
     userId = loginRes.body.user.id;
     tenantId = loginRes.body.tenant.id;
   });

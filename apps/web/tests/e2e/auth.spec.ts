@@ -2,7 +2,7 @@
  * E2E — Authentication (P0 acceptance criteria)
  * Covers: login, MFA, RBAC enforcement
  */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "playwright/test";
 
 test("login with valid credentials redirects to dashboard", async ({
   page,

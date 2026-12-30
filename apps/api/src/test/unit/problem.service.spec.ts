@@ -3,11 +3,7 @@
  * Covers problem CRUD, incident linking, known error conversion, and RCA.
  */
 import { ProblemService } from '../../modules/problems/services/problem.service';
-import {
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
@@ -72,7 +68,7 @@ describe('ProblemService', () => {
       ticketRepo,
       kbArticleRepo,
       userRepo,
-      dataSource,
+      dataSource
     ) as any;
   });
 
@@ -163,9 +159,7 @@ describe('ProblemService', () => {
     it('should throw NotFoundException if not found', async () => {
       problemRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(service.findOne('missing-id', mockUser)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findOne('missing-id', mockUser)).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -180,8 +174,8 @@ describe('ProblemService', () => {
       const saved = { id: 'link-id', problemId, incidentId };
 
       linkRepo.save = jest.fn().mockResolvedValue(saved);
-      problemRepo.findOne = jest.fn().mockResolvedValue({ id: problemId });
-      ticketRepo.findOne = jest.fn().mockResolvedValue({ id: incidentId });
+      problemRepo.findOne = jest.fn().mockResolvedValue({ id: problemId, tenantId: 'tenant-id' });
+      ticketRepo.findOne = jest.fn().mockResolvedValue({ id: incidentId, tenantId: 'tenant-id' });
 
       const result = await service.linkIncident(problemId, dto, mockUser);
 

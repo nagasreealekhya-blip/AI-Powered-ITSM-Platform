@@ -2,7 +2,7 @@
  * E2E — Mobile Ticket Submission (responsive design, WCAG 2.1 AA)
  * Verifies ticket creation works on mobile viewports (320px–768px).
  */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

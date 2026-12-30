@@ -56,9 +56,7 @@ describe('PermissionsGuard', () => {
         }),
       }));
 
-      expect(() => guard.canActivate(mockContext as any)).toThrow(
-        ForbiddenException,
-      );
+      expect(() => guard.canActivate(mockContext as any)).toThrow(ForbiddenException);
     });
 
     it('should throw ForbiddenException when user has no permissions', () => {
@@ -67,9 +65,7 @@ describe('PermissionsGuard', () => {
         getRequest: jest.fn().mockReturnValue({ user: {} }),
       }));
 
-      expect(() => guard.canActivate(mockContext as any)).toThrow(
-        ForbiddenException,
-      );
+      expect(() => guard.canActivate(mockContext as any)).toThrow(ForbiddenException);
     });
   });
 });

@@ -16,7 +16,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
-import { Plus, CheckCircle } from "lucide-react";
+import { Plus, CheckCircle, ShieldAlert } from "lucide-react";
 
 interface ChangeRequest {
   id: string;

@@ -53,7 +53,9 @@ class ModelRegistry:
                 except Exception as exc:
                     logger.warning(f"Failed to load saved model for {tenant_id}: {exc}")
             else:
-                logger.info(f"No saved model for tenant {tenant_id} — will train on demand")
+                logger.info(
+                    f"No saved model for tenant {tenant_id} — will train on demand"
+                )
 
             self._models[tenant_id] = model
             return model

@@ -2,7 +2,7 @@
  * E2E — Ticket Lifecycle (P0 acceptance criteria)
  * Covers: create → assign → resolve → close → reopen
  */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

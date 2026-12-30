@@ -4,10 +4,7 @@
  * ticket trends, custom reports, and scheduled reports.
  */
 import { AnalyticsService } from '../../modules/analytics/services/analytics.service';
-import {
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { TicketStatus } from '../../modules/incidents/enums/ticket-status.enum';
 import { ReportFormat } from '../../modules/analytics/entities/custom-report.entity';
 
@@ -23,7 +20,7 @@ function mockRepo(overrides: Record<string, any> = {}) {
     findByUser: jest.fn(overrides.findByUser ?? jest.fn().mockResolvedValue([])),
     findByStatus: jest.fn(overrides.findByStatus ?? jest.fn().mockResolvedValue([])),
     findByTenantAndDate: jest.fn(
-      overrides.findByTenantAndDate ?? jest.fn().mockResolvedValue(null),
+      overrides.findByTenantAndDate ?? jest.fn().mockResolvedValue(null)
     ),
     createQueryBuilder: jest.fn(overrides.createQueryBuilder),
     ...overrides,
@@ -91,7 +88,7 @@ describe('AnalyticsService', () => {
       reportRepo,
       ticketRepo,
       userRepo,
-      dataSource,
+      dataSource
     ) as any;
   });
 
@@ -121,10 +118,7 @@ describe('AnalyticsService', () => {
 
       const result = await service.getDashboardMetrics('tenant-id', undefined);
 
-      expect(dashboardRepo.findByTenantAndDate).toHaveBeenCalledWith(
-        'tenant-id',
-        expect.any(Date),
-      );
+      expect(dashboardRepo.findByTenantAndDate).toHaveBeenCalledWith('tenant-id', expect.any(Date));
       expect(result.totalTickets).toBe(10);
       expect(result.openTickets).toBe(5);
     });
@@ -165,10 +159,12 @@ describe('AnalyticsService', () => {
         ticketVolumeByPriority: { 'pri-1': 2 },
         ticketVolumeByCategory: { 'cat-1': 2 },
       });
-      ticketRepo.find = jest.fn().mockResolvedValue([
-        makeTicket({ status: TicketStatus.NEW, isSlaBreached: false }),
-        makeTicket({ id: 'ticket-2', status: TicketStatus.CLOSED, isSlaBreached: false }),
-      ]);
+      ticketRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          makeTicket({ status: TicketStatus.NEW, isSlaBreached: false }),
+          makeTicket({ id: 'ticket-2', status: TicketStatus.CLOSED, isSlaBreached: false }),
+        ]);
 
       const result = await service.getDashboardMetrics('tenant-id', undefined);
 
@@ -245,16 +241,13 @@ describe('AnalyticsService', () => {
         },
       ];
       agentRepo.findByTenantAndDate = jest.fn().mockResolvedValue(cached);
-      userRepo.find = jest.fn().mockResolvedValue([
-        { id: 'user-1', firstName: 'John', lastName: 'Doe' },
-      ]);
+      userRepo.find = jest
+        .fn()
+        .mockResolvedValue([{ id: 'user-1', firstName: 'John', lastName: 'Doe' }]);
 
       const result = await service.getAgentPerformance('tenant-id', undefined);
 
-      expect(agentRepo.findByTenantAndDate).toHaveBeenCalledWith(
-        'tenant-id',
-        expect.any(Date),
-      );
+      expect(agentRepo.findByTenantAndDate).toHaveBeenCalledWith('tenant-id', expect.any(Date));
       expect(result).toHaveLength(1);
       expect(result[0].agentName).toBe('John Doe');
       expect(result[0].ticketsAssigned).toBe(10);
@@ -274,9 +267,9 @@ describe('AnalyticsService', () => {
           createdAt: new Date('2026-01-01T10:00:00Z'),
         }),
       ]);
-      userRepo.find = jest.fn().mockResolvedValue([
-        { id: 'user-1', firstName: 'John', lastName: 'Doe' },
-      ]);
+      userRepo.find = jest
+        .fn()
+        .mockResolvedValue([{ id: 'user-1', firstName: 'John', lastName: 'Doe' }]);
 
       const result = await service.getAgentPerformance('tenant-id', undefined);
 
@@ -305,11 +298,13 @@ describe('AnalyticsService', () => {
   // ------------------------------------------------------------------
   describe('getSLACompliance', () => {
     it('should return overall SLA compliance', async () => {
-      ticketRepo.find = jest.fn().mockResolvedValue([
-        makeTicket({ isSlaBreached: false }),
-        makeTicket({ id: 'ticket-2', isSlaBreached: false }),
-        makeTicket({ id: 'ticket-3', isSlaBreached: true }),
-      ]);
+      ticketRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          makeTicket({ isSlaBreached: false }),
+          makeTicket({ id: 'ticket-2', isSlaBreached: false }),
+          makeTicket({ id: 'ticket-3', isSlaBreached: true }),
+        ]);
 
       const result = await service.getSLACompliance('tenant-id');
 
@@ -318,10 +313,12 @@ describe('AnalyticsService', () => {
     });
 
     it('should return 100% compliance when no breaches', async () => {
-      ticketRepo.find = jest.fn().mockResolvedValue([
-        makeTicket({ isSlaBreached: false }),
-        makeTicket({ id: 'ticket-2', isSlaBreached: false }),
-      ]);
+      ticketRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          makeTicket({ isSlaBreached: false }),
+          makeTicket({ id: 'ticket-2', isSlaBreached: false }),
+        ]);
 
       const result = await service.getSLACompliance('tenant-id');
 
@@ -338,11 +335,13 @@ describe('AnalyticsService', () => {
     });
 
     it('should group compliance by priority', async () => {
-      ticketRepo.find = jest.fn().mockResolvedValue([
-        makeTicket({ priorityId: 'pri-1', isSlaBreached: false }),
-        makeTicket({ id: 'ticket-2', priorityId: 'pri-1', isSlaBreached: true }),
-        makeTicket({ id: 'ticket-3', priorityId: 'pri-2', isSlaBreached: false }),
-      ]);
+      ticketRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          makeTicket({ priorityId: 'pri-1', isSlaBreached: false }),
+          makeTicket({ id: 'ticket-2', priorityId: 'pri-1', isSlaBreached: true }),
+          makeTicket({ id: 'ticket-3', priorityId: 'pri-2', isSlaBreached: false }),
+        ]);
 
       const result = await service.getSLACompliance('tenant-id');
 
@@ -375,11 +374,7 @@ describe('AnalyticsService', () => {
         }),
       ]);
 
-      const result = await service.getTicketTrends(
-        'tenant-id',
-        startDate,
-        endDate,
-      );
+      const result = await service.getTicketTrends('tenant-id', startDate, endDate);
 
       expect(result.trends.length).toBeGreaterThanOrEqual(3);
       expect(result.startDate).toBe(startDate.toISOString().split('T')[0]);
@@ -411,7 +406,7 @@ describe('AnalyticsService', () => {
       const result = await service.getTicketTrends(
         'tenant-id',
         new Date('2026-01-01'),
-        new Date('2026-01-01'),
+        new Date('2026-01-01')
       );
 
       expect(result.trends).toHaveLength(1);
@@ -495,9 +490,7 @@ describe('AnalyticsService', () => {
     it('should throw NotFoundException when report not found', async () => {
       reportRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.getCustomReport('r1', 'tenant-id'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.getCustomReport('r1', 'tenant-id')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -517,9 +510,9 @@ describe('AnalyticsService', () => {
     it('should throw NotFoundException when report not found', async () => {
       reportRepo.delete = jest.fn().mockResolvedValue({ affected: 0 });
 
-      await expect(
-        service.deleteCustomReport('r1', 'tenant-id'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteCustomReport('r1', 'tenant-id')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -536,15 +529,11 @@ describe('AnalyticsService', () => {
         save: jest.fn().mockResolvedValue({}),
       };
       reportRepo.findOne = jest.fn().mockResolvedValue(report);
-      ticketRepo.find = jest.fn().mockResolvedValue([
-        makeTicket({ ticketNumber: 'INC-1001', title: 'Test ticket' }),
-      ]);
+      ticketRepo.find = jest
+        .fn()
+        .mockResolvedValue([makeTicket({ ticketNumber: 'INC-1001', title: 'Test ticket' })]);
 
-      const result = await service.runCustomReport(
-        'r1',
-        'tenant-id',
-        ReportFormat.CSV,
-      );
+      const result = await service.runCustomReport('r1', 'tenant-id', ReportFormat.CSV);
 
       expect(reportRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'r1', tenantId: 'tenant-id' },
@@ -558,9 +547,9 @@ describe('AnalyticsService', () => {
     it('should throw NotFoundException when report not found', async () => {
       reportRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.runCustomReport('r1', 'tenant-id', ReportFormat.CSV),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.runCustomReport('r1', 'tenant-id', ReportFormat.CSV)).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -584,10 +573,7 @@ describe('AnalyticsService', () => {
         nextRunAt: new Date(now.getTime() + 86400000), // 1 day from now
         format: ReportFormat.CSV,
       };
-      reportRepo.findActiveDueForRun = jest.fn().mockResolvedValue([
-        dueReport,
-        notDueReport,
-      ]);
+      reportRepo.findActiveDueForRun = jest.fn().mockResolvedValue([dueReport, notDueReport]);
       reportRepo.findOne = jest.fn().mockResolvedValue(dueReport);
       reportRepo.save = jest.fn().mockResolvedValue({});
       ticketRepo.find = jest.fn().mockResolvedValue([]);

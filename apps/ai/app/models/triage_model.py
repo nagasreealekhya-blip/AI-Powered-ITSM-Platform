@@ -137,7 +137,9 @@ class TriageModel:
             LogisticRegression(max_iter=1000, class_weight="balanced"), cv=3
         )
         self.assignee_clf = CalibratedClassifierCV(
-            RandomForestClassifier(n_estimators=100, class_weight="balanced", random_state=42),
+            RandomForestClassifier(
+                n_estimators=100, class_weight="balanced", random_state=42
+            ),
             cv=3,
         )
 
@@ -185,7 +187,11 @@ class TriageModel:
 
             # Brier score for calibration (multi-class)
             try:
-                brier = brier_score_loss(y_true, y_proba, labels=np.arange(len(self.category_encoder.classes_)))
+                brier = brier_score_loss(
+                    y_true,
+                    y_proba,
+                    labels=np.arange(len(self.category_encoder.classes_)),
+                )
             except Exception:
                 brier = None
 
@@ -310,7 +316,9 @@ class TriageModel:
     # ------------------------------------------------------------------
     def save(self, path: Path | None = None) -> Path:
         """Save model to disk (pickle)."""
-        save_path = path or MODEL_DIR / f"triage_{self.tenant_id}_{self.model_version}.pkl"
+        save_path = (
+            path or MODEL_DIR / f"triage_{self.tenant_id}_{self.model_version}.pkl"
+        )
         save_path.parent.mkdir(parents=True, exist_ok=True)
 
         payload = {
@@ -342,7 +350,9 @@ class TriageModel:
         model = cls(tenant_id=payload["tenant_id"])
         model.model_version = payload["model_version"]
         model.trained_at = (
-            datetime.fromisoformat(payload["trained_at"]) if payload["trained_at"] else None
+            datetime.fromisoformat(payload["trained_at"])
+            if payload["trained_at"]
+            else None
         )
         model.is_trained = payload["is_trained"]
         model.category_encoder = payload["category_encoder"]

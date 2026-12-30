@@ -2,9 +2,10 @@
  * NotificationService — notification business logic.
  * Handles email, in-app, webhook notifications, preferences, and digests.
  */
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, MoreThan } from 'typeorm';
+import { User } from '../../auth/entities/user.entity';
 import { Notification } from '../entities/notification.entity';
 import { NotificationPreference } from '../entities/notification-preference.entity';
 import { WebhookEndpoint } from '../entities/webhook-endpoint.entity';
@@ -35,15 +36,41 @@ export class NotificationService {
     private readonly webhookRepo: WebhookEndpointRepository,
     @InjectRepository(WebhookDelivery)
     private readonly webhookDeliveryRepo: Repository<WebhookDelivery>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource
   ) {}
 
   // ------------------------------------------------------------------
   // Create Notification
   // ------------------------------------------------------------------
-  async createNotification(dto: CreateNotificationDto): Promise<NotificationResponseDto> {
+  async createNotification(
+    dto: CreateNotificationDto,
+    tenantId: string
+  ): Promise<NotificationResponseDto> {
+    await this.assertUserInTenant(dto.userId, tenantId);
+    return this.persistNotification(dto, tenantId);
+  }
+
+  private async assertUserInTenant(userId: string, tenantId: string): Promise<void> {
+    if (!tenantId) {
+      throw new BadRequestException('Tenant context is required');
+    }
+    const targetUser = await this.userRepo.findOne({
+      where: { id: userId, tenantId },
+      select: ['id'],
+    });
+    if (!targetUser || targetUser.id !== userId) {
+      throw new NotFoundException('User not found');
+    }
+  }
+
+  private async persistNotification(
+    dto: CreateNotificationDto,
+    tenantId: string
+  ): Promise<NotificationResponseDto> {
     const notification = new Notification();
-    notification.tenantId = ''; // will be set from user context
+    notification.tenantId = tenantId;
     notification.userId = dto.userId;
     notification.type = dto.type;
     notification.title = dto.title;
@@ -84,8 +111,10 @@ export class NotificationService {
       channels?: NotificationChannel[];
     } = {}
   ): Promise<NotificationResponseDto[]> {
+    await this.assertUserInTenant(userId, tenantId);
+
     // Get user preferences
-    const preferences = await this.preferenceRepo.findByUserAndType(userId, type);
+    const preferences = await this.preferenceRepo.findByUserAndType(userId, type, tenantId);
 
     const channels = options.channels ?? [NotificationChannel.IN_APP, NotificationChannel.EMAIL];
 
@@ -103,16 +132,19 @@ export class NotificationService {
         continue;
       }
 
-      const notification = await this.createNotification({
-        userId,
-        type,
-        title,
-        message,
-        channel,
-        entityType: options.entityType,
-        entityId: options.entityId,
-        metadata: options.metadata,
-      });
+      const notification = await this.persistNotification(
+        {
+          userId,
+          type,
+          title,
+          message,
+          channel,
+          entityType: options.entityType,
+          entityId: options.entityId,
+          metadata: options.metadata,
+        } as CreateNotificationDto,
+        tenantId
+      );
 
       sentNotifications.push(notification);
     }
@@ -125,6 +157,7 @@ export class NotificationService {
   // ------------------------------------------------------------------
   async getNotifications(
     userId: string,
+    tenantId: string,
     {
       page = 1,
       limit = 20,
@@ -137,7 +170,7 @@ export class NotificationService {
       type?: string;
     }
   ) {
-    return this.notificationRepo.findByUser(userId, {
+    return this.notificationRepo.findByUser(userId, tenantId, {
       page,
       limit,
       unreadOnly,
@@ -148,29 +181,36 @@ export class NotificationService {
   // ------------------------------------------------------------------
   // Get Unread Count
   // ------------------------------------------------------------------
-  async getUnreadCount(userId: string): Promise<number> {
-    return this.notificationRepo.getUnreadCount(userId);
+  async getUnreadCount(userId: string, tenantId: string): Promise<number> {
+    return this.notificationRepo.getUnreadCount(userId, tenantId);
   }
 
   // ------------------------------------------------------------------
   // Mark as Read
   // ------------------------------------------------------------------
-  async markAsRead(userId: string, dto: MarkReadDto): Promise<{ affected: number }> {
-    return this.notificationRepo.markAsRead(userId, dto.notificationIds);
+  async markAsRead(
+    userId: string,
+    tenantId: string,
+    dto: MarkReadDto
+  ): Promise<{ affected: number }> {
+    return this.notificationRepo.markAsRead(userId, tenantId, dto.notificationIds);
   }
 
   // ------------------------------------------------------------------
   // Mark All as Read
   // ------------------------------------------------------------------
-  async markAllAsRead(userId: string): Promise<{ affected: number }> {
-    return this.notificationRepo.markAllAsRead(userId);
+  async markAllAsRead(userId: string, tenantId: string): Promise<{ affected: number }> {
+    return this.notificationRepo.markAllAsRead(userId, tenantId);
   }
 
   // ------------------------------------------------------------------
   // Notification Preferences
   // ------------------------------------------------------------------
-  async getPreferences(userId: string): Promise<NotificationPreferenceResponseDto[]> {
-    let preferences = await this.preferenceRepo.findByUser(userId);
+  async getPreferences(
+    userId: string,
+    tenantId: string
+  ): Promise<NotificationPreferenceResponseDto[]> {
+    let preferences = await this.preferenceRepo.findByUser(userId, tenantId);
 
     // Create default preferences if none exist
     if (preferences.length === 0) {
@@ -190,7 +230,7 @@ export class NotificationService {
         defaultTypes.map((type) =>
           this.preferenceRepo.save({
             userId,
-            tenantId: '',
+            tenantId,
             type,
             emailEnabled: true,
             inAppEnabled: true,
@@ -206,15 +246,16 @@ export class NotificationService {
 
   async updatePreference(
     userId: string,
+    tenantId: string,
     type: string,
     dto: UpdateNotificationPreferenceDto
   ): Promise<NotificationPreferenceResponseDto> {
-    let preference = await this.preferenceRepo.findByUserAndType(userId, type);
+    let preference = await this.preferenceRepo.findByUserAndType(userId, type, tenantId);
 
     if (!preference) {
       preference = this.preferenceRepo.create({
         userId,
-        tenantId: '',
+        tenantId,
         type,
         emailEnabled: true,
         inAppEnabled: true,
@@ -306,7 +347,8 @@ export class NotificationService {
   async sendWeeklyDigest(userId: string, tenantId: string): Promise<{ success: boolean }> {
     const preferences = await this.preferenceRepo.findByUserAndType(
       userId,
-      NotificationType.WEEKLY_DIGEST
+      NotificationType.WEEKLY_DIGEST,
+      tenantId
     );
 
     if (!preferences?.emailEnabled && !preferences?.inAppEnabled) {
@@ -320,7 +362,8 @@ export class NotificationService {
     const notifications = await this.notificationRepo.find({
       where: {
         userId,
-        createdAt: weekAgo,
+        tenantId,
+        createdAt: MoreThan(weekAgo),
       },
     });
 

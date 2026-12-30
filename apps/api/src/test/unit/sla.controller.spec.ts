@@ -37,7 +37,12 @@ describe('SLAController', () => {
 
   describe('createPolicy', () => {
     it('should create an SLA policy', async () => {
-      const dto = { name: 'P1 Critical', priorityId: 'pri1', responseMinutes: 15, resolutionMinutes: 240 } as any;
+      const dto = {
+        name: 'P1 Critical',
+        priorityId: 'pri1',
+        responseMinutes: 15,
+        resolutionMinutes: 240,
+      } as any;
       const result = await controller.createPolicy(dto, mockUser);
       expect(mockService.createPolicy).toHaveBeenCalledWith(dto, 'tenant-id');
       expect(result.id).toBe('p1');

@@ -75,7 +75,14 @@ def test_evaluate_model_returns_metrics(mock_generate, tmp_path):
     model.assignee_clf.predict_proba.return_value = np.array([[0.7, 0.3]])
 
     test_data = [
-        {"title": "t1", "description": "d1", "category": "Email", "priority": "P2", "assignee": "jen", "tenant_id": "tenant-1"},
+        {
+            "title": "t1",
+            "description": "d1",
+            "category": "Email",
+            "priority": "P2",
+            "assignee": "jen",
+            "tenant_id": "tenant-1",
+        },
     ]
     mock_generate.return_value = test_data
 

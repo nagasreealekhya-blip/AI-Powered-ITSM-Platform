@@ -1,96 +1,165 @@
-name: CD — Staging Deploy
+name: CD - Staging Deploy
 
 on:
-  push:
-    branches: [ main ]
+  workflow_run:
+    workflows: ["CI - Lint, Test, Build, Security Scan"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_API: ${{ github.repository_owner }}/itsm-api
-  IMAGE_AI: ${{ github.repository_owner }}/itsm-ai
-  IMAGE_WEB: ${{ github.repository_owner }}/itsm-web
 
 jobs:
   deploy-staging:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
     environment:
       name: staging
       url: https://staging.itsm.ai
+    env:
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      IMAGE_API: ghcr.io/${{ github.repository_owner }}/itsm-api
+      IMAGE_AI: ghcr.io/${{ github.repository_owner }}/itsm-ai
+      IMAGE_WEB: ghcr.io/${{ github.repository_owner }}/itsm-web
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Compute image tag
+        id: vars
+        run: echo "image_tag=sha-${TARGET_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels)
-        id: meta
-        uses: docker/metadata-action@v5
+      - name: Extract API metadata
+        id: meta-api
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_API }}
+          images: ${{ env.IMAGE_API }}
           tags: |
-            type=sha
-            type=ref,event=branch
+            type=raw,value=${{ steps.vars.outputs.image_tag }}
+            type=raw,value=staging
+
+      - name: Extract AI metadata
+        id: meta-ai
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.IMAGE_AI }}
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.image_tag }}
+            type=raw,value=staging
+
+      - name: Extract Web metadata
+        id: meta-web
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.IMAGE_WEB }}
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.image_tag }}
             type=raw,value=staging
 
       - name: Build and push API image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           file: docker/api.Dockerfile
+          target: runtime
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
       - name: Build and push AI image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           file: docker/ai.Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-ai.outputs.tags }}
+          labels: ${{ steps.meta-ai.outputs.labels }}
+          cache-from: type=gha,scope=ai
+          cache-to: type=gha,mode=max,scope=ai
 
       - name: Build and push Web image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           file: docker/web.Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-web.outputs.tags }}
+          labels: ${{ steps.meta-web.outputs.labels }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
-      - name: Deploy to staging (Kubernetes)
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
+        with:
+          version: v1.30.5
+
+      - name: Configure staging kubeconfig
+        env:
+          KUBECONFIG_SECRET: ${{ secrets.KUBECONFIG_STAGING }}
         run: |
-          echo "Deploying to staging..."
-          # Apply K8s manifests with staging overlay
+          set -euo pipefail
+          if [ -z "${KUBECONFIG_SECRET}" ]; then
+            echo "KUBECONFIG_STAGING secret is not configured" >&2
+            exit 1
+          fi
+          if printf '%s' "${KUBECONFIG_SECRET}" | grep -q '^apiVersion:'; then
+            printf '%s' "${KUBECONFIG_SECRET}" > "$RUNNER_TEMP/kubeconfig"
+          else
+            printf '%s' "${KUBECONFIG_SECRET}" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          fi
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Render staging overlay with built image tag
+        run: |
+          set -euo pipefail
+          sed -i \
+            -e "s|REPLACE_GITHUB_OWNER|${GITHUB_REPOSITORY_OWNER}|g" \
+            -e "s|sha-replace-me|${IMAGE_TAG}|g" \
+            k8s/overlays/staging/kustomization.yaml
+          kubectl kustomize k8s/overlays/staging > /tmp/staging-rendered.yaml
+          grep -q "${IMAGE_TAG}" /tmp/staging-rendered.yaml
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.image_tag }}
+
+      - name: Deploy to staging
+        run: |
+          set -euo pipefail
           kubectl apply -k k8s/overlays/staging
-          # Rollout status
           kubectl rollout status deployment/itsm-api -n itsm-staging --timeout=300s
           kubectl rollout status deployment/itsm-ai -n itsm-staging --timeout=300s
           kubectl rollout status deployment/itsm-web -n itsm-staging --timeout=300s
-        env:
-          KUBECONFIG: ${{ secrets.KUBECONFIG_STAGING }}
+
+      - name: Install frontend test dependencies
+        working-directory: apps/web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
 
       - name: Run smoke tests
-        run: |
-          echo "Running smoke tests against staging..."
-          npx playwright test --config apps/web/playwright.config.ts --baseURL=https://staging.itsm.ai
+        working-directory: apps/web
         env:
+          CI: 'true'
           BASE_URL: https://staging.itsm.ai
+        run: npx playwright test --project=chromium
 
       - name: Notify deployment
         if: always()

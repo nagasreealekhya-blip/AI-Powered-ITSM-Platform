@@ -62,6 +62,13 @@ export class AiClientService {
     }
 
     const aiUrl = this.config.get('ai.serviceUrl');
+    const serviceToken = this.config.get<string>('ai.serviceToken');
+    const headers: Record<string, string> = {
+      'X-Tenant-Id': tenantId,
+    };
+    if (serviceToken) {
+      headers['X-AI-Service-Token'] = serviceToken;
+    }
     const thresholds = {
       category: this.config.get('ai.triageThreshold'),
       priority: this.config.get('ai.priorityThreshold'),
@@ -71,13 +78,17 @@ export class AiClientService {
     try {
       const response = await firstValueFrom(
         this.http
-          .post(`${aiUrl}/api/v1/ai/triage`, {
-            ticketId,
-            title,
-            description,
-            tenantId,
-            thresholds,
-          })
+          .post(
+            `${aiUrl}/api/v1/ai/triage`,
+            {
+              ticketId,
+              title,
+              description,
+              tenantId,
+              thresholds,
+            },
+            { headers }
+          )
           .pipe(
             timeout(this.REQUEST_TIMEOUT_MS),
             catchError((err: AxiosError) => {

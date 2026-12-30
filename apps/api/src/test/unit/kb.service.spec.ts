@@ -3,11 +3,7 @@
  * Covers article CRUD, search, feedback, categories, AI-assisted generation.
  */
 import { KBService } from '../../modules/kb/services/kb.service';
-import {
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { KBArticleStatus } from '../../modules/kb/enums/kb-article-status.enum';
 
 function mockRepo(overrides: Record<string, any> = {}) {
@@ -22,7 +18,9 @@ function mockRepo(overrides: Record<string, any> = {}) {
     findByUser: jest.fn(overrides.findByUser ?? jest.fn().mockResolvedValue([])),
     findByStatus: jest.fn(overrides.findByStatus ?? jest.fn().mockResolvedValue([])),
     search: jest.fn(overrides.search ?? jest.fn().mockResolvedValue([])),
-    incrementViewCount: jest.fn(overrides.incrementViewCount ?? jest.fn().mockResolvedValue(undefined)),
+    incrementViewCount: jest.fn(
+      overrides.incrementViewCount ?? jest.fn().mockResolvedValue(undefined)
+    ),
     ...overrides,
   } as any;
 }
@@ -98,7 +96,7 @@ describe('KBService', () => {
       categoryRepo,
       ticketRepo,
       userRepo,
-      dataSource,
+      dataSource
     ) as any;
   });
 
@@ -125,6 +123,7 @@ describe('KBService', () => {
         updatedAt: new Date(),
       };
       articleRepo.save = jest.fn().mockResolvedValue(saved);
+      categoryRepo.findOne = jest.fn().mockResolvedValue({ id: 'cat-id', tenantId: 'tenant-id' });
 
       const result = await service.createArticle(dto, author);
 
@@ -193,7 +192,7 @@ describe('KBService', () => {
       const result = await service.getArticle('article-1', mockUser);
 
       expect(articleRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'article-1' },
+        where: { id: 'article-1', tenantId: 'tenant-id' },
         relations: ['category', 'author'],
       });
       expect(result.id).toBe('article-1');
@@ -202,19 +201,22 @@ describe('KBService', () => {
     it('should throw NotFoundException when article not found', async () => {
       articleRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.getArticle('missing-id', mockUser),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.getArticle('missing-id', mockUser)).rejects.toThrow(NotFoundException);
     });
 
     it('should throw ForbiddenException for unpublished article by non-author', async () => {
       const article = makeArticle({ status: KBArticleStatus.DRAFT, authorId: 'other-id' });
       articleRepo.findOne = jest.fn().mockResolvedValue(article);
-      const nonAuthorUser = { id: 'different-user', email: 'other@acme.com', tenantId: 'tenant-id', roles: [{ name: 'requester' }] } as any;
+      const nonAuthorUser = {
+        id: 'different-user',
+        email: 'other@acme.com',
+        tenantId: 'tenant-id',
+        roles: [{ name: 'requester' }],
+      } as any;
 
-      await expect(
-        service.getArticle('article-1', nonAuthorUser),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.getArticle('article-1', nonAuthorUser)).rejects.toThrow(
+        ForbiddenException
+      );
     });
   });
 
@@ -238,10 +240,15 @@ describe('KBService', () => {
     it('should throw ForbiddenException when non-author updates article', async () => {
       const article = makeArticle({ authorId: 'other-id' });
       articleRepo.findOne = jest.fn().mockResolvedValue(article);
-      const nonAuthorUser = { id: 'different-user', email: 'other@acme.com', tenantId: 'tenant-id', roles: [{ name: 'requester' }] } as any;
+      const nonAuthorUser = {
+        id: 'different-user',
+        email: 'other@acme.com',
+        tenantId: 'tenant-id',
+        roles: [{ name: 'requester' }],
+      } as any;
 
       await expect(
-        service.updateArticle('article-1', { title: 'Updated' } as any, nonAuthorUser),
+        service.updateArticle('article-1', { title: 'Updated' } as any, nonAuthorUser)
       ).rejects.toThrow(ForbiddenException);
     });
   });
@@ -257,26 +264,31 @@ describe('KBService', () => {
 
       const result = await service.deleteArticle('article-1', mockAuthor);
 
-      expect(articleRepo.delete).toHaveBeenCalledWith({ id: 'article-1' });
+      expect(articleRepo.delete).toHaveBeenCalledWith({ id: 'article-1', tenantId: 'tenant-id' });
       expect(result.success).toBe(true);
     });
 
     it('should throw NotFoundException when article not found', async () => {
       articleRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.deleteArticle('missing-id', mockUser),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteArticle('missing-id', mockUser)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should throw ForbiddenException when non-author deletes article', async () => {
       const article = makeArticle({ authorId: 'other-id' });
       articleRepo.findOne = jest.fn().mockResolvedValue(article);
-      const nonAuthorUser = { id: 'different-user', email: 'other@acme.com', tenantId: 'tenant-id', roles: [{ name: 'requester' }] } as any;
+      const nonAuthorUser = {
+        id: 'different-user',
+        email: 'other@acme.com',
+        tenantId: 'tenant-id',
+        roles: [{ name: 'requester' }],
+      } as any;
 
-      await expect(
-        service.deleteArticle('article-1', nonAuthorUser),
-      ).rejects.toThrow(ForbiddenException);
+      await expect(service.deleteArticle('article-1', nonAuthorUser)).rejects.toThrow(
+        ForbiddenException
+      );
     });
   });
 
@@ -328,7 +340,9 @@ describe('KBService', () => {
 
       const result = await service.generateArticleFromTicket(dto, author);
 
-      expect(ticketRepo.findOne).toHaveBeenCalledWith({ where: { id: 'ticket-1' } });
+      expect(ticketRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'ticket-1', tenantId: 'tenant-id' },
+      });
       expect(articleRepo.save).toHaveBeenCalled();
       expect(result.id).toBe('article-2');
     });
@@ -339,8 +353,8 @@ describe('KBService', () => {
       await expect(
         service.generateArticleFromTicket(
           { ticketId: 'missing-id', titleOverride: 'Test' } as any,
-          mockUser,
-        ),
+          mockUser
+        )
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -356,8 +370,8 @@ describe('KBService', () => {
       await expect(
         service.generateArticleFromTicket(
           { ticketId: 'ticket-1', titleOverride: 'Test' } as any,
-          mockUser,
-        ),
+          mockUser
+        )
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -368,8 +382,20 @@ describe('KBService', () => {
   describe('getCategories', () => {
     it('should return categories for a tenant', async () => {
       const categories = [
-        { id: 'cat-1', name: 'Hardware', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date() },
-        { id: 'cat-2', name: 'Software', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date() },
+        {
+          id: 'cat-1',
+          name: 'Hardware',
+          tenantId: 'tenant-id',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          id: 'cat-2',
+          name: 'Software',
+          tenantId: 'tenant-id',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
       ];
       categoryRepo.findByTenant = jest.fn().mockResolvedValue(categories);
 

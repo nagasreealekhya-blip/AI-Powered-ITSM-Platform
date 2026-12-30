@@ -12,9 +12,10 @@ fallback is used.
 import logging
 import uuid
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from app.api.security import require_trusted_tenant
 from app.services.llm_service import LLMConfig, LLMService
 
 logger = logging.getLogger("itsm-ai.chatbot")
@@ -67,7 +68,7 @@ def _should_escalate(message: str) -> str | None:
 
 
 @router.post("/chatbot", response_model=ChatbotResponse, tags=["chatbot"])
-async def chatbot(request: ChatbotMessage):
+async def chatbot(request: ChatbotMessage, http_request: Request):
     """
     AI chatbot for first-line support.
 
@@ -76,12 +77,13 @@ async def chatbot(request: ChatbotMessage):
     - When LLM is enabled, enhances the reply via LLMService
     - Flags for escalation when no relevant KB match or user asks for human
     """
+    tenant_id = require_trusted_tenant(http_request, request.tenantId)
     try:
         conversation_id = request.conversationId or str(uuid.uuid4())
         reason = _should_escalate(request.message)
 
         # Search KB — calls the NestJS API /api/v1/kb/articles
-        kb_matches = await _search_kb(request.tenantId, request.message)
+        kb_matches = await _search_kb(tenant_id, request.message)
 
         # Build KB context string for LLM
         kb_context = ""
@@ -153,11 +155,16 @@ async def _search_kb(tenant_id: str, query: str) -> list[KBMatch]:
     import httpx
 
     api_url = os.getenv("API_URL", "http://localhost:3000")
+    headers = {"X-Tenant-Id": tenant_id}
+    service_token = os.getenv("AI_SERVICE_TOKEN", "")
+    if service_token:
+        headers["X-AI-Service-Token"] = service_token
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.get(
                 f"{api_url}/api/v1/kb/articles",
                 params={"tenantId": tenant_id, "search": query, "limit": 5},
+                headers=headers,
             )
             if resp.status_code != 200:
                 return []

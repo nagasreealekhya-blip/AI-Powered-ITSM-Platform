@@ -10,9 +10,10 @@ Human-in-the-loop: predictions below confidence threshold require confirmation.
 import logging
 import os
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from app.api.security import require_trusted_tenant
 from app.services.model_registry import ModelRegistry
 
 logger = logging.getLogger("itsm-ai")
@@ -29,10 +30,13 @@ DEFAULT_THRESHOLDS = {
 class TriageRequest(BaseModel):
     ticketId: str | None = Field(None, description="Ticket ID (if already created)")
     title: str = Field(..., min_length=3, max_length=500, description="Ticket title")
-    description: str | None = Field(None, max_length=10000, description="Ticket description")
+    description: str | None = Field(
+        None, max_length=10000, description="Ticket description"
+    )
     tenantId: str = Field(..., description="Tenant ID for multi-tenant model isolation")
     thresholds: dict | None = Field(
-        None, description="Per-task confidence thresholds {category, priority, assignment}"
+        None,
+        description="Per-task confidence thresholds {category, priority, assignment}",
     )
 
 
@@ -57,7 +61,7 @@ class TriageResponse(BaseModel):
 
 
 @router.post("/triage", response_model=TriageResponse, tags=["triage"])
-async def triage(request: TriageRequest):
+async def triage(request: TriageRequest, http_request: Request):
     """
     AI triage: suggest category, priority, and assignee for a ticket.
 
@@ -66,15 +70,16 @@ async def triage(request: TriageRequest):
     - If any confidence < threshold, requires_confirmation = true (human-in-the-loop)
     - Falls back gracefully if model not trained for the tenant
     """
+    tenant_id = require_trusted_tenant(http_request, request.tenantId)
     try:
         thresholds = request.thresholds or DEFAULT_THRESHOLDS
 
         registry = ModelRegistry.get_instance()
-        model = registry.get_or_train(request.tenantId)
+        model = registry.get_or_train(tenant_id)
 
         if not model.is_trained:
             # Return fallback — no model trained for this tenant yet
-            logger.warning(f"No trained model for tenant {request.tenantId} — fallback")
+            logger.warning(f"No trained model for tenant {tenant_id} — fallback")
             return TriageResponse(
                 suggestions=TriageSuggestion(
                     categoryId="",
@@ -92,7 +97,9 @@ async def triage(request: TriageRequest):
         result = model.predict(
             title=request.title,
             description=request.description or "",
-            confidence_threshold=thresholds.get("category", DEFAULT_THRESHOLDS["category"]),
+            confidence_threshold=thresholds.get(
+                "category", DEFAULT_THRESHOLDS["category"]
+            ),
         )
 
         # Apply per-task thresholds for confirmation logic
@@ -127,12 +134,13 @@ async def triage(request: TriageRequest):
 
 
 @router.get("/triage/status", tags=["triage"])
-async def triage_status(tenantId: str):
+async def triage_status(tenantId: str, http_request: Request):
     """Check if a triage model is trained for a tenant."""
+    trusted_tenant_id = require_trusted_tenant(http_request, tenantId)
     registry = ModelRegistry.get_instance()
-    model = registry.get_or_train(tenantId)
+    model = registry.get_or_train(trusted_tenant_id)
     return {
-        "tenantId": tenantId,
+        "tenantId": trusted_tenant_id,
         "isTrained": model.is_trained,
         "modelVersion": model.model_version if model.is_trained else None,
         "trainedAt": model.trained_at.isoformat() if model.trained_at else None,

@@ -14,7 +14,9 @@ import * as bcrypt from 'bcryptjs';
 
 jest.mock('bcryptjs', () => ({
   hash: jest.fn().mockResolvedValue('$2a$12$hashedpasswordhashpasswordhashpass'),
-  compare: jest.fn().mockImplementation((plain: string) => Promise.resolve(plain === 'testpass123')),
+  compare: jest
+    .fn()
+    .mockImplementation((plain: string) => Promise.resolve(plain === 'testpass123')),
   genSalt: jest.fn().mockResolvedValue('salt'),
 }));
 
@@ -123,7 +125,7 @@ describe('AuthService', () => {
       configService,
       dataSource,
       mfaService,
-      emailService,
+      emailService
     ) as any;
   });
 
@@ -195,9 +197,7 @@ describe('AuthService', () => {
     it('should throw ConflictException if email exists', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue({ id: 'existing' });
 
-      await expect(service.register(registerDto)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(service.register(registerDto)).rejects.toThrow(ConflictException);
     });
   });
 
@@ -232,9 +232,7 @@ describe('AuthService', () => {
       };
       userRepo.findOne = jest.fn().mockResolvedValue(lockedUser);
 
-      await expect(service.login(lockedUser as any)).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(service.login(lockedUser as any)).rejects.toThrow(UnauthorizedException);
     });
 
     it('should throw UnauthorizedException if account is deactivated', async () => {
@@ -244,9 +242,7 @@ describe('AuthService', () => {
       };
       userRepo.findOne = jest.fn().mockResolvedValue(deactivatedUser);
 
-      await expect(
-        service.login(deactivatedUser as any),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.login(deactivatedUser as any)).rejects.toThrow(UnauthorizedException);
     });
 
     it('should require MFA if mfaEnabled', async () => {
@@ -295,9 +291,7 @@ describe('AuthService', () => {
     });
 
     it('should throw BadRequestException for invalid challenge ID', async () => {
-      await expect(
-        service.verifyMfa('invalid-id', '123456'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.verifyMfa('invalid-id', '123456')).rejects.toThrow(BadRequestException);
     });
 
     it('should throw BadRequestException for expired challenge', async () => {
@@ -307,9 +301,7 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() - 300000), // expired 5 minutes ago
       });
 
-      await expect(
-        service.verifyMfa(challengeId, '123456'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.verifyMfa(challengeId, '123456')).rejects.toThrow(BadRequestException);
     });
 
     it('should throw UnauthorizedException if MFA not configured', async () => {
@@ -321,9 +313,7 @@ describe('AuthService', () => {
       });
       userRepo.findOne = jest.fn().mockResolvedValue(userWithoutSecret);
 
-      await expect(
-        service.verifyMfa(challengeId, '123456'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.verifyMfa(challengeId, '123456')).rejects.toThrow(UnauthorizedException);
     });
 
     it('should throw UnauthorizedException for invalid TOTP code', async () => {
@@ -335,9 +325,7 @@ describe('AuthService', () => {
       });
       userRepo.findOne = jest.fn().mockResolvedValue(mfaUser);
 
-      await expect(
-        service.verifyMfa(challengeId, '000000'),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.verifyMfa(challengeId, '000000')).rejects.toThrow(UnauthorizedException);
     });
   });
 
@@ -360,9 +348,7 @@ describe('AuthService', () => {
     it('should throw NotFoundException if user not found for MFA setup', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(service.generateMfaSetup('missing-id')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.generateMfaSetup('missing-id')).rejects.toThrow(NotFoundException);
     });
 
     it('should enable MFA after valid TOTP verification', async () => {
@@ -381,18 +367,14 @@ describe('AuthService', () => {
     it('should throw NotFoundException if user not found for enableMFA', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(service.enableMfa('missing-id', '123456')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.enableMfa('missing-id', '123456')).rejects.toThrow(NotFoundException);
     });
 
     it('should throw BadRequestException if no MFA secret generated', async () => {
       const user = { ...mockUser, email: 'user@acme.com', mfaSecret: undefined };
       userRepo.findOne = jest.fn().mockResolvedValue(user);
 
-      await expect(
-        service.enableMfa('user-id', '123456'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.enableMfa('user-id', '123456')).rejects.toThrow(BadRequestException);
     });
 
     it('should disable MFA', async () => {
@@ -419,14 +401,16 @@ describe('AuthService', () => {
         id: 'session-id',
         userId: 'user-id',
         isValid: true,
+        refreshTokenHash: 'hashed-refresh-token',
       };
       const user = { ...mockUser, isActive: true };
 
-      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id' });
-      sessionRepo.findOne = jest.fn().mockResolvedValue(session);
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id', type: 'refresh' });
+      sessionRepo.find = jest.fn().mockResolvedValue([session]);
       userRepo.findOne = jest.fn().mockResolvedValue(user);
       sessionRepo.delete = jest.fn().mockResolvedValue({});
       sessionRepo.save = jest.fn().mockResolvedValue({});
+      (service as any).comparePassword = jest.fn().mockResolvedValue(true);
 
       const result = await service.refresh('old-refresh-token');
 
@@ -434,6 +418,11 @@ describe('AuthService', () => {
       expect(jwtService.verify).toHaveBeenCalledWith('old-refresh-token', {
         secret: 'test-refresh-secret-min-32-chars!!',
       });
+      expect((service as any).comparePassword).toHaveBeenCalledWith(
+        'old-refresh-token',
+        'hashed-refresh-token'
+      );
+      expect(sessionRepo.delete).toHaveBeenCalledWith({ id: 'session-id' });
     });
 
     it('should throw UnauthorizedException for invalid refresh token', async () => {
@@ -441,29 +430,46 @@ describe('AuthService', () => {
         throw new Error('Invalid token');
       });
 
-      await expect(service.refresh('invalid-token')).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(service.refresh('invalid-token')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should reject access tokens presented as refresh tokens', async () => {
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id', type: 'access' });
+
+      await expect(service.refresh('access-token')).rejects.toThrow(UnauthorizedException);
     });
 
     it('should throw UnauthorizedException if session not found or revoked', async () => {
-      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id' });
-      sessionRepo.findOne = jest.fn().mockResolvedValue(null);
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id', type: 'refresh' });
+      sessionRepo.find = jest.fn().mockResolvedValue([]);
 
-      await expect(service.refresh('stale-token')).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(service.refresh('stale-token')).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('should reject a refresh token that does not match the stored session hash', async () => {
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id', type: 'refresh' });
+      sessionRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 's1', userId: 'user-id', isValid: true, refreshTokenHash: 'other-hash' },
+        ]);
+      (service as any).comparePassword = jest.fn().mockResolvedValue(false);
+
+      await expect(service.refresh('stale-token')).rejects.toThrow(UnauthorizedException);
     });
 
     it('should throw UnauthorizedException if user is deactivated', async () => {
       const deactivatedUser = { ...mockUser, isActive: false };
-      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id' });
-      sessionRepo.findOne = jest.fn().mockResolvedValue({ id: 's1', userId: 'user-id', isValid: true });
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id', type: 'refresh' });
+      sessionRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 's1', userId: 'user-id', isValid: true, refreshTokenHash: 'hash' },
+        ]);
       userRepo.findOne = jest.fn().mockResolvedValue(deactivatedUser);
+      (service as any).comparePassword = jest.fn().mockResolvedValue(true);
 
-      await expect(service.refresh('stale-token')).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(service.refresh('stale-token')).rejects.toThrow(UnauthorizedException);
     });
   });
 
@@ -478,6 +484,35 @@ describe('AuthService', () => {
 
       expect(sessionRepo.delete).toHaveBeenCalledWith({ userId: 'user-id' });
       expect(result.success).toBe(true);
+    });
+  });
+
+  describe('logoutSession', () => {
+    it('revokes only the session matching the refresh token', async () => {
+      jwtService.verify = jest.fn().mockReturnValue({ sub: 'user-id', type: 'refresh' });
+      sessionRepo.find = jest.fn().mockResolvedValue([
+        { id: 's1', userId: 'user-id', refreshTokenHash: 'hash-a' },
+        { id: 's2', userId: 'user-id', refreshTokenHash: 'hash-b' },
+      ]);
+      sessionRepo.delete = jest.fn().mockResolvedValue({});
+      (service as any).comparePassword = jest.fn(
+        async (plain: string, hash: string) => plain === 'token-b' && hash === 'hash-b'
+      );
+
+      const result = await service.logoutSession('token-b');
+
+      expect(result.success).toBe(true);
+      expect(sessionRepo.delete).toHaveBeenCalledWith({ id: 's2' });
+      expect(sessionRepo.delete).toHaveBeenCalledTimes(1);
+    });
+
+    it('succeeds silently for invalid or missing refresh tokens', async () => {
+      jwtService.verify = jest.fn().mockImplementation(() => {
+        throw new Error('bad token');
+      });
+
+      expect((await service.logoutSession('bad-token')).success).toBe(true);
+      expect((await service.logoutSession(undefined)).success).toBe(true);
     });
   });
 
@@ -514,18 +549,18 @@ describe('AuthService', () => {
     it('should throw NotFoundException if user not found', async () => {
       userRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.changePassword('missing-id', changePasswordDto),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.changePassword('missing-id', changePasswordDto)).rejects.toThrow(
+        NotFoundException
+      );
     });
 
     it('should throw BadRequestException if no password hash (SSO user)', async () => {
       const ssoUser = { ...mockUser, passwordHash: undefined };
       userRepo.findOne = jest.fn().mockResolvedValue(ssoUser);
 
-      await expect(
-        service.changePassword('user-id', changePasswordDto),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.changePassword('user-id', changePasswordDto)).rejects.toThrow(
+        BadRequestException
+      );
     });
 
     it('should throw UnauthorizedException if current password is incorrect', async () => {
@@ -536,9 +571,9 @@ describe('AuthService', () => {
       userRepo.findOne = jest.fn().mockResolvedValue(user);
       (service as any).comparePassword = jest.fn().mockResolvedValue(false);
 
-      await expect(
-        service.changePassword('user-id', changePasswordDto),
-      ).rejects.toThrow(UnauthorizedException);
+      await expect(service.changePassword('user-id', changePasswordDto)).rejects.toThrow(
+        UnauthorizedException
+      );
     });
   });
 

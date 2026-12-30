@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import { fetchWithCredentials, refreshAccessToken } from "./http";
 
 class ApiError extends Error {
   status: number;
@@ -13,21 +13,20 @@ class ApiError extends Error {
 async function request<T>(
   input: RequestInfo | URL,
   init?: RequestInit,
+  retried = false,
 ): Promise<T> {
-  const res = await fetch(
-    `${API_URL}${input.toString().startsWith("/") ? input : "/" + input}`,
-    {
-      ...init,
-      credentials: "include", // Send HttpOnly auth cookies
-      headers: {
-        "Content-Type": "application/json",
-        ...((init?.headers as Record<string, string>) || {}),
-      },
-    },
-  );
+  const res = await fetchWithCredentials(input, init);
+
+  if (res.status === 401 && !retried) {
+    // Access cookie expired: try one refresh via the HttpOnly refresh cookie.
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return request<T>(input, init, true);
+    }
+  }
 
   if (res.status === 401) {
-    // Session expired or invalid — redirect to login
+    // Session expired or invalid - redirect to login
     localStorage.removeItem("user");
     window.location.href = "/login";
     throw new ApiError("Unauthorized", 401);

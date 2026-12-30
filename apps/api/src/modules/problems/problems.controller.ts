@@ -135,9 +135,10 @@ export class ProblemsController {
   @ApiResponse({ status: 200, description: 'Incident unlinked' })
   async unlinkIncident(
     @Param('id') id: string,
-    @Param('incidentId') incidentId: string
+    @Param('incidentId') incidentId: string,
+    @CurrentUser() user: User
   ): Promise<{ success: boolean }> {
-    return this.service.unlinkIncident(id, incidentId);
+    return this.service.unlinkIncident(id, incidentId, user);
   }
 
   // ------------------------------------------------------------------
@@ -149,8 +150,8 @@ export class ProblemsController {
   @Permissions('problems:read')
   @ApiOperation({ summary: 'Get incidents linked to this problem' })
   @ApiResponse({ status: 200, description: 'List of linked incidents' })
-  async getLinkedIncidents(@Param('id') id: string) {
-    return this.service.getLinkedIncidents(id);
+  async getLinkedIncidents(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.service.getLinkedIncidents(id, user);
   }
 
   // ------------------------------------------------------------------

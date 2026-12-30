@@ -43,7 +43,7 @@ describe('HttpMetricsMiddleware', () => {
           'GET',
           '/api/test',
           200,
-          expect.any(Number),
+          expect.any(Number)
         );
         done();
       }, 50);
@@ -57,7 +57,7 @@ describe('HttpMetricsMiddleware', () => {
           'GET',
           '/api/test',
           200,
-          expect.any(Number),
+          expect.any(Number)
         );
         done();
       }, 50);

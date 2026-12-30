@@ -1,16 +1,26 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-bases:
+namespace: itsm
+
+resources:
+  - namespace.yaml
   - ../../base
+  - hpa-api.yaml
+  - hpa-ai.yaml
+  - pdb-api.yaml
+  - pdb-web.yaml
 
 images:
   - name: ghcr.io/itsm-platform/itsm-api
-    newTag: production-latest
+    newName: ghcr.io/REPLACE_GITHUB_OWNER/itsm-api
+    newTag: sha-replace-me
   - name: ghcr.io/itsm-platform/itsm-ai
-    newTag: production-latest
+    newName: ghcr.io/REPLACE_GITHUB_OWNER/itsm-ai
+    newTag: sha-replace-me
   - name: ghcr.io/itsm-platform/itsm-web
-    newTag: production-latest
+    newName: ghcr.io/REPLACE_GITHUB_OWNER/itsm-web
+    newTag: sha-replace-me
 
 commonLabels:
   environment: production
@@ -19,7 +29,3 @@ patchesStrategicMerge:
   - api-replicas.yaml
   - ai-replicas.yaml
   - web-replicas.yaml
-  - hpa-api.yaml
-  - hpa-ai.yaml
-  - pdb-api.yaml
-  - pdb-web.yaml

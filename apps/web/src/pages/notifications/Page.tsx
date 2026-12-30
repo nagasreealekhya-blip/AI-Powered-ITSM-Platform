@@ -3,7 +3,7 @@
  */
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
-import { CardContent } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Bell, CheckCircle } from "lucide-react";

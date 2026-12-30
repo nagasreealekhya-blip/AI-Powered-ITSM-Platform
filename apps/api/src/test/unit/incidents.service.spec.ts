@@ -3,11 +3,7 @@
  * Covers ticket lifecycle, SLA clock, AI triage integration, audit trail.
  */
 import { IncidentsService } from '../../modules/incidents/incidents.service';
-import {
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { TicketStatus } from '../../modules/incidents/enums/ticket-status.enum';
 import { TICKET_STATUS_TRANSITIONS } from '../../modules/incidents/enums/ticket-status.enum';
 
@@ -159,7 +155,7 @@ describe('IncidentsService', () => {
       aiClient,
       dataSource,
       eventService,
-      attachmentsService,
+      attachmentsService
     ) as any;
   });
 
@@ -315,10 +311,7 @@ describe('IncidentsService', () => {
         meta: { page: 1, limit: 20, total: 2 },
       });
 
-      const result = await service.list(
-        { page: 1, limit: 20 } as any,
-        mockAdminUser,
-      );
+      const result = await service.list({ page: 1, limit: 20 } as any, mockAdminUser);
 
       expect(result.data).toHaveLength(2);
       expect(result.meta.total).toBe(2);
@@ -341,14 +334,11 @@ describe('IncidentsService', () => {
         meta: { page: 1, limit: 20, total: 1 },
       });
 
-      const result = await service.list(
-        { page: 1, limit: 20 } as any,
-        mockUser,
-      );
+      const result = await service.list({ page: 1, limit: 20 } as any, mockUser);
 
       expect(ticketRepo.findByTenant).toHaveBeenCalledWith(
         'tenant-id',
-        expect.objectContaining({ assigneeId: 'user-id' }),
+        expect.objectContaining({ assigneeId: 'user-id' })
       );
       expect(result.data).toHaveLength(1);
     });
@@ -369,10 +359,7 @@ describe('IncidentsService', () => {
         meta: { page: 1, limit: 20, total: 1 },
       });
 
-      const result = await service.list(
-        { page: 1, limit: 20 } as any,
-        mockAdminUser,
-      );
+      const result = await service.list({ page: 1, limit: 20 } as any, mockAdminUser);
 
       expect(result.data).toHaveLength(1);
     });
@@ -389,8 +376,16 @@ describe('IncidentsService', () => {
       const result = await service.findOne('ticket-1', mockAdminUser);
 
       expect(ticketRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'ticket-1' },
-        relations: ['priority', 'category', 'assignee', 'requester', 'comments', 'attachments', 'audit'],
+        where: { id: 'ticket-1', tenantId: 'tenant-id' },
+        relations: [
+          'priority',
+          'category',
+          'assignee',
+          'requester',
+          'comments',
+          'attachments',
+          'audit',
+        ],
       });
       expect(result.id).toBe('ticket-1');
     });
@@ -398,18 +393,14 @@ describe('IncidentsService', () => {
     it('should throw NotFoundException when ticket not found', async () => {
       ticketRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(service.findOne('missing-id', mockAdminUser)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findOne('missing-id', mockAdminUser)).rejects.toThrow(NotFoundException);
     });
 
     it('should throw ForbiddenException when requester views another ticket', async () => {
       const ticket = makeTicket({ requesterId: 'other-id' });
       ticketRepo.findOne = jest.fn().mockResolvedValue(ticket);
 
-      await expect(service.findOne('ticket-1', mockUser)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(service.findOne('ticket-1', mockUser)).rejects.toThrow(ForbiddenException);
     });
 
     it('should allow requester to view their own ticket', async () => {
@@ -444,9 +435,15 @@ describe('IncidentsService', () => {
         createdAt: new Date(),
       });
 
-      const result = await service.update('ticket-1', { status: TicketStatus.ASSIGNED } as any, mockTechnicianUser);
+      const result = await service.update(
+        'ticket-1',
+        { status: TicketStatus.ASSIGNED } as any,
+        mockTechnicianUser
+      );
 
-      expect(ticketRepo.findOne).toHaveBeenCalledWith({ where: { id: 'ticket-1' } });
+      expect(ticketRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'ticket-1', tenantId: 'tenant-id' },
+      });
       expect(result.status).toBe(TicketStatus.ASSIGNED);
     });
 
@@ -455,7 +452,7 @@ describe('IncidentsService', () => {
       ticketRepo.findOne = jest.fn().mockResolvedValue(ticket);
 
       await expect(
-        service.update('ticket-1', { status: TicketStatus.ASSIGNED } as any, mockUser),
+        service.update('ticket-1', { status: TicketStatus.ASSIGNED } as any, mockUser)
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -464,13 +461,22 @@ describe('IncidentsService', () => {
       ticketRepo.findOne = jest.fn().mockResolvedValue(ticket);
 
       await expect(
-        service.update('ticket-1', { status: TicketStatus.NEW } as any, mockAdminUser),
+        service.update('ticket-1', { status: TicketStatus.NEW } as any, mockAdminUser)
       ).rejects.toThrow(BadRequestException);
     });
 
     it('should update assignee when technician updates ticket', async () => {
-      const ticket = makeTicket({ status: TicketStatus.ASSIGNED, assigneeId: 'tech-id', assignee: { id: 'tech-id', fullName: 'Tech User' } });
+      const ticket = makeTicket({
+        status: TicketStatus.ASSIGNED,
+        assigneeId: 'tech-id',
+        assignee: { id: 'tech-id', fullName: 'Tech User' },
+      });
       ticketRepo.findOne = jest.fn().mockResolvedValue(ticket);
+      userRepo.findOne = jest.fn().mockResolvedValue({
+        id: 'tech-id',
+        tenantId: 'tenant-id',
+        email: 'tech@acme.com',
+      });
       dataSource.createQueryRunner = jest.fn(() => ({
         connect: jest.fn().mockResolvedValue(undefined),
         startTransaction: jest.fn().mockResolvedValue(undefined),
@@ -491,7 +497,7 @@ describe('IncidentsService', () => {
       const result = await service.update(
         'ticket-1',
         { assigneeId: 'tech-id' } as any,
-        mockTechnicianUser,
+        mockTechnicianUser
       );
 
       expect(result.assignee?.id).toBe('tech-id');
@@ -512,7 +518,7 @@ describe('IncidentsService', () => {
       const result = await service.addComment(
         'ticket-1',
         { body: 'Test comment', isInternal: false } as any,
-        mockUser,
+        mockUser
       );
 
       expect(commentRepo.create).toHaveBeenCalled();
@@ -525,11 +531,7 @@ describe('IncidentsService', () => {
       ticketRepo.findOne = jest.fn().mockResolvedValue(ticket);
 
       await expect(
-        service.addComment(
-          'ticket-1',
-          { body: 'Internal note', isInternal: true } as any,
-          mockUser,
-        ),
+        service.addComment('ticket-1', { body: 'Internal note', isInternal: true } as any, mockUser)
       ).rejects.toThrow(ForbiddenException);
     });
 
@@ -537,7 +539,7 @@ describe('IncidentsService', () => {
       ticketRepo.findOne = jest.fn().mockResolvedValue(null);
 
       await expect(
-        service.addComment('missing-id', { body: 'Test' } as any, mockUser),
+        service.addComment('missing-id', { body: 'Test' } as any, mockUser)
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -551,13 +553,16 @@ describe('IncidentsService', () => {
       await service.addComment(
         'ticket-1',
         { body: 'Customer reply', isInternal: false } as any,
-        mockUser,
+        mockUser
       );
 
-      expect(ticketRepo.update).toHaveBeenCalledWith('ticket-1', {
-        status: TicketStatus.IN_PROGRESS,
-        slaPausedAt: undefined,
-      });
+      expect(ticketRepo.update).toHaveBeenCalledWith(
+        { id: 'ticket-1', tenantId: 'tenant-id' },
+        {
+          status: TicketStatus.IN_PROGRESS,
+          slaPausedAt: undefined,
+        }
+      );
     });
   });
 
@@ -579,7 +584,7 @@ describe('IncidentsService', () => {
         size: 1024,
         destination: '/tmp',
         filename: 'screenshot.png',
-        path: '/tmp/screenshot.png',
+        path: __filename,
         buffer: Buffer.from('test'),
       } as any;
 
@@ -606,9 +611,9 @@ describe('IncidentsService', () => {
         buffer: Buffer.alloc(26 * 1024 * 1024),
       } as any;
 
-      await expect(
-        service.uploadAttachment('ticket-1', file, mockUser),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.uploadAttachment('ticket-1', file, mockUser)).rejects.toThrow(
+        BadRequestException
+      );
     });
 
     it('should throw NotFoundException when ticket not found', async () => {
@@ -626,9 +631,9 @@ describe('IncidentsService', () => {
         buffer: Buffer.from('test'),
       } as any;
 
-      await expect(
-        service.uploadAttachment('missing-id', file, mockUser),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.uploadAttachment('missing-id', file, mockUser)).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -639,7 +644,7 @@ describe('IncidentsService', () => {
     it('should apply AI suggestions when confidence is high', async () => {
       ticketRepo.update = jest.fn().mockResolvedValue({});
 
-      await (service as any).applyAiSuggestions('ticket-1', {
+      await (service as any).applyAiSuggestions('ticket-1', 'tenant-id', {
         suggestions: {
           categoryId: 'cat-1',
           priorityId: 'pri-1',
@@ -650,19 +655,22 @@ describe('IncidentsService', () => {
         fallback: false,
       } as any);
 
-      expect(ticketRepo.update).toHaveBeenCalledWith('ticket-1', {
-        aiConfidence: { category: 0.9, priority: 0.85, assignee: 0.8 },
-        aiRequiresConfirmation: false,
-        categoryId: 'cat-1',
-        priorityId: 'pri-1',
-        assigneeId: 'tech-id',
-      });
+      expect(ticketRepo.update).toHaveBeenCalledWith(
+        { id: 'ticket-1', tenantId: 'tenant-id' },
+        {
+          aiConfidence: { category: 0.9, priority: 0.85, assignee: 0.8 },
+          aiRequiresConfirmation: false,
+          categoryId: 'cat-1',
+          priorityId: 'pri-1',
+          assigneeId: 'tech-id',
+        }
+      );
     });
 
     it('should not apply AI suggestions when requires confirmation', async () => {
       ticketRepo.update = jest.fn().mockResolvedValue({});
 
-      await (service as any).applyAiSuggestions('ticket-1', {
+      await (service as any).applyAiSuggestions('ticket-1', 'tenant-id', {
         suggestions: {
           categoryId: 'cat-1',
           priorityId: 'pri-1',
@@ -673,10 +681,13 @@ describe('IncidentsService', () => {
         fallback: false,
       } as any);
 
-      expect(ticketRepo.update).toHaveBeenCalledWith('ticket-1', {
-        aiConfidence: { category: 0.4, priority: 0.3, assignee: 0.2 },
-        aiRequiresConfirmation: true,
-      });
+      expect(ticketRepo.update).toHaveBeenCalledWith(
+        { id: 'ticket-1', tenantId: 'tenant-id' },
+        {
+          aiConfidence: { category: 0.4, priority: 0.3, assignee: 0.2 },
+          aiRequiresConfirmation: true,
+        }
+      );
     });
   });
 
@@ -709,15 +720,15 @@ describe('IncidentsService', () => {
   // ------------------------------------------------------------------
   describe('validateStatusTransition', () => {
     it('should allow valid status transition', async () => {
-      // @ts-ignore - testing private method
-      expect(() => service.validateStatusTransition(TicketStatus.NEW, TicketStatus.ASSIGNED)).not.toThrow();
+      expect(() =>
+        (service as any).validateStatusTransition(TicketStatus.NEW, TicketStatus.ASSIGNED)
+      ).not.toThrow();
     });
 
     it('should throw BadRequestException for invalid transition', async () => {
-      // @ts-ignore - testing private method
-      expect(() => service.validateStatusTransition(TicketStatus.CLOSED, TicketStatus.NEW)).toThrow(
-        BadRequestException,
-      );
+      expect(() =>
+        (service as any).validateStatusTransition(TicketStatus.CLOSED, TicketStatus.NEW)
+      ).toThrow(BadRequestException);
     });
   });
 

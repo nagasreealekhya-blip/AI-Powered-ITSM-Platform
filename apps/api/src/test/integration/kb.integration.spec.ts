@@ -6,6 +6,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from '../../app.module';
+import { getCookieValue } from './test-helpers';
 
 describe('Knowledge Base (integration)', () => {
   let app: INestApplication;
@@ -22,7 +23,7 @@ describe('Knowledge Base (integration)', () => {
         whitelist: true,
         forbidNonWhitelisted: true,
         transform: true,
-      }),
+      })
     );
     await app.init();
 
@@ -37,7 +38,7 @@ describe('Knowledge Base (integration)', () => {
       .send({ email, password: 'Str0ng!Pass123!' })
       .expect(200);
 
-    authToken = loginRes.body.accessToken;
+    authToken = getCookieValue(loginRes.headers['set-cookie'], 'access_token');
   });
 
   afterAll(async () => {

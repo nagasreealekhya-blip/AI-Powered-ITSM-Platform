@@ -52,8 +52,11 @@ export class NotificationsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create and send a notification' })
   @ApiResponse({ status: 201, type: NotificationResponseDto })
-  async create(@Body() dto: CreateNotificationDto): Promise<NotificationResponseDto> {
-    return this.service.createNotification(dto);
+  async create(
+    @Body() dto: CreateNotificationDto,
+    @CurrentUser() user: User
+  ): Promise<NotificationResponseDto> {
+    return this.service.createNotification(dto, user.tenantId);
   }
 
   // ------------------------------------------------------------------
@@ -77,11 +80,12 @@ export class NotificationsController {
       entityId?: string;
       metadata?: Record<string, unknown>;
       channels?: NotificationChannel[];
-    }
+    },
+    @CurrentUser() user: User
   ): Promise<NotificationResponseDto[]> {
     return this.service.notifyUser(
       body.userId,
-      '', // tenantId from context
+      user.tenantId,
       body.type,
       body.title,
       body.message,
@@ -113,7 +117,7 @@ export class NotificationsController {
     },
     @CurrentUser() user: User
   ) {
-    return this.service.getNotifications(user.id, {
+    return this.service.getNotifications(user.id, user.tenantId, {
       page: query.page,
       limit: query.limit,
       unreadOnly: query.unreadOnly === 'true',
@@ -131,7 +135,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get unread notification count' })
   @ApiResponse({ status: 200, description: 'Unread count' })
   async getUnreadCount(@CurrentUser() user: User): Promise<{ count: number }> {
-    const count = await this.service.getUnreadCount(user.id);
+    const count = await this.service.getUnreadCount(user.id, user.tenantId);
     return { count };
   }
 
@@ -149,7 +153,7 @@ export class NotificationsController {
     @Body() dto: MarkReadDto,
     @CurrentUser() user: User
   ): Promise<{ affected: number }> {
-    return this.service.markAsRead(user.id, dto);
+    return this.service.markAsRead(user.id, user.tenantId, dto);
   }
 
   // ------------------------------------------------------------------
@@ -163,7 +167,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark all notifications as read' })
   @ApiResponse({ status: 200, description: 'All notifications marked read' })
   async markAllAsRead(@CurrentUser() user: User): Promise<{ affected: number }> {
-    return this.service.markAllAsRead(user.id);
+    return this.service.markAllAsRead(user.id, user.tenantId);
   }
 
   // ------------------------------------------------------------------
@@ -176,7 +180,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get notification preferences' })
   @ApiResponse({ status: 200, type: [NotificationPreferenceResponseDto] })
   async getPreferences(@CurrentUser() user: User): Promise<NotificationPreferenceResponseDto[]> {
-    return this.service.getPreferences(user.id);
+    return this.service.getPreferences(user.id, user.tenantId);
   }
 
   @Patch('preferences/:type')
@@ -190,7 +194,7 @@ export class NotificationsController {
     @Body() dto: UpdateNotificationPreferenceDto,
     @CurrentUser() user: User
   ): Promise<NotificationPreferenceResponseDto> {
-    return this.service.updatePreference(user.id, type, dto);
+    return this.service.updatePreference(user.id, user.tenantId, type, dto);
   }
 
   // ------------------------------------------------------------------

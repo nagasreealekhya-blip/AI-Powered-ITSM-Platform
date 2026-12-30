@@ -39,6 +39,7 @@ export const configuration = () => ({
   },
   ai: {
     serviceUrl: process.env.AI_SERVICE_URL ?? 'http://localhost:8000',
+    serviceToken: process.env.AI_SERVICE_TOKEN ?? '',
     enableLlm: process.env.AI_ENABLE_LLM === 'true',
     triageThreshold: parseFloat(process.env.AI_TRIAGE_CONFIDENCE_THRESHOLD ?? '0.7'),
     priorityThreshold: parseFloat(process.env.AI_PRIORITY_CONFIDENCE_THRESHOLD ?? '0.7'),

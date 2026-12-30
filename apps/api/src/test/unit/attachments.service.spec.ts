@@ -83,16 +83,25 @@ describe('AttachmentsService', () => {
       await service.onModuleInit();
 
       const stream = { pipe: jest.fn() } as any;
-      const result = await service.uploadFile(stream, 1024, 'attachments/ticket-1/file.txt', 'text/plain');
+      const result = await service.uploadFile(
+        stream,
+        1024,
+        'attachments/ticket-1/file.txt',
+        'text/plain'
+      );
 
       expect(mockMinioClient.putObject).toHaveBeenCalledWith(
         'itsm-attachments',
         'attachments/ticket-1/file.txt',
         stream,
         1024,
-        { 'Content-Type': 'text/plain' },
+        { 'Content-Type': 'text/plain' }
       );
-      expect(mockMinioClient.presignedGetObject).toHaveBeenCalledWith('itsm-attachments', 'attachments/ticket-1/file.txt', 420);
+      expect(mockMinioClient.presignedGetObject).toHaveBeenCalledWith(
+        'itsm-attachments',
+        'attachments/ticket-1/file.txt',
+        420
+      );
       expect(result.storagePath).toBe('attachments/ticket-1/file.txt');
       expect(result.filename).toBe('file.txt');
       expect(result.sizeBytes).toBe(1024);
@@ -105,7 +114,12 @@ describe('AttachmentsService', () => {
       const stream = { pipe: jest.fn() } as any;
 
       await expect(
-        service.uploadFile(stream, 1024, 'attachments/ticket-1/malware.exe', 'application/x-msdownload'),
+        service.uploadFile(
+          stream,
+          1024,
+          'attachments/ticket-1/malware.exe',
+          'application/x-msdownload'
+        )
       ).rejects.toThrow(BadRequestException);
     });
   });

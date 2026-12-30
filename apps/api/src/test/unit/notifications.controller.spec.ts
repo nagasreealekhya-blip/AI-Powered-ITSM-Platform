@@ -41,8 +41,8 @@ describe('NotificationsController', () => {
   describe('create', () => {
     it('should create a notification', async () => {
       const dto = { userId: 'u1', type: 'ticket_assigned', title: 'Test', message: 'msg' } as any;
-      const result = await controller.create(dto);
-      expect(mockService.createNotification).toHaveBeenCalledWith(dto);
+      const result = await controller.create(dto, mockUser);
+      expect(mockService.createNotification).toHaveBeenCalledWith(dto, 'tenant-id');
       expect(result.id).toBe('n1');
     });
   });
@@ -58,7 +58,7 @@ describe('NotificationsController', () => {
   describe('getUnreadCount', () => {
     it('should get unread count', async () => {
       const result = await controller.getUnreadCount(mockUser);
-      expect(mockService.getUnreadCount).toHaveBeenCalledWith('user-id');
+      expect(mockService.getUnreadCount).toHaveBeenCalledWith('user-id', 'tenant-id');
       expect(result.count).toBe(0);
     });
   });
@@ -67,7 +67,7 @@ describe('NotificationsController', () => {
     it('should mark notifications as read', async () => {
       const dto = { notificationIds: ['n1', 'n2'] } as any;
       const result = await controller.markAsRead(dto, mockUser);
-      expect(mockService.markAsRead).toHaveBeenCalledWith('user-id', dto);
+      expect(mockService.markAsRead).toHaveBeenCalledWith('user-id', 'tenant-id', dto);
       expect(result.affected).toBe(1);
     });
   });
@@ -75,7 +75,7 @@ describe('NotificationsController', () => {
   describe('getPreferences', () => {
     it('should get notification preferences', async () => {
       const result = await controller.getPreferences(mockUser);
-      expect(mockService.getPreferences).toHaveBeenCalledWith('user-id');
+      expect(mockService.getPreferences).toHaveBeenCalledWith('user-id', 'tenant-id');
       expect(result).toEqual([]);
     });
   });

@@ -41,7 +41,7 @@ export function KbPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [error] = useState("");
+  const [error, setError] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
 

@@ -33,6 +33,7 @@ from prometheus_client import (
 )
 from starlette.responses import Response
 
+from app.api.security import authenticate_service_request
 from app.api.v1.router import router as v1_router
 from app.services.evaluation_service import evaluate_all_tenants
 from app.services.model_registry import model_registry
@@ -90,7 +91,7 @@ def init_tracing():
 
 init_tracing()
 
-TRAIN_ON_STARTUP = os.getenv("AI_TRAIN_ON_STARTUP", "true").lower() == "true"
+TRAIN_ON_STARTUP = os.getenv("AI_TRAIN_ON_STARTUP", "false").lower() == "true"
 
 
 @asynccontextmanager
@@ -122,15 +123,39 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+def _cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "http://localhost:5173")
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    # Never allow wildcard origins together with credentials.
+    origins = [origin for origin in origins if origin != "*"]
+    return origins or ["http://localhost:5173"]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-AI-Service-Token", "X-Tenant-Id"],
 )
 
-app.include_router(v1_router, prefix="/api/v1")
+
+@app.middleware("http")
+async def service_auth_middleware(request: Request, call_next):
+    rejection = authenticate_service_request(request)
+    if rejection is not None:
+        return rejection
+    return await call_next(request)
+
+
+app.include_router(v1_router, prefix="/api/v1/ai")
+
+
+@app.get("/api/v1/health", tags=["health"])
+async def api_health():
+    return {"status": "ok", "service": "ai"}
+
 
 # Instrument FastAPI for OpenTelemetry
 try:
@@ -143,12 +168,12 @@ except Exception as exc:
 
 @app.get("/health")
 async def health():
+    # Keep tenant identifiers out of public health responses.
     return {
         "status": "ok",
         "service": "itsm-ai",
         "version": "1.0.0",
         "models_loaded": len(model_registry.get_all_tenants()),
-        "tenants": model_registry.get_all_tenants(),
     }
 
 

@@ -171,7 +171,6 @@ export class InitialSchema1735296000000 implements MigrationInterface {
       ('service_requests', 'fulfill', 'Fulfill service requests'),
       ('kb', 'manage', 'Manage knowledge base'),
       ('kb', 'read', 'View knowledge base'),
-      ('analytics', 'read', 'View analytics and reports'),
       ('analytics', 'manage', 'Manage analytics and reports'),
       ('notifications', 'read', 'View notifications'),
       ('notifications', 'send', 'Send notifications'),

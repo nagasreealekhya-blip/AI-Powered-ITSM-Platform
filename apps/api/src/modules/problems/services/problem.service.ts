@@ -71,6 +71,12 @@ export class ProblemService {
       // Link incidents if provided
       if (dto.linkedIncidentIds && dto.linkedIncidentIds.length > 0) {
         for (const incidentId of dto.linkedIncidentIds) {
+          const incident = await queryRunner.manager.findOne(Ticket, {
+            where: { id: incidentId, tenantId: createdBy.tenantId },
+          });
+          if (!incident) {
+            throw new BadRequestException('Linked incident not found for this tenant');
+          }
           await queryRunner.manager.save(ProblemIncidentLink, {
             problemId: saved.id,
             incidentId,
@@ -129,7 +135,7 @@ export class ProblemService {
       relations: ['createdBy', 'knownError', 'incidentLinks', 'incidentLinks.incident'],
     });
 
-    if (!problem) {
+    if (!problem || problem.tenantId !== user.tenantId) {
       throw new NotFoundException('Problem not found');
     }
 
@@ -142,10 +148,10 @@ export class ProblemService {
   // ------------------------------------------------------------------
   async update(id: string, dto: UpdateProblemDto, user: User): Promise<ProblemResponseDto> {
     const problem = await this.problemRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
     });
 
-    if (!problem) {
+    if (!problem || problem.tenantId !== user.tenantId) {
       throw new NotFoundException('Problem not found');
     }
 
@@ -189,16 +195,16 @@ export class ProblemService {
     user: User
   ): Promise<{ success: boolean; linkId: string }> {
     const problem = await this.problemRepo.findOne({
-      where: { id: problemId },
+      where: { id: problemId, tenantId: user.tenantId },
     });
-    if (!problem) {
+    if (!problem || problem.tenantId !== user.tenantId) {
       throw new NotFoundException('Problem not found');
     }
 
     const incident = await this.ticketRepo.findOne({
-      where: { id: dto.incidentId },
+      where: { id: dto.incidentId, tenantId: user.tenantId },
     });
-    if (!incident) {
+    if (!incident || incident.tenantId !== user.tenantId) {
       throw new NotFoundException('Incident not found');
     }
 
@@ -226,7 +232,17 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Unlink Incident from Problem
   // ------------------------------------------------------------------
-  async unlinkIncident(problemId: string, incidentId: string): Promise<{ success: boolean }> {
+  async unlinkIncident(
+    problemId: string,
+    incidentId: string,
+    user: User
+  ): Promise<{ success: boolean }> {
+    const problem = await this.problemRepo.findOne({
+      where: { id: problemId, tenantId: user.tenantId },
+    });
+    if (!problem) {
+      throw new NotFoundException('Problem not found');
+    }
     const result = await this.linkRepo.delete({
       problemId,
       incidentId,
@@ -251,11 +267,19 @@ export class ProblemService {
     user: User
   ): Promise<{ success: boolean; knownErrorId: string }> {
     const problem = await this.problemRepo.findOne({
-      where: { id: problemId },
+      where: { id: problemId, tenantId: user.tenantId },
       relations: ['knownError'],
     });
-    if (!problem) {
+    if (!problem || problem.tenantId !== user.tenantId) {
       throw new NotFoundException('Problem not found');
+    }
+    if (dto.kbArticleId) {
+      const article = await this.kbArticleRepo.findOne({
+        where: { id: dto.kbArticleId, tenantId: user.tenantId },
+      });
+      if (!article) {
+        throw new BadRequestException('KB article not found for this tenant');
+      }
     }
 
     if (problem.isKnownError) {
@@ -289,7 +313,13 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Get Linked Incidents for a Problem
   // ------------------------------------------------------------------
-  async getLinkedIncidents(problemId: string): Promise<LinkedIncident[]> {
+  async getLinkedIncidents(problemId: string, user: User): Promise<LinkedIncident[]> {
+    const problem = await this.problemRepo.findOne({
+      where: { id: problemId, tenantId: user.tenantId },
+    });
+    if (!problem) {
+      throw new NotFoundException('Problem not found');
+    }
     const links = await this.linkRepo.find({
       where: { problemId },
       relations: ['incident'],

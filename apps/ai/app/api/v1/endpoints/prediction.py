@@ -6,8 +6,10 @@ Forecasts incident volume and SLA breach risk using historical ticket data.
 
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
+
+from app.api.security import require_trusted_tenant
 
 logger = logging.getLogger("itsm-ai")
 router = APIRouter()
@@ -26,6 +28,7 @@ class PredictionResponse(BaseModel):
 @router.get("/predict", response_model=PredictionResponse, tags=["prediction"])
 async def predict_incidents(
     tenantId: str,
+    http_request: Request,
     horizonDays: int | None = 7,
 ):
     """
@@ -35,6 +38,7 @@ async def predict_incidents(
     - Identifies categories with highest breach risk
     - Returns risk level and breach probability
     """
+    trusted_tenant_id = require_trusted_tenant(http_request, tenantId)
     try:
         import datetime
 
@@ -47,13 +51,15 @@ async def predict_incidents(
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.get(
                     f"{ai_service_url}/api/v1/incidents",
-                    params={"tenantId": tenantId, "limit": 500},
+                    params={"tenantId": trusted_tenant_id, "limit": 500},
                 )
                 if resp.status_code == 200:
                     data = resp.json()
-                    historical = data.get("data", data) if isinstance(data, dict) else data
+                    historical = (
+                        data.get("data", data) if isinstance(data, dict) else data
+                    )
         except Exception:
-            logger.debug(f"Could not fetch historical tickets for {tenantId}")
+            logger.debug(f"Could not fetch historical tickets for {trusted_tenant_id}")
 
         # Simple time-series prediction
         recent_count = len([t for t in historical if _is_recent(t, days=30)])
@@ -80,10 +86,12 @@ async def predict_incidents(
         else:
             risk_level = "low"
 
-        forecast_date = (datetime.datetime.utcnow() + datetime.timedelta(days=horizonDays)).isoformat()
+        forecast_date = (
+            datetime.datetime.utcnow() + datetime.timedelta(days=horizonDays)
+        ).isoformat()
 
         return PredictionResponse(
-            tenantId=tenantId,
+            tenantId=trusted_tenant_id,
             predictedVolume=predicted_volume,
             riskLevel=risk_level,
             breachRiskPercent=breach_risk_percent,
@@ -103,6 +111,7 @@ async def predict_incidents(
 def _is_recent(ticket: dict, days: int = 30) -> bool:
     try:
         import datetime
+
         created = ticket.get("createdAt")
         if not created:
             return False
@@ -115,4 +124,5 @@ def _is_recent(ticket: dict, days: int = 30) -> bool:
 
 def os_getenv(key: str, default: str) -> str:
     import os
+
     return os.getenv(key, default)

@@ -10,7 +10,9 @@ describe('MetricsController', () => {
 
   beforeEach(() => {
     mockMetricsService = {
-      getMetrics: jest.fn().mockResolvedValue('# HELP test test metric\n# TYPE test counter\ntest 1'),
+      getMetrics: jest
+        .fn()
+        .mockResolvedValue('# HELP test test metric\n# TYPE test counter\ntest 1'),
     };
 
     controller = new MetricsController(mockMetricsService);

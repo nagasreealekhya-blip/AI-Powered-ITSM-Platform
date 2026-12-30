@@ -52,9 +52,7 @@ describe('RolesGuard', () => {
         getRequest: jest.fn().mockReturnValue({ user: { roles: ['user'] } }),
       }));
 
-      expect(() => guard.canActivate(mockContext as any)).toThrow(
-        ForbiddenException,
-      );
+      expect(() => guard.canActivate(mockContext as any)).toThrow(ForbiddenException);
     });
 
     it('should throw ForbiddenException when user has no roles', () => {
@@ -63,9 +61,7 @@ describe('RolesGuard', () => {
         getRequest: jest.fn().mockReturnValue({ user: {} }),
       }));
 
-      expect(() => guard.canActivate(mockContext as any)).toThrow(
-        ForbiddenException,
-      );
+      expect(() => guard.canActivate(mockContext as any)).toThrow(ForbiddenException);
     });
   });
 });

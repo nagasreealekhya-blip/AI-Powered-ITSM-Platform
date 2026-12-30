@@ -63,7 +63,7 @@ describe('SLAService', () => {
       ticketRepo,
       priorityRepo,
       categoryRepo,
-      dataSource,
+      dataSource
     ) as any;
   });
 
@@ -156,9 +156,7 @@ describe('SLAService', () => {
     it('should throw NotFoundException when policy not found', async () => {
       policyRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(service.getPolicy('policy-1', 'tenant-id')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getPolicy('policy-1', 'tenant-id')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -189,7 +187,7 @@ describe('SLAService', () => {
       policyRepo.findOne = jest.fn().mockResolvedValue(null);
 
       await expect(
-        service.updatePolicy('policy-1', { name: 'x' } as any, 'tenant-id'),
+        service.updatePolicy('policy-1', { name: 'x' } as any, 'tenant-id')
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -213,9 +211,9 @@ describe('SLAService', () => {
     it('should throw NotFoundException when policy not found', async () => {
       policyRepo.delete = jest.fn().mockResolvedValue({ affected: 0 });
 
-      await expect(
-        service.deletePolicy('policy-1', 'tenant-id'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deletePolicy('policy-1', 'tenant-id')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -252,12 +250,7 @@ describe('SLAService', () => {
       });
 
       const fromDate = new Date('2026-01-01T10:00:00Z');
-      const result = await service.calculateSlaDueDate(
-        'tenant-id',
-        'pri-1',
-        'cat-1',
-        fromDate,
-      );
+      const result = await service.calculateSlaDueDate('tenant-id', 'pri-1', 'cat-1', fromDate);
 
       expect(result.policy).toEqual(policy);
       expect(result.dueAt).toEqual(new Date(fromDate.getTime() + 60 * 60 * 1000));
@@ -278,11 +271,7 @@ describe('SLAService', () => {
         getMany: jest.fn().mockResolvedValue([policy]),
       });
 
-      const result = await service.calculateSlaDueDate(
-        'tenant-id',
-        'pri-1',
-        undefined,
-      );
+      const result = await service.calculateSlaDueDate('tenant-id', 'pri-1', undefined);
 
       expect(result.policy).toEqual(policy);
       expect(result.dueAt).toBeInstanceOf(Date);
@@ -303,11 +292,7 @@ describe('SLAService', () => {
         getMany: jest.fn().mockResolvedValue([policy]),
       });
 
-      const result = await service.calculateSlaDueDate(
-        'tenant-id',
-        undefined,
-        'cat-1',
-      );
+      const result = await service.calculateSlaDueDate('tenant-id', undefined, 'cat-1');
 
       expect(result.policy).toEqual(policy);
     });
@@ -376,9 +361,12 @@ describe('SLAService', () => {
 
       expect(breachRepo.create).toHaveBeenCalled();
       expect(breachRepo.save).toHaveBeenCalled();
-      expect(ticketRepo.update).toHaveBeenCalledWith('ticket-1', {
-        slaBreachedAt: expect.any(Date),
-      });
+      expect(ticketRepo.update).toHaveBeenCalledWith(
+        { id: 'ticket-1', tenantId: 'tenant-id' },
+        {
+          slaBreachedAt: expect.any(Date),
+        }
+      );
       expect(result).toHaveLength(1);
     });
 
@@ -493,7 +481,7 @@ describe('SLAService', () => {
     it('should escalate a breach to manager', async () => {
       const breach = {
         id: 'breach-1',
-        ticket: { ticketNumber: 'INC-1001' },
+        ticket: { ticketNumber: 'INC-1001', tenantId: 'tenant-id' },
         escalated: false,
       };
       breachRepo.findOne = jest.fn().mockResolvedValue(breach);
@@ -503,7 +491,7 @@ describe('SLAService', () => {
       const result = await service.escalateBreach('breach-1', 'tenant-id');
 
       expect(breachRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'breach-1' },
+        where: { id: 'breach-1', ticket: { tenantId: 'tenant-id' } },
         relations: ['ticket'],
       });
       expect(escalationRepo.find).toHaveBeenCalledWith({
@@ -521,13 +509,15 @@ describe('SLAService', () => {
     it('should use first escalation rule when available', async () => {
       const breach = {
         id: 'breach-1',
-        ticket: { ticketNumber: 'INC-1001' },
+        ticket: { ticketNumber: 'INC-1001', tenantId: 'tenant-id' },
         escalated: false,
       };
       breachRepo.findOne = jest.fn().mockResolvedValue(breach);
-      escalationRepo.find = jest.fn().mockResolvedValue([
-        { id: 'esc-1', tenantId: 'tenant-id', notifyRole: 'technician', level: 1 },
-      ]);
+      escalationRepo.find = jest
+        .fn()
+        .mockResolvedValue([
+          { id: 'esc-1', tenantId: 'tenant-id', notifyRole: 'technician', level: 1 },
+        ]);
       breachRepo.update = jest.fn().mockResolvedValue({});
 
       const result = await service.escalateBreach('breach-1', 'tenant-id');
@@ -538,7 +528,7 @@ describe('SLAService', () => {
     it('should return already escalated if breach already escalated', async () => {
       const breach = {
         id: 'breach-1',
-        ticket: { ticketNumber: 'INC-1001' },
+        ticket: { ticketNumber: 'INC-1001', tenantId: 'tenant-id' },
         escalated: true,
       };
       breachRepo.findOne = jest.fn().mockResolvedValue(breach);
@@ -553,9 +543,9 @@ describe('SLAService', () => {
     it('should throw NotFoundException when breach not found', async () => {
       breachRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.escalateBreach('breach-1', 'tenant-id'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.escalateBreach('breach-1', 'tenant-id')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 });

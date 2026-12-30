@@ -1,114 +1,211 @@
-name: CD — Production Deploy (Blue/Green)
+name: CD - Production Deploy
 
 on:
-  push:
-    branches: [ main ]
+  workflow_run:
+    workflows: ["CI - Lint, Test, Build, Security Scan"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Target environment'
-        required: true
-        default: 'production'
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_API: ${{ github.repository_owner }}/itsm-api
-  IMAGE_AI: ${{ github.repository_owner }}/itsm-ai
-  IMAGE_WEB: ${{ github.repository_owner }}/itsm-web
 
 jobs:
-  approve-production:
+  build-images:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    environment:
-      name: production
-      url: https://api.itsm.ai
-    steps:
-      - name: Require manual approval
-        run: echo "Production deployment requires manual approval — gate passed"
-
-  deploy-production:
-    needs: [approve-production]
-    runs-on: ubuntu-latest
+    env:
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      IMAGE_API: ghcr.io/${{ github.repository_owner }}/itsm-api
+      IMAGE_AI: ghcr.io/${{ github.repository_owner }}/itsm-ai
+      IMAGE_WEB: ghcr.io/${{ github.repository_owner }}/itsm-web
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Compute image tag
+        id: vars
+        run: echo "image_tag=sha-${TARGET_SHA}" >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
+      - name: Extract API metadata
+        id: meta-api
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_API }}
+          images: ${{ env.IMAGE_API }}
           tags: |
-            type=sha
-            type=ref,event=branch
+            type=raw,value=${{ steps.vars.outputs.image_tag }}
+            type=raw,value=production
+
+      - name: Extract AI metadata
+        id: meta-ai
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.IMAGE_AI }}
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.image_tag }}
+            type=raw,value=production
+
+      - name: Extract Web metadata
+        id: meta-web
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.IMAGE_WEB }}
+          tags: |
+            type=raw,value=${{ steps.vars.outputs.image_tag }}
             type=raw,value=production
 
       - name: Build and push API image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           file: docker/api.Dockerfile
+          target: runtime
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-api.outputs.tags }}
+          labels: ${{ steps.meta-api.outputs.labels }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
 
       - name: Build and push AI image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           file: docker/ai.Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-ai.outputs.tags }}
+          labels: ${{ steps.meta-ai.outputs.labels }}
+          cache-from: type=gha,scope=ai
+          cache-to: type=gha,mode=max,scope=ai
 
       - name: Build and push Web image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
         with:
           context: .
           file: docker/web.Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.meta-web.outputs.tags }}
+          labels: ${{ steps.meta-web.outputs.labels }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
-      - name: Deploy to production (blue/green)
+      - name: Verify images were pushed
         run: |
-          echo "Deploying to production (blue/green)..."
+          set -euo pipefail
+          docker manifest inspect "${IMAGE_API}:${IMAGE_TAG}" >/dev/null
+          docker manifest inspect "${IMAGE_AI}:${IMAGE_TAG}" >/dev/null
+          docker manifest inspect "${IMAGE_WEB}:${IMAGE_TAG}" >/dev/null
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.image_tag }}
+
+  deploy-production:
+    needs: [build-images]
+    runs-on: ubuntu-latest
+    # Manual approval is enforced by the GitHub "production" environment
+    # protection rules (required reviewers).
+    environment:
+      name: production
+      url: https://app.itsm.ai
+    env:
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Compute image tag
+        id: vars
+        run: echo "image_tag=sha-${TARGET_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@776406bce94f63e41d621b960d78ee25c8b76ede # v4
+        with:
+          version: v1.30.5
+
+      - name: Configure production kubeconfig
+        env:
+          KUBECONFIG_SECRET: ${{ secrets.KUBECONFIG_PRODUCTION }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KUBECONFIG_SECRET}" ]; then
+            echo "KUBECONFIG_PRODUCTION secret is not configured" >&2
+            exit 1
+          fi
+          if printf '%s' "${KUBECONFIG_SECRET}" | grep -q '^apiVersion:'; then
+            printf '%s' "${KUBECONFIG_SECRET}" > "$RUNNER_TEMP/kubeconfig"
+          else
+            printf '%s' "${KUBECONFIG_SECRET}" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          fi
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Render production overlay with built image tag
+        run: |
+          set -euo pipefail
+          sed -i \
+            -e "s|REPLACE_GITHUB_OWNER|${GITHUB_REPOSITORY_OWNER}|g" \
+            -e "s|sha-replace-me|${IMAGE_TAG}|g" \
+            k8s/overlays/production/kustomization.yaml
+          kubectl kustomize k8s/overlays/production > /tmp/production-rendered.yaml
+          grep -q "${IMAGE_TAG}" /tmp/production-rendered.yaml
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.image_tag }}
+
+      - name: Apply production manifests
+        run: |
+          set -euo pipefail
           kubectl apply -k k8s/overlays/production
+          touch /tmp/production-applied
+
+      - name: Wait for production rollout
+        run: |
+          set -euo pipefail
           kubectl rollout status deployment/itsm-api -n itsm --timeout=600s
           kubectl rollout status deployment/itsm-ai -n itsm --timeout=600s
           kubectl rollout status deployment/itsm-web -n itsm --timeout=600s
-        env:
-          KUBECONFIG: ${{ secrets.KUBECONFIG_PRODUCTION }}
 
-      - name: Run smoke tests
+      - name: Install frontend test dependencies
+        working-directory: apps/web
         run: |
-          echo "Running smoke tests against production..."
-          npx playwright test --config apps/web/playwright.config.ts --baseURL=https://app.itsm.ai
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run production smoke tests
+        working-directory: apps/web
         env:
+          CI: 'true'
           BASE_URL: https://app.itsm.ai
+        run: npx playwright test --project=chromium
 
-      - name: Verify rollback readiness
+      - name: Rollback on failure
+        if: failure()
         run: |
-          echo "Verifying rollback capability..."
-          kubectl rollout history deployment/itsm-api -n itsm
-          kubectl rollout history deployment/itsm-web -n itsm
-        env:
-          KUBECONFIG: ${{ secrets.KUBECONFIG_PRODUCTION }}
+          set -euo pipefail
+          if [ ! -f /tmp/production-applied ]; then
+            echo "Manifests were not applied; nothing to roll back."
+            exit 0
+          fi
+          for deployment in itsm-api itsm-ai itsm-web; do
+            kubectl rollout undo "deployment/${deployment}" -n itsm || true
+            kubectl rollout status "deployment/${deployment}" -n itsm --timeout=300s || true
+          done
 
-      - name: Notify production deploy
+      - name: Notify production deployment
         if: always()
         run: |
-          echo "Production deploy completed: ${{ job.status }}"
+          echo "Production deploy completed with status: ${{ job.status }}"

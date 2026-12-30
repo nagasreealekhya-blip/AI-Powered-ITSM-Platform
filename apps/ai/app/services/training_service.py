@@ -121,24 +121,28 @@ def generate_training_data(
             for _ in range(samples_per_category):
                 template = random.choice(pattern["templates"])
                 # Add variation
-                variation = random.choice([
-                    "",
-                    " urgently",
-                    " please help",
-                    " ASAP",
-                    " for new hire",
-                    " after update",
-                ])
+                variation = random.choice(
+                    [
+                        "",
+                        " urgently",
+                        " please help",
+                        " ASAP",
+                        " for new hire",
+                        " after update",
+                    ]
+                )
                 title = template + variation
 
-                data.append({
-                    "title": title,
-                    "description": f"User reports: {template.lower()}. {variation.strip().capitalize() if variation else ''} Please investigate and resolve.",
-                    "category": pattern["category"],
-                    "priority": random.choice(pattern["priorities"]),
-                    "assignee": random.choice(pattern["assignees"]),
-                    "tenant_id": tenant,
-                })
+                data.append(
+                    {
+                        "title": title,
+                        "description": f"User reports: {template.lower()}. {variation.strip().capitalize() if variation else ''} Please investigate and resolve.",
+                        "category": pattern["category"],
+                        "priority": random.choice(pattern["priorities"]),
+                        "assignee": random.choice(pattern["assignees"]),
+                        "tenant_id": tenant,
+                    }
+                )
 
     random.shuffle(data)
     logger.info(f"Generated {len(data)} training samples across {len(tenants)} tenants")
@@ -163,7 +167,10 @@ def seed_and_train(
         model = registry.get_or_train(tenant)
         if model.is_trained and not force_retrain:
             logger.info(f"Tenant {tenant} already trained — skipping")
-            results[tenant] = {"status": "skipped", "model_version": model.model_version}
+            results[tenant] = {
+                "status": "skipped",
+                "model_version": model.model_version,
+            }
             continue
 
         metrics = registry.train_model(tenant, training_data)

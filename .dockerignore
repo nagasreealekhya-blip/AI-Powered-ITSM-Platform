@@ -1,0 +1,37 @@
+# Git / metadata
+.git
+.gitignore
+.github
+
+# Host dependencies and build output
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.vite
+**/test-results
+**/playwright-report
+
+# Python caches and virtualenvs
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.venv
+**/venv
+**/htmlcov
+**/.coverage
+
+# Local env and secrets (never bake into images)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Docs / local tooling
+docs
+infra
+k8s
+.vscode
+.idea
+*.log
+.DS_Store
+Thumbs.db

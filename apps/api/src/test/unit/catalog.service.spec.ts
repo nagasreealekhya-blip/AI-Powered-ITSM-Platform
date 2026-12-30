@@ -3,11 +3,7 @@
  * Covers service CRUD, service request submission, approval, and fulfillment.
  */
 import { CatalogService } from '../../modules/catalog/services/catalog.service';
-import {
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
@@ -60,12 +56,7 @@ describe('CatalogService', () => {
       })),
     } as any;
 
-    service = new CatalogService(
-      serviceRepo,
-      serviceRequestRepo,
-      userRepo,
-      dataSource,
-    ) as any;
+    service = new CatalogService(serviceRepo, serviceRequestRepo, userRepo, dataSource) as any;
   });
 
   // ------------------------------------------------------------------
@@ -115,10 +106,7 @@ describe('CatalogService', () => {
       ];
       serviceRepo.findByTenant = jest.fn().mockResolvedValue(services);
 
-      const result = await service.getServices(
-        { page: 1, limit: 20 } as any,
-        'tenant-id',
-      );
+      const result = await service.getServices({ page: 1, limit: 20 } as any, 'tenant-id');
 
       expect(serviceRepo.findByTenant).toHaveBeenCalledWith('tenant-id', {
         page: 1,
@@ -158,9 +146,9 @@ describe('CatalogService', () => {
     it('should throw NotFoundException when service not found', async () => {
       serviceRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(
-        service.getService('missing-id', 'tenant-id'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.getService('missing-id', 'tenant-id')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 
@@ -204,10 +192,7 @@ describe('CatalogService', () => {
       serviceRepo.findOne = jest.fn().mockResolvedValue(null);
 
       await expect(
-        service.submitServiceRequest(
-          { serviceId: 'missing-id', formData: {} } as any,
-          mockUser,
-        ),
+        service.submitServiceRequest({ serviceId: 'missing-id', formData: {} } as any, mockUser)
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -219,10 +204,7 @@ describe('CatalogService', () => {
       });
 
       await expect(
-        service.submitServiceRequest(
-          { serviceId: 'service-id', formData: {} } as any,
-          mockUser,
-        ),
+        service.submitServiceRequest({ serviceId: 'service-id', formData: {} } as any, mockUser)
       ).rejects.toThrow(BadRequestException);
     });
   });
@@ -238,10 +220,7 @@ describe('CatalogService', () => {
       ];
       serviceRequestRepo.findByTenant = jest.fn().mockResolvedValue(requests);
 
-      const result = await service.getServiceRequests(
-        { page: 1, limit: 20 } as any,
-        mockUser,
-      );
+      const result = await service.getServiceRequests({ page: 1, limit: 20 } as any, mockUser);
 
       expect(serviceRequestRepo.findByTenant).toHaveBeenCalled();
       expect(result).toHaveLength(2);
@@ -265,7 +244,7 @@ describe('CatalogService', () => {
       const result = await service.getServiceRequest('sr-id', mockUser);
 
       expect(serviceRequestRepo.findOne).toHaveBeenCalledWith({
-        where: { id: 'sr-id' },
+        where: { id: 'sr-id', tenantId: 'tenant-id' },
         relations: ['service', 'requester'],
       });
       expect(result.id).toBe('sr-id');
@@ -286,16 +265,13 @@ describe('CatalogService', () => {
       const dto = { decision: 'approved', comments: 'Looks good' } as any;
       const approver = {
         id: 'approver-id',
+        tenantId: 'tenant-id',
         roles: [{ name: 'manager' }],
       } as any;
       serviceRequestRepo.findOne = jest.fn().mockResolvedValue(sr);
       serviceRequestRepo.save = jest.fn().mockResolvedValue(sr);
 
-      const result = await service.approveServiceRequest(
-        'sr-id',
-        dto,
-        approver,
-      );
+      const result = await service.approveServiceRequest('sr-id', dto, approver);
 
       expect(serviceRequestRepo.save).toHaveBeenCalled();
       expect(result.success).toBe(true);
@@ -311,11 +287,7 @@ describe('CatalogService', () => {
       serviceRequestRepo.findOne = jest.fn().mockResolvedValue(sr);
 
       await expect(
-        service.approveServiceRequest(
-          'sr-id',
-          { decision: 'approved' } as any,
-          mockUser,
-        ),
+        service.approveServiceRequest('sr-id', { decision: 'approved' } as any, mockUser)
       ).rejects.toThrow(BadRequestException);
     });
   });

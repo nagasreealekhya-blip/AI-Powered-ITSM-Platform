@@ -6,8 +6,10 @@ Detects ticket volume spikes and anomalies using statistical methods (z-score / 
 
 import logging
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
+
+from app.api.security import require_trusted_tenant
 
 logger = logging.getLogger("itsm-ai")
 router = APIRouter()
@@ -28,6 +30,7 @@ class AnomalyResponse(BaseModel):
 @router.get("/anomaly", response_model=AnomalyResponse, tags=["anomaly"])
 async def detect_anomaly(
     tenantId: str,
+    http_request: Request,
     windowMinutes: int | None = 60,
 ):
     """
@@ -37,6 +40,7 @@ async def detect_anomaly(
     - Uses z-score to detect spikes
     - Returns anomaly score and severity
     """
+    trusted_tenant_id = require_trusted_tenant(http_request, tenantId)
     try:
         import datetime
         import statistics
@@ -57,7 +61,7 @@ async def detect_anomaly(
             async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.get(
                     f"{ai_service_url}/api/v1/incidents",
-                    params={"tenantId": tenantId, "limit": 1000},
+                    params={"tenantId": trusted_tenant_id, "limit": 1000},
                 )
                 if resp.status_code == 200:
                     data = resp.json()
@@ -72,17 +76,22 @@ async def detect_anomaly(
                         elif dt > baseline_cutoff:
                             historical_counts.append(1)
         except Exception:
-            logger.debug(f"Could not fetch tickets for anomaly detection: {tenantId}")
+            logger.debug(
+                f"Could not fetch tickets for anomaly detection: {trusted_tenant_id}"
+            )
 
         # Compute baseline
         baseline_volume = statistics.mean(historical_counts) if historical_counts else 5
-        std_dev = statistics.stdev(historical_counts) if len(historical_counts) > 1 else 1
+        std_dev = (
+            statistics.stdev(historical_counts) if len(historical_counts) > 1 else 1
+        )
 
         # Z-score
         z_score = (recent_count - baseline_volume) / std_dev if std_dev > 0 else 0
 
         # Anomaly score (sigmoid of z-score)
         import math
+
         anomaly_score = 1 / (1 + math.exp(-abs(z_score) / 2))
 
         # Severity
@@ -98,7 +107,7 @@ async def detect_anomaly(
         is_anomaly = abs(z_score) > 2.0
 
         return AnomalyResponse(
-            tenantId=tenantId,
+            tenantId=trusted_tenant_id,
             isAnomaly=is_anomaly,
             anomalyScore=round(anomaly_score, 4),
             currentVolume=recent_count,
@@ -119,4 +128,5 @@ async def detect_anomaly(
 
 def os_getenv(key: str, default: str) -> str:
     import os
+
     return os.getenv(key, default)

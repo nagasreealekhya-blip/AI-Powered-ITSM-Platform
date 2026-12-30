@@ -3,11 +3,7 @@
  * Covers change request CRUD, approval workflow.
  */
 import { ChangeService } from '../../modules/changes/services/change.service';
-import {
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 
 function mockRepo(overrides: Record<string, any> = {}) {
   return {
@@ -21,7 +17,9 @@ function mockRepo(overrides: Record<string, any> = {}) {
     findByUser: jest.fn(overrides.findByUser ?? jest.fn().mockResolvedValue([])),
     findByStatus: jest.fn(overrides.findByStatus ?? jest.fn().mockResolvedValue([])),
     createQueryBuilder: jest.fn(overrides.createQueryBuilder),
-    generateChangeNumber: jest.fn(overrides.generateChangeNumber ?? jest.fn().mockResolvedValue('CHG-1001')),
+    generateChangeNumber: jest.fn(
+      overrides.generateChangeNumber ?? jest.fn().mockResolvedValue('CHG-1001')
+    ),
     ...overrides,
   } as any;
 }
@@ -63,13 +61,7 @@ describe('ChangeService', () => {
       })),
     } as any;
 
-    service = new ChangeService(
-      changeRepo,
-      approvalRepo,
-      ticketRepo,
-      userRepo,
-      dataSource,
-    ) as any;
+    service = new ChangeService(changeRepo, approvalRepo, ticketRepo, userRepo, dataSource) as any;
   });
 
   // ------------------------------------------------------------------
@@ -87,7 +79,17 @@ describe('ChangeService', () => {
         plannedEnd: new Date(Date.now() + 172800000).toISOString(),
       } as any;
       const requester = { ...mockUser, email: 'user@acme.com' };
-      const saved = { id: 'change-1', ...dto, requestedById: 'user-id', tenantId: 'tenant-id', changeNumber: 'CHG-1001', plannedStart: new Date(dto.plannedStart), plannedEnd: new Date(dto.plannedEnd), createdAt: new Date(), updatedAt: new Date() };
+      const saved = {
+        id: 'change-1',
+        ...dto,
+        requestedById: 'user-id',
+        tenantId: 'tenant-id',
+        changeNumber: 'CHG-1001',
+        plannedStart: new Date(dto.plannedStart),
+        plannedEnd: new Date(dto.plannedEnd),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
       changeRepo.create = jest.fn().mockReturnValue(saved);
       changeRepo.save = jest.fn().mockResolvedValue(saved);
       changeRepo.generateChangeNumber = jest.fn().mockResolvedValue('CHG-1001');
@@ -132,7 +134,15 @@ describe('ChangeService', () => {
   // ------------------------------------------------------------------
   describe('findOne', () => {
     it('should return a change request by ID', async () => {
-      const change = { id: 'change-1', title: 'DB migration', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date(), plannedStart: new Date(), plannedEnd: new Date() };
+      const change = {
+        id: 'change-1',
+        title: 'DB migration',
+        tenantId: 'tenant-id',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        plannedStart: new Date(),
+        plannedEnd: new Date(),
+      };
       changeRepo.findOne = jest.fn().mockResolvedValue(change);
 
       const result = await service.findOne('change-1', mockUser);
@@ -147,9 +157,7 @@ describe('ChangeService', () => {
     it('should throw NotFoundException when not found', async () => {
       changeRepo.findOne = jest.fn().mockResolvedValue(null);
 
-      await expect(service.findOne('missing-id', mockUser)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.findOne('missing-id', mockUser)).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -158,7 +166,12 @@ describe('ChangeService', () => {
   // ------------------------------------------------------------------
   describe('approve', () => {
     it('should approve a change request', async () => {
-      const change = { id: 'change-1', status: 'submitted', changeManagerId: 'manager-id', approvals: [] };
+      const change = {
+        id: 'change-1',
+        status: 'submitted',
+        changeManagerId: 'manager-id',
+        approvals: [],
+      };
       const approver = { id: 'manager-id', roles: [{ name: 'manager' }] };
       const dto = { decision: 'approved', comments: 'Looks good' };
       const mockQueryRunner = {

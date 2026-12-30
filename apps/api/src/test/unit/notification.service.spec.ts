@@ -3,10 +3,7 @@
  * Covers notification CRUD, preferences, webhooks, mark-as-read.
  */
 import { NotificationService } from '../../modules/notifications/services/notification.service';
-import {
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
+import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { NotificationChannel, NotificationStatus } from '../../modules/notifications/enums';
 
 function mockRepo(overrides: Record<string, any> = {}) {
@@ -32,6 +29,7 @@ describe('NotificationService', () => {
   let preferenceRepo: any;
   let webhookRepo: any;
   let webhookDeliveryRepo: any;
+  let userRepo: any;
   let dataSource: any;
 
   beforeEach(() => {
@@ -41,6 +39,9 @@ describe('NotificationService', () => {
     preferenceRepo = mockRepo();
     webhookRepo = mockRepo();
     webhookDeliveryRepo = mockRepo();
+    userRepo = mockRepo({
+      findOne: jest.fn().mockResolvedValue({ id: 'user-id', tenantId: 'tenant-id' }),
+    });
 
     dataSource = {
       createQueryRunner: jest.fn(() => ({
@@ -60,7 +61,8 @@ describe('NotificationService', () => {
       preferenceRepo,
       webhookRepo,
       webhookDeliveryRepo,
-      dataSource,
+      userRepo,
+      dataSource
     ) as any;
   });
 
@@ -79,10 +81,28 @@ describe('NotificationService', () => {
       const saved = { id: 'notif-1', ...dto, status: 'unread', createdAt: new Date() };
       notificationRepo.save = jest.fn().mockResolvedValue(saved);
 
-      const result = await service.createNotification(dto);
+      const result = await service.createNotification(dto, 'tenant-id');
 
+      expect(userRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'user-id', tenantId: 'tenant-id' },
+        select: ['id'],
+      });
       expect(notificationRepo.save).toHaveBeenCalled();
       expect(result.id).toBe('notif-1');
+    });
+
+    it('should fail closed when the target user belongs to another tenant', async () => {
+      userRepo.findOne = jest.fn().mockResolvedValue(null);
+      const dto = {
+        userId: 'other-tenant-user',
+        type: 'ticket_assigned',
+        title: 'Ticket assigned',
+        message: 'You have been assigned a ticket',
+        channel: 'in_app',
+      } as any;
+
+      await expect(service.createNotification(dto, 'tenant-id')).rejects.toThrow(NotFoundException);
+      expect(notificationRepo.save).not.toHaveBeenCalled();
     });
 
     it('should mark as sent for in-app channel', async () => {
@@ -97,7 +117,7 @@ describe('NotificationService', () => {
       notificationRepo.save = jest.fn().mockResolvedValue(saved);
       notificationRepo.update = jest.fn().mockResolvedValue({});
 
-      await service.createNotification(dto);
+      await service.createNotification(dto, 'tenant-id');
 
       expect(notificationRepo.update).toHaveBeenCalledWith('notif-1', {
         status: NotificationStatus.SENT,
@@ -117,8 +137,14 @@ describe('NotificationService', () => {
       ];
       notificationRepo.findByUser = jest.fn().mockResolvedValue(notifications);
 
-      const result = await service.getNotifications('user-id', {} as any);
+      const result = await service.getNotifications('user-id', 'tenant-id', {} as any);
 
+      expect(notificationRepo.findByUser).toHaveBeenCalledWith('user-id', 'tenant-id', {
+        page: 1,
+        limit: 20,
+        unreadOnly: undefined,
+        type: undefined,
+      });
       expect(result).toHaveLength(2);
     });
   });
@@ -130,8 +156,9 @@ describe('NotificationService', () => {
     it('should return unread count', async () => {
       notificationRepo.getUnreadCount = jest.fn().mockResolvedValue(3);
 
-      const result = await service.getUnreadCount('user-id');
+      const result = await service.getUnreadCount('user-id', 'tenant-id');
 
+      expect(notificationRepo.getUnreadCount).toHaveBeenCalledWith('user-id', 'tenant-id');
       expect(result).toBe(3);
     });
   });
@@ -143,11 +170,14 @@ describe('NotificationService', () => {
     it('should mark notifications as read', async () => {
       notificationRepo.markAsRead = jest.fn().mockResolvedValue({ affected: 2 });
 
-      const result = await service.markAsRead('user-id', {
+      const result = await service.markAsRead('user-id', 'tenant-id', {
         notificationIds: ['n1', 'n2'],
       } as any);
 
-      expect(notificationRepo.markAsRead).toHaveBeenCalledWith('user-id', ['n1', 'n2']);
+      expect(notificationRepo.markAsRead).toHaveBeenCalledWith('user-id', 'tenant-id', [
+        'n1',
+        'n2',
+      ]);
       expect(result.affected).toBe(2);
     });
   });
@@ -158,14 +188,28 @@ describe('NotificationService', () => {
   describe('getPreferences', () => {
     it('should return preferences for a user', async () => {
       const preferences = [
-        { id: 'p1', userId: 'user-id', type: 'ticket_assigned', emailEnabled: true, createdAt: new Date(), updatedAt: new Date() },
-        { id: 'p2', userId: 'user-id', type: 'ticket_assigned', emailEnabled: false, createdAt: new Date(), updatedAt: new Date() },
+        {
+          id: 'p1',
+          userId: 'user-id',
+          type: 'ticket_assigned',
+          emailEnabled: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          id: 'p2',
+          userId: 'user-id',
+          type: 'ticket_assigned',
+          emailEnabled: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
       ];
       preferenceRepo.findByUser = jest.fn().mockResolvedValue(preferences);
 
-      const result = await service.getPreferences('user-id');
+      const result = await service.getPreferences('user-id', 'tenant-id');
 
-      expect(preferenceRepo.findByUser).toHaveBeenCalledWith('user-id');
+      expect(preferenceRepo.findByUser).toHaveBeenCalledWith('user-id', 'tenant-id');
       expect(result).toHaveLength(2);
     });
   });
@@ -187,10 +231,15 @@ describe('NotificationService', () => {
       preferenceRepo.findByUserAndType = jest.fn().mockResolvedValue(preference);
       preferenceRepo.save = jest.fn().mockResolvedValue(preference);
 
-      const result = await service.updatePreference('user-id', 'ticket_assigned', {
+      const result = await service.updatePreference('user-id', 'tenant-id', 'ticket_assigned', {
         emailEnabled: false,
       } as any);
 
+      expect(preferenceRepo.findByUserAndType).toHaveBeenCalledWith(
+        'user-id',
+        'ticket_assigned',
+        'tenant-id'
+      );
       expect(preferenceRepo.save).toHaveBeenCalled();
       expect(result.emailEnabled).toBe(false);
     });
@@ -227,8 +276,20 @@ describe('NotificationService', () => {
   describe('getWebhookEndpoints', () => {
     it('should return webhook endpoints for a tenant', async () => {
       const endpoints = [
-        { id: 'w1', name: 'Webhook 1', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date() },
-        { id: 'w2', name: 'Webhook 2', tenantId: 'tenant-id', createdAt: new Date(), updatedAt: new Date() },
+        {
+          id: 'w1',
+          name: 'Webhook 1',
+          tenantId: 'tenant-id',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        {
+          id: 'w2',
+          name: 'Webhook 2',
+          tenantId: 'tenant-id',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
       ];
       webhookRepo.findByTenant = jest.fn().mockResolvedValue(endpoints);
 
@@ -255,9 +316,9 @@ describe('NotificationService', () => {
     it('should throw NotFoundException when endpoint not found', async () => {
       webhookRepo.delete = jest.fn().mockResolvedValue({ affected: 0 });
 
-      await expect(
-        service.deleteWebhookEndpoint('missing-id', 'tenant-id'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteWebhookEndpoint('missing-id', 'tenant-id')).rejects.toThrow(
+        NotFoundException
+      );
     });
   });
 });

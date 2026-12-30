@@ -16,36 +16,98 @@ from app.models.triage_model import CONFIDENCE_THRESHOLD, TriageModel
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def training_data():
     """Small synthetic dataset for fast unit tests."""
     return [
-        {"title": "Cannot send email", "description": "Outlook not working",
-         "category": "Email/Exchange", "priority": "P2 - High", "assignee": "jen@corp.com", "tenant_id": "tenant-1"},
-        {"title": "Email not receiving", "description": "No new emails",
-         "category": "Email/Exchange", "priority": "P3 - Medium", "assignee": "jen@corp.com", "tenant_id": "tenant-1"},
-        {"title": "Laptop screen cracked", "description": "Screen broken after drop",
-         "category": "Hardware", "priority": "P3 - Medium", "assignee": "mike@corp.com", "tenant_id": "tenant-1"},
-        {"title": "Keyboard not typing", "description": "Keys stuck",
-         "category": "Hardware", "priority": "P4 - Low", "assignee": "mike@corp.com", "tenant_id": "tenant-1"},
-        {"title": "WiFi not connecting", "description": "No internet access",
-         "category": "Network", "priority": "P1 - Critical", "assignee": "steve@corp.com", "tenant_id": "tenant-1"},
-        {"title": "VPN timeout", "description": "Cannot connect to VPN",
-         "category": "Network", "priority": "P2 - High", "assignee": "steve@corp.com", "tenant_id": "tenant-1"},
-        {"title": "App crashes on startup", "description": "Software crashes",
-         "category": "Software", "priority": "P3 - Medium", "assignee": "sarah@corp.com", "tenant_id": "tenant-1"},
-        {"title": "License expired", "description": "Software license invalid",
-         "category": "Software", "priority": "P2 - High", "assignee": "sarah@corp.com", "tenant_id": "tenant-1"},
-        {"title": "Cannot log in", "description": "Invalid credentials",
-         "category": "Access", "priority": "P2 - High", "assignee": "alex@corp.com", "tenant_id": "tenant-1"},
-        {"title": "Password reset needed", "description": "Forgot password",
-         "category": "Access", "priority": "P3 - Medium", "assignee": "alex@corp.com", "tenant_id": "tenant-1"},
+        {
+            "title": "Cannot send email",
+            "description": "Outlook not working",
+            "category": "Email/Exchange",
+            "priority": "P2 - High",
+            "assignee": "jen@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "Email not receiving",
+            "description": "No new emails",
+            "category": "Email/Exchange",
+            "priority": "P3 - Medium",
+            "assignee": "jen@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "Laptop screen cracked",
+            "description": "Screen broken after drop",
+            "category": "Hardware",
+            "priority": "P3 - Medium",
+            "assignee": "mike@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "Keyboard not typing",
+            "description": "Keys stuck",
+            "category": "Hardware",
+            "priority": "P4 - Low",
+            "assignee": "mike@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "WiFi not connecting",
+            "description": "No internet access",
+            "category": "Network",
+            "priority": "P1 - Critical",
+            "assignee": "steve@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "VPN timeout",
+            "description": "Cannot connect to VPN",
+            "category": "Network",
+            "priority": "P2 - High",
+            "assignee": "steve@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "App crashes on startup",
+            "description": "Software crashes",
+            "category": "Software",
+            "priority": "P3 - Medium",
+            "assignee": "sarah@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "License expired",
+            "description": "Software license invalid",
+            "category": "Software",
+            "priority": "P2 - High",
+            "assignee": "sarah@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "Cannot log in",
+            "description": "Invalid credentials",
+            "category": "Access",
+            "priority": "P2 - High",
+            "assignee": "alex@corp.com",
+            "tenant_id": "tenant-1",
+        },
+        {
+            "title": "Password reset needed",
+            "description": "Forgot password",
+            "category": "Access",
+            "priority": "P3 - Medium",
+            "assignee": "alex@corp.com",
+            "tenant_id": "tenant-1",
+        },
     ]
 
 
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 def test_confidence_threshold_default():
     """Default confidence threshold should be 0.7."""
@@ -65,18 +127,20 @@ def test_train_and_predict(mock_embedding_cls, training_data):
     """Train on synthetic data and verify predictions return valid structure."""
     # Mock the embedding model to return deterministic vectors
     mock_embedding = MagicMock()
-    mock_embedding.encode.return_value = np.array([
-        [0.1, 0.2, 0.3, 0.4],
-        [0.1, 0.2, 0.3, 0.4],
-        [0.5, 0.6, 0.7, 0.8],
-        [0.5, 0.6, 0.7, 0.8],
-        [0.9, 1.0, 1.1, 1.2],
-        [0.9, 1.0, 1.1, 1.2],
-        [0.2, 0.3, 0.4, 0.5],
-        [0.2, 0.3, 0.4, 0.5],
-        [0.3, 0.4, 0.5, 0.6],
-        [0.3, 0.4, 0.5, 0.6],
-    ])
+    mock_embedding.encode.return_value = np.array(
+        [
+            [0.1, 0.2, 0.3, 0.4],
+            [0.1, 0.2, 0.3, 0.4],
+            [0.5, 0.6, 0.7, 0.8],
+            [0.5, 0.6, 0.7, 0.8],
+            [0.9, 1.0, 1.1, 1.2],
+            [0.9, 1.0, 1.1, 1.2],
+            [0.2, 0.3, 0.4, 0.5],
+            [0.2, 0.3, 0.4, 0.5],
+            [0.3, 0.4, 0.5, 0.6],
+            [0.3, 0.4, 0.5, 0.6],
+        ]
+    )
     mock_embedding_cls.return_value = mock_embedding
 
     model = TriageModel(tenant_id="tenant-1")
@@ -119,18 +183,20 @@ def test_predict_untrained_raises():
 def test_model_save_and_load(mock_embedding_cls, training_data):
     """Model should save to disk and load correctly."""
     mock_embedding = MagicMock()
-    mock_embedding.encode.return_value = np.array([
-        [0.1, 0.2, 0.3, 0.4],
-        [0.1, 0.2, 0.3, 0.4],
-        [0.5, 0.6, 0.7, 0.8],
-        [0.5, 0.6, 0.7, 0.8],
-        [0.9, 1.0, 1.1, 1.2],
-        [0.9, 1.0, 1.1, 1.2],
-        [0.2, 0.3, 0.4, 0.5],
-        [0.2, 0.3, 0.4, 0.5],
-        [0.3, 0.4, 0.5, 0.6],
-        [0.3, 0.4, 0.5, 0.6],
-    ])
+    mock_embedding.encode.return_value = np.array(
+        [
+            [0.1, 0.2, 0.3, 0.4],
+            [0.1, 0.2, 0.3, 0.4],
+            [0.5, 0.6, 0.7, 0.8],
+            [0.5, 0.6, 0.7, 0.8],
+            [0.9, 1.0, 1.1, 1.2],
+            [0.9, 1.0, 1.1, 1.2],
+            [0.2, 0.3, 0.4, 0.5],
+            [0.2, 0.3, 0.4, 0.5],
+            [0.3, 0.4, 0.5, 0.6],
+            [0.3, 0.4, 0.5, 0.6],
+        ]
+    )
     mock_embedding_cls.return_value = mock_embedding
 
     model = TriageModel(tenant_id="tenant-1")

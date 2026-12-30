@@ -517,20 +517,20 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
     // Seed default categories
     await queryRunner.query(`
       INSERT INTO ticket_categories (id, tenant_id, name, slug, description, sort_order) VALUES
-      ('cat-email', '00000000-0000-0000-0000-000000000001', 'Email/Exchange', 'email-exchange', 'Email and Exchange server issues', 1),
-      ('cat-hardware', '00000000-0000-0000-0000-000000000001', 'Hardware', 'hardware', 'Laptop, printer, and device issues', 2),
-      ('cat-network', '00000000-0000-0000-0000-000000000001', 'Network', 'network', 'WiFi, VPN, and connectivity issues', 3),
-      ('cat-software', '00000000-0000-0000-0000-000000000001', 'Software', 'software', 'Application and software issues', 4),
-      ('cat-access', '00000000-0000-0000-0000-000000000001', 'Access', 'access', 'Password, permissions, and account access', 5);
+      ('00000000-0000-0000-0000-000000000101', '00000000-0000-0000-0000-000000000001', 'Email/Exchange', 'email-exchange', 'Email and Exchange server issues', 1),
+      ('00000000-0000-0000-0000-000000000102', '00000000-0000-0000-0000-000000000001', 'Hardware', 'hardware', 'Laptop, printer, and device issues', 2),
+      ('00000000-0000-0000-0000-000000000103', '00000000-0000-0000-0000-000000000001', 'Network', 'network', 'WiFi, VPN, and connectivity issues', 3),
+      ('00000000-0000-0000-0000-000000000104', '00000000-0000-0000-0000-000000000001', 'Software', 'software', 'Application and software issues', 4),
+      ('00000000-0000-0000-0000-000000000105', '00000000-0000-0000-0000-000000000001', 'Access', 'access', 'Password, permissions, and account access', 5);
     `);
 
     // Seed default priorities
     await queryRunner.query(`
       INSERT INTO ticket_priorities (id, tenant_id, name, level, sla_response_minutes, sla_resolution_minutes, color) VALUES
-      ('pri-p1', '00000000-0000-0000-0000-000000000001', 'P1 - Critical', 1, 15, 240, '#dc2626'),
-      ('pri-p2', '00000000-0000-0000-0000-000000000001', 'P2 - High', 2, 60, 480, '#ea580c'),
-      ('pri-p3', '00000000-0000-0000-0000-000000000001', 'P3 - Medium', 3, 240, 1440, '#ca8a04'),
-      ('pri-p4', '00000000-0000-0000-0000-000000000001', 'P4 - Low', 4, 480, 2880, '#0891b2');
+      ('00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000001', 'P1 - Critical', 1, 15, 240, '#dc2626'),
+      ('00000000-0000-0000-0000-000000000202', '00000000-0000-0000-0000-000000000001', 'P2 - High', 2, 60, 480, '#ea580c'),
+      ('00000000-0000-0000-0000-000000000203', '00000000-0000-0000-0000-000000000001', 'P3 - Medium', 3, 240, 1440, '#ca8a04'),
+      ('00000000-0000-0000-0000-000000000204', '00000000-0000-0000-0000-000000000001', 'P4 - Low', 4, 480, 2880, '#0891b2');
     `);
 
     // Grant problem permissions to roles
@@ -539,7 +539,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'problems'
-        AND r.name IN ('admin', 'manager', 'technician');
+        AND r.name IN ('admin', 'manager', 'technician') ON CONFLICT DO NOTHING;
     `);
 
     // Manager and viewer can read problems
@@ -548,7 +548,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'problems' AND p.action = 'read'
-        AND r.name IN ('viewer');
+        AND r.name IN ('viewer') ON CONFLICT DO NOTHING;
     `);
 
     // Grant SLA permissions
@@ -557,7 +557,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'sla' AND p.action = 'configure'
-        AND r.name IN ('admin', 'manager');
+        AND r.name IN ('admin', 'manager') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -565,7 +565,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'sla' AND p.action IN ('read')
-        AND r.name IN ('technician', 'viewer');
+        AND r.name IN ('technician', 'viewer') ON CONFLICT DO NOTHING;
     `);
 
     // Grant change management permissions
@@ -574,7 +574,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'changes'
-        AND r.name IN ('admin', 'manager', 'technician');
+        AND r.name IN ('admin', 'manager', 'technician') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -582,7 +582,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'changes' AND p.action = 'read'
-        AND r.name IN ('viewer');
+        AND r.name IN ('viewer') ON CONFLICT DO NOTHING;
     `);
 
     // Grant catalog permissions
@@ -591,7 +591,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'catalog'
-        AND r.name IN ('admin', 'manager');
+        AND r.name IN ('admin', 'manager') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -599,7 +599,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'catalog' AND p.action = 'read'
-        AND r.name IN ('technician', 'requester', 'viewer');
+        AND r.name IN ('technician', 'requester', 'viewer') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -607,7 +607,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'service_requests'
-        AND r.name IN ('admin', 'manager', 'technician', 'requester');
+        AND r.name IN ('admin', 'manager', 'technician', 'requester') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -615,7 +615,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'service_requests' AND p.action IN ('read', 'approve', 'fulfill')
-        AND r.name IN ('admin', 'manager', 'technician');
+        AND r.name IN ('admin', 'manager', 'technician') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -623,7 +623,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'service_requests' AND p.action = 'read'
-        AND r.name IN ('viewer');
+        AND r.name IN ('viewer') ON CONFLICT DO NOTHING;
     `);
 
     // Grant analytics permissions
@@ -632,7 +632,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'analytics'
-        AND r.name IN ('admin', 'manager', 'viewer');
+        AND r.name IN ('admin', 'manager', 'viewer') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -640,7 +640,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'analytics' AND p.action = 'manage'
-        AND r.name IN ('admin', 'manager');
+        AND r.name IN ('admin', 'manager') ON CONFLICT DO NOTHING;
     `);
 
     // Grant notification permissions
@@ -649,7 +649,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'notifications'
-        AND r.name IN ('admin', 'manager', 'technician', 'requester', 'viewer');
+        AND r.name IN ('admin', 'manager', 'technician', 'requester', 'viewer') ON CONFLICT DO NOTHING;
     `);
 
     await queryRunner.query(`
@@ -657,7 +657,7 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
       SELECT r.id, p.id
       FROM roles r, permissions p
       WHERE p.resource = 'notifications' AND p.action IN ('send', 'manage')
-        AND r.name IN ('admin', 'manager');
+        AND r.name IN ('admin', 'manager') ON CONFLICT DO NOTHING;
     `);
   }
 
@@ -674,7 +674,6 @@ export class ITSMDomainSchema1735297000000 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE IF EXISTS tickets;`);
     await queryRunner.query(`DROP TABLE IF EXISTS ticket_priorities;`);
     await queryRunner.query(`DROP TABLE IF EXISTS ticket_categories;`);
-    await queryRunner.query(`DROP TABLE IF EXISTS kb_articles;`);
     await queryRunner.query(`DROP TABLE IF EXISTS kb_feedback;`);
     await queryRunner.query(`DROP TABLE IF EXISTS kb_articles;`);
     await queryRunner.query(`DROP TABLE IF EXISTS kb_categories;`);

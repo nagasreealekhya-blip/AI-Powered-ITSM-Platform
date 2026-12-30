@@ -30,6 +30,7 @@ import { AiClientService, AITriageResult } from '../ai-client/ai-client.service'
 import { User } from '../auth/entities/user.entity';
 import { EventService } from '../events/event.service';
 import { AttachmentsService } from '../attachments/attachments.service';
+import { hasPermission, hasRole } from '../../common/utils/user-context';
 
 interface TicketFieldChange {
   field: string;
@@ -134,7 +135,7 @@ export class IncidentsService {
       this.aiClient
         .triage(savedTicket.id, dto.title, dto.description, requester.tenantId)
         .then((result: AITriageResult) => {
-          this.applyAiSuggestions(savedTicket.id, result).catch((err) =>
+          this.applyAiSuggestions(savedTicket.id, requester.tenantId, result).catch((err) =>
             this.logger.error(`AI triage apply failed: ${err.message}`)
           );
         })
@@ -172,12 +173,8 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   async list(dto: ListIncidentsDto, user: User): Promise<PaginatedIncidentResponseDto> {
     // RBAC: requester only sees their own tickets unless they have global read
-    const isRequester = user.roles?.some((r) => r.name === 'requester');
-    const hasGlobalRead = user.roles?.some((r) =>
-      r.permissions?.some(
-        (p) => p.permission?.action === 'read' && p.permission?.resource === 'tickets'
-      )
-    );
+    const isRequester = hasRole(user as any, 'requester');
+    const hasGlobalRead = hasPermission(user as any, 'tickets', 'read');
 
     let assigneeFilter: string | undefined;
     if (isRequester && !hasGlobalRead) {
@@ -210,7 +207,7 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   async findOne(id: string, user: User): Promise<IncidentResponseDto> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
       relations: [
         'priority',
         'category',
@@ -222,17 +219,13 @@ export class IncidentsService {
       ],
     });
 
-    if (!ticket) {
+    if (!ticket || ticket.tenantId !== user.tenantId) {
       throw new NotFoundException('Ticket not found');
     }
 
     // RBAC: requester can only view their own tickets unless global read
-    const isRequester = user.roles?.some((r) => r.name === 'requester');
-    const hasGlobalRead = user.roles?.some((r) =>
-      r.permissions?.some(
-        (p) => p.permission?.action === 'read' && p.permission?.resource === 'tickets'
-      )
-    );
+    const isRequester = hasRole(user as any, 'requester');
+    const hasGlobalRead = hasPermission(user as any, 'tickets', 'read');
     if (isRequester && !hasGlobalRead && ticket.requesterId !== user.id) {
       throw new ForbiddenException('You can only view your own tickets');
     }
@@ -245,25 +238,21 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   async update(id: string, dto: UpdateIncidentDto, user: User): Promise<IncidentResponseDto> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id },
+      where: { id, tenantId: user.tenantId },
     });
 
-    if (!ticket) {
+    if (!ticket || ticket.tenantId !== user.tenantId) {
       throw new NotFoundException('Ticket not found');
     }
 
     // RBAC: technicians can only update assigned tickets; requesters cannot update
-    const isRequester = user.roles?.some((r) => r.name === 'requester');
+    const isRequester = hasRole(user as any, 'requester');
     if (isRequester) {
       throw new ForbiddenException('Requesters cannot update tickets');
     }
 
     const isAssignee = ticket.assigneeId === user.id;
-    const canUpdateAll = user.roles?.some((r) =>
-      r.permissions?.some(
-        (p) => p.permission?.action === 'update' && p.permission?.resource === 'tickets'
-      )
-    );
+    const canUpdateAll = hasPermission(user as any, 'tickets', 'update');
     if (!canUpdateAll && !isAssignee) {
       throw new ForbiddenException('You can only update tickets assigned to you');
     }
@@ -307,6 +296,32 @@ export class IncidentsService {
       });
     }
 
+    // Cross-entity FK validation: referenced records must belong to the same tenant.
+    if (dto.assigneeId) {
+      const assignee = await this.userRepo.findOne({
+        where: { id: dto.assigneeId, tenantId: ticket.tenantId },
+      });
+      if (!assignee) {
+        throw new BadRequestException('Assignee not found for this tenant');
+      }
+    }
+    if (dto.categoryId) {
+      const category = await this.categoryRepo.findOne({
+        where: { id: dto.categoryId, tenantId: ticket.tenantId },
+      });
+      if (!category) {
+        throw new BadRequestException('Category not found for this tenant');
+      }
+    }
+    if (dto.priorityId) {
+      const priority = await this.priorityRepo.findOne({
+        where: { id: dto.priorityId, tenantId: ticket.tenantId },
+      });
+      if (!priority) {
+        throw new BadRequestException('Priority not found for this tenant');
+      }
+    }
+
     // Apply updates
     const updateData: Record<string, unknown> = {};
     if (dto.status) {
@@ -341,7 +356,7 @@ export class IncidentsService {
     await queryRunner.startTransaction();
 
     try {
-      await queryRunner.manager.update(Ticket, id, updateData);
+      await queryRunner.manager.update(Ticket, { id, tenantId: ticket.tenantId }, updateData);
 
       // Audit each change
       for (const change of changes) {
@@ -359,11 +374,15 @@ export class IncidentsService {
       await queryRunner.commitTransaction();
 
       const updated = await this.ticketRepo.findOne({
-        where: { id },
+        where: { id, tenantId: ticket.tenantId },
         relations: ['priority', 'category', 'assignee', 'requester'],
       });
 
-      return this.mapToResponse(updated!);
+      if (!updated) {
+        throw new NotFoundException('Ticket not found');
+      }
+
+      return this.mapToResponse(updated);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;
@@ -375,14 +394,14 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   async addComment(ticketId: string, dto: AddCommentDto, author: User): Promise<TicketComment> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id: ticketId },
+      where: { id: ticketId, tenantId: author.tenantId },
     });
-    if (!ticket) {
+    if (!ticket || ticket.tenantId !== author.tenantId) {
       throw new NotFoundException('Ticket not found');
     }
 
     // Requesters cannot add internal notes
-    if (dto.isInternal && author.roles?.some((r) => r.name === 'requester')) {
+    if (dto.isInternal && hasRole(author as any, 'requester')) {
       throw new ForbiddenException('Requesters cannot add internal notes');
     }
 
@@ -397,10 +416,13 @@ export class IncidentsService {
 
     // SLA: customer reply pauses SLA clock
     if (!dto.isInternal && ticket.status === TicketStatus.PENDING_USER) {
-      await this.ticketRepo.update(ticketId, {
-        status: TicketStatus.IN_PROGRESS,
-        slaPausedAt: undefined,
-      });
+      await this.ticketRepo.update(
+        { id: ticketId, tenantId: author.tenantId },
+        {
+          status: TicketStatus.IN_PROGRESS,
+          slaPausedAt: undefined,
+        }
+      );
     }
 
     return saved;
@@ -415,9 +437,9 @@ export class IncidentsService {
     uploader: User
   ): Promise<TicketAttachment> {
     const ticket = await this.ticketRepo.findOne({
-      where: { id: ticketId },
+      where: { id: ticketId, tenantId: uploader.tenantId },
     });
-    if (!ticket) {
+    if (!ticket || ticket.tenantId !== uploader.tenantId) {
       throw new NotFoundException('Ticket not found');
     }
 
@@ -460,7 +482,11 @@ export class IncidentsService {
   // ------------------------------------------------------------------
   // Apply AI Suggestions (called after AI triage completes)
   // ------------------------------------------------------------------
-  private async applyAiSuggestions(ticketId: string, result: AITriageResult): Promise<void> {
+  private async applyAiSuggestions(
+    ticketId: string,
+    tenantId: string,
+    result: AITriageResult
+  ): Promise<void> {
     const updates: Record<string, unknown> = {
       aiConfidence: result.suggestions.confidence,
       aiRequiresConfirmation: result.requiresConfirmation,
@@ -473,7 +499,7 @@ export class IncidentsService {
       if (result.suggestions.assigneeId) updates.assigneeId = result.suggestions.assigneeId;
     }
 
-    await this.ticketRepo.update(ticketId, updates);
+    await this.ticketRepo.update({ id: ticketId, tenantId }, updates);
   }
 
   // ------------------------------------------------------------------

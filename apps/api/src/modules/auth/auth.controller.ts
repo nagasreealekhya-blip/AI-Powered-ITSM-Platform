@@ -10,12 +10,14 @@ import {
   HttpStatus,
   UseGuards,
   Request,
+  Req,
   Get,
   Patch,
   Param,
   Res,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request as ExpressRequest, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -33,6 +35,17 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Permissions } from '../../common/decorators/permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from './entities';
+import {
+  ACCESS_COOKIE,
+  ACCESS_MAX_AGE_MS,
+  CSRF_COOKIE,
+  REFRESH_COOKIE,
+  REFRESH_MAX_AGE_MS,
+  authCookieOptions,
+  csrfCookieOptions,
+  generateCsrfToken,
+  readCookie,
+} from '../../common/utils/cookies';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -68,22 +81,11 @@ export class AuthController {
       return result;
     }
 
-    // Set HttpOnly Secure SameSite cookies
-    response.cookie('access_token', result.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 15 * 60 * 1000, // 15 minutes
-      path: '/',
-    });
-
-    response.cookie('refresh_token', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/',
-    });
+    // Set HttpOnly Secure SameSite cookies + readable CSRF double-submit token
+    response.cookie(ACCESS_COOKIE, result.accessToken, authCookieOptions(ACCESS_MAX_AGE_MS));
+    response.cookie(REFRESH_COOKIE, result.refreshToken, authCookieOptions(REFRESH_MAX_AGE_MS));
+    const csrfToken = generateCsrfToken();
+    response.cookie(CSRF_COOKIE, csrfToken, csrfCookieOptions());
 
     // Return user info without tokens
     return {
@@ -92,6 +94,7 @@ export class AuthController {
       permissions: result.permissions || [],
       tenant: result.tenant,
       requiresMfa: false,
+      csrfToken,
     };
   }
 
@@ -136,22 +139,11 @@ export class AuthController {
   async verifyMfa(@Body() dto: VerifyMfaDto, @Res({ passthrough: true }) response: Response) {
     const result = await this.authService.verifyMfa(dto.mfaChallengeId, dto.totpCode);
 
-    // Set HttpOnly Secure SameSite cookies
-    response.cookie('access_token', result.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 15 * 60 * 1000,
-      path: '/',
-    });
-
-    response.cookie('refresh_token', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/',
-    });
+    // Set HttpOnly Secure SameSite cookies + readable CSRF double-submit token
+    response.cookie(ACCESS_COOKIE, result.accessToken, authCookieOptions(ACCESS_MAX_AGE_MS));
+    response.cookie(REFRESH_COOKIE, result.refreshToken, authCookieOptions(REFRESH_MAX_AGE_MS));
+    const csrfToken = generateCsrfToken();
+    response.cookie(CSRF_COOKIE, csrfToken, csrfCookieOptions());
 
     return {
       user: result.user,
@@ -159,6 +151,7 @@ export class AuthController {
       permissions: result.permissions || [],
       tenant: result.tenant,
       requiresMfa: false,
+      csrfToken,
     };
   }
 
@@ -169,24 +162,21 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh token cookie' })
   @ApiResponse({ status: 200, description: 'New access token set as HttpOnly cookie' })
-  async refresh(@Body() dto: RefreshDto, @Res({ passthrough: true }) response: Response) {
-    const result = await this.authService.refresh(dto.refreshToken);
+  async refresh(
+    @Body() dto: RefreshDto,
+    @Req() request: ExpressRequest,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    const refreshToken = readCookie(request, REFRESH_COOKIE) ?? dto?.refreshToken;
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is required');
+    }
+    const result = await this.authService.refresh(refreshToken);
 
-    response.cookie('access_token', result.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 15 * 60 * 1000,
-      path: '/',
-    });
-
-    response.cookie('refresh_token', result.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: '/',
-    });
+    response.cookie(ACCESS_COOKIE, result.accessToken, authCookieOptions(ACCESS_MAX_AGE_MS));
+    response.cookie(REFRESH_COOKIE, result.refreshToken, authCookieOptions(REFRESH_MAX_AGE_MS));
+    const csrfToken = generateCsrfToken();
+    response.cookie(CSRF_COOKIE, csrfToken, csrfCookieOptions());
 
     return {
       user: result.user,
@@ -194,6 +184,7 @@ export class AuthController {
       permissions: result.permissions || [],
       tenant: result.tenant,
       requiresMfa: false,
+      csrfToken,
     };
   }
 
@@ -202,16 +193,28 @@ export class AuthController {
   // ------------------------------------------------------------------
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Logout — clear HttpOnly cookies and revoke tokens' })
+  @ApiOperation({
+    summary: 'Logout - clear HttpOnly cookies and revoke the session refresh token',
+  })
   @ApiResponse({ status: 200, description: 'Logged out, cookies cleared' })
-  logout(@Res({ passthrough: true }) response: Response, @CurrentUser() user: any) {
-    this.authService.logout(user.id);
+  async logout(
+    @Req() request: ExpressRequest,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body?: { refreshToken?: string }
+  ) {
+    const refreshToken = readCookie(request, REFRESH_COOKIE) ?? body?.refreshToken;
+    await this.authService.logoutSession(refreshToken);
 
-    // Clear HttpOnly cookies
-    response.clearCookie('access_token', { path: '/', httpOnly: true, sameSite: 'strict' });
-    response.clearCookie('refresh_token', { path: '/', httpOnly: true, sameSite: 'strict' });
+    // Clear HttpOnly cookies (works even if the access token is already expired)
+    const clearOptions = {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'strict' as const,
+      secure: process.env.NODE_ENV === 'production',
+    };
+    response.clearCookie(ACCESS_COOKIE, clearOptions);
+    response.clearCookie(REFRESH_COOKIE, clearOptions);
+    response.clearCookie(CSRF_COOKIE, { ...clearOptions, httpOnly: false });
 
     return { success: true };
   }

@@ -53,9 +53,6 @@ out/
 .DS_Thumbs
 Thumbs.db
 
-# --- Docker ---
-/.dockerignore
-
 # --- Logs ---
 logs/
 *.log

@@ -1,9 +1,9 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TerminusModule } from '@nestjs/terminus';
-import { ThrottlerModule } from '@nestjs/throttler';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './modules/auth/auth.module';
 import { IncidentsModule } from './modules/incidents/incidents.module';
 import { AiClientModule } from './modules/ai-client/ai-client.module';
@@ -20,14 +20,17 @@ import { configuration } from './config/configuration';
 import { validationSchema } from './config/validation';
 import { HealthController } from './common/controllers/health.controller';
 import { MetricsController } from './common/controllers/metrics.controller';
+import { CsrfMiddleware } from './common/middleware/csrf.middleware';
 
 @Module({
   imports: [
-    // Configuration — env validation with zod-like schema
+    // Configuration — one validated env contract for all entry points
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env'],
       load: [configuration],
       validationSchema,
+      validationOptions: { allowUnknown: true, abortEarly: false },
       expandVariables: true,
     }),
 
@@ -50,7 +53,7 @@ import { MetricsController } from './common/controllers/metrics.controller';
       }),
     }),
 
-    // Rate limiting — per-IP + per-user (configured in guards)
+    // Rate limiting — per-IP + per-user (enforced globally via APP_GUARD)
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60, limit: 100 }],
     }),
@@ -79,6 +82,16 @@ import { MetricsController } from './common/controllers/metrics.controller';
       provide: APP_INTERCEPTOR,
       useClass: AuditInterceptor,
     },
+    // Global rate-limiting guard — enforces ThrottlerModule limits on every route.
+    // Auth controllers can override with stricter limits via @Throttle() decorator.
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(CsrfMiddleware).forRoutes('*');
+  }
+}

@@ -36,6 +36,7 @@ interface JwtPayload {
   roles: string[];
   permissions: string[];
   tenantId: string;
+  type: 'access';
 }
 
 interface MfaChallenge {
@@ -245,11 +246,23 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    // Verify session exists and is valid
-    const session = await this.sessionRepo.findOne({
+    if (payload?.type !== 'refresh') {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    // The supplied refresh token must match a stored, active session hash.
+    const sessions = await this.sessionRepo.find({
       where: { userId: payload.sub },
     });
-    if (!session || !session.isValid) {
+    let matchedSession: Session | undefined;
+    for (const session of sessions) {
+      if (!session.isValid) continue;
+      if (await this.comparePassword(refreshToken, session.refreshTokenHash)) {
+        matchedSession = session;
+        break;
+      }
+    }
+    if (!matchedSession) {
       throw new UnauthorizedException('Session not found or revoked');
     }
 
@@ -260,8 +273,8 @@ export class AuthService {
       throw new UnauthorizedException('User not found or deactivated');
     }
 
-    // Rotate refresh token
-    await this.sessionRepo.delete({ userId: user.id });
+    // Rotate this session only (other devices stay logged in).
+    await this.sessionRepo.delete({ id: matchedSession.id });
     return this.issueTokensAndSession(user);
   }
 
@@ -271,6 +284,34 @@ export class AuthService {
   async logout(userId: string): Promise<{ success: boolean }> {
     await this.sessionRepo.delete({ userId });
     this.logger.log(`User logged out: ${userId}`);
+    return { success: true };
+  }
+
+  /**
+   * Revokes only the session that issued the supplied refresh token.
+   * Invalid/expired tokens are ignored (cookies are still cleared by the controller).
+   */
+  async logoutSession(refreshToken?: string): Promise<{ success: boolean }> {
+    if (!refreshToken) return { success: true };
+    try {
+      const payload = this.jwtService.verify(refreshToken, {
+        secret: this.config.get('jwt.refreshSecret'),
+      });
+      if (payload?.type !== 'refresh' || !payload?.sub) return { success: true };
+
+      const sessions = await this.sessionRepo.find({
+        where: { userId: payload.sub },
+      });
+      for (const session of sessions) {
+        if (await this.comparePassword(refreshToken, session.refreshTokenHash)) {
+          await this.sessionRepo.delete({ id: session.id });
+          this.logger.log(`Session ${session.id} logged out for user: ${payload.sub}`);
+          break;
+        }
+      }
+    } catch {
+      // Ignore invalid/expired token on logout.
+    }
     return { success: true };
   }
 
@@ -605,6 +646,7 @@ export class AuthService {
       roles: profile.roles,
       permissions: profile.permissions,
       tenantId: user.tenantId,
+      type: 'access',
     };
 
     const accessToken = this.jwtService.sign(payload, {
@@ -614,7 +656,7 @@ export class AuthService {
     });
 
     const refreshToken = this.jwtService.sign(
-      { sub: user.id, email: user.email },
+      { sub: user.id, email: user.email, type: 'refresh' },
       {
         secret: this.config.get('jwt.refreshSecret'),
         expiresIn: this.config.get('jwt.refreshTtl'),
