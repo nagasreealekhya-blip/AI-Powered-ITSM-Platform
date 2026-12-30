@@ -1,6 +1,7 @@
 # Independent Quality Audit Report — ResolveIQ Enterprise
 
 **IMPORTANT:** This report reflects the **verified, executed-evidence state** of the repository as of 2026-12-30. It supersedes any prior audit documents that claimed higher scores without executed evidence.
+Canonical scorecard: `docs/09-production-engineering/11-quality-scorecard.md`.
 
 ---
 

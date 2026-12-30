@@ -1,5 +1,7 @@
 # Independent Quality Scorecard — Honest Self-Audit
 
+> **SUPERSEDED** by the canonical verified scorecard: `docs/09-production-engineering/11-quality-scorecard.md` (overall 2.5 / 10). This document records the earlier self-audit (7.5 / 10) and is kept for history only.
+
 **Project:** AI-Powered IT Service Management & Incident Resolution Platform  
 **Auditor:** Development team (self-audit)  
 **Date:** 28 Dec 2026  
