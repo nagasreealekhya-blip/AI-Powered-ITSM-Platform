@@ -54,7 +54,7 @@ out/
 Thumbs.db
 
 # --- Docker ---
-.dockerignore
+/.dockerignore
 
 # --- Logs ---
 logs/
@@ -62,8 +62,8 @@ logs/
 npm-debug.log*
 
 # --- Runtime / local data ---
-uploads/
-attachments/
+/uploads/
+/attachments/
 *.sqlite
 
 # --- OS ---
