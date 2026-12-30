@@ -9,7 +9,7 @@ module.exports = {
     'prettier',
   ],
   parser: '@typescript-eslint/parser',
-  plugins: ['@typescript-eslint', 'react-hooks', 'jsx-a11y', 'prettier'],
+  plugins: ['@typescript-eslint', 'react-hooks', 'jsx-a11y', 'prettier', 'react-refresh'],
   rules: {
     '@typescript-eslint/no-explicit-any': 'warn',
     '@typescript-eslint/no-unused-vars': 'error',

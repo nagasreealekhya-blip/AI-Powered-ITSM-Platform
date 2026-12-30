@@ -123,7 +123,7 @@ export class ProblemService {
   // ------------------------------------------------------------------
   // Get Problem by ID
   // ------------------------------------------------------------------
-  async findOne(id: string, _user: User): Promise<ProblemResponseDto> {
+  async findOne(id: string): Promise<ProblemResponseDto> {
     const problem = await this.problemRepo.findOne({
       where: { id },
       relations: ['createdBy', 'knownError', 'incidentLinks', 'incidentLinks.incident'],
@@ -229,7 +229,6 @@ export class ProblemService {
   async unlinkIncident(
     problemId: string,
     incidentId: string,
-    _user: User,
   ): Promise<{ success: boolean }> {
     const result = await this.linkRepo.delete({
       problemId,
