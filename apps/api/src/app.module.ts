@@ -21,6 +21,7 @@ import { validationSchema } from './config/validation';
 import { HealthController } from './common/controllers/health.controller';
 import { MetricsController } from './common/controllers/metrics.controller';
 import { CsrfMiddleware } from './common/middleware/csrf.middleware';
+import { MfaRequiredGuard } from './common/guards/mfa-required.guard';
 
 @Module({
   imports: [
@@ -87,6 +88,12 @@ import { CsrfMiddleware } from './common/middleware/csrf.middleware';
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    // MFA enforcement for privileged roles (admin, manager).
+    // Exempts auth and health endpoints internally.
+    {
+      provide: APP_GUARD,
+      useClass: MfaRequiredGuard,
     },
   ],
 })
