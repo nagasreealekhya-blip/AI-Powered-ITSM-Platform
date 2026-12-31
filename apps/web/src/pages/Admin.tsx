@@ -79,7 +79,7 @@ function UserAdmin() {
         <Button size="sm" onClick={() => { setEditing(null); setOpen(true); }}><Plus className="h-4 w-4" /> Add user</Button>
       </div>
       {isLoading ? <PageLoader /> : (
-        <div className="table-wrap">
+        <div className="table-wrap" role="region" aria-label="Users" tabIndex={0}>
           <table className="data-table">
             <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Team</th><th className="text-right">Actions</th></tr></thead>
             <tbody>
@@ -96,8 +96,8 @@ function UserAdmin() {
                   <td className="text-[13px]">{teams?.find((t) => t.id === u.teamId)?.name ?? '—'}</td>
                   <td>
                     <div className="flex justify-end gap-1">
-                      <button className="rounded-lg p-2 text-muted-foreground hover:bg-primary/10 hover:text-primary" onClick={() => { setEditing(u); setOpen(true); }}><Pencil className="h-4 w-4" /></button>
-                      <button className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setDeleting(u)}><Trash2 className="h-4 w-4" /></button>
+                      <button aria-label={`Edit ${fullName(u)}`} className="rounded-lg p-2 text-muted-foreground hover:bg-primary/10 hover:text-primary" onClick={() => { setEditing(u); setOpen(true); }}><Pencil className="h-4 w-4" /></button>
+                      <button aria-label={`Delete ${fullName(u)}`} className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setDeleting(u)}><Trash2 className="h-4 w-4" /></button>
                     </div>
                   </td>
                 </tr>

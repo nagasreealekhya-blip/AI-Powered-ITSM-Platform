@@ -75,7 +75,7 @@ export default function Layout() {
           <p className="text-[17px] font-extrabold leading-none text-white">ResolveIQ</p>
           <p className="mt-1 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-sidebar-foreground/70">AI ITSM Platform</p>
         </div>
-        <button className="ml-auto rounded-lg p-1.5 text-sidebar-foreground lg:hidden" onClick={() => setMobileOpen(false)}>
+        <button aria-label="Close navigation menu" className="ml-auto rounded-lg p-1.5 text-sidebar-foreground lg:hidden" onClick={() => setMobileOpen(false)}>
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -135,7 +135,7 @@ export default function Layout() {
       <div className="lg:pl-[268px]">
         {/* Topbar */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2.5 border-b border-border bg-background/80 px-4 backdrop-blur-xl md:px-6">
-          <button className="rounded-xl p-2 text-muted-foreground hover:bg-muted lg:hidden" onClick={() => setMobileOpen(true)}>
+          <button aria-label="Open navigation menu" className="rounded-xl p-2 text-muted-foreground hover:bg-muted lg:hidden" onClick={() => setMobileOpen(true)}>
             <Menu className="h-5 w-5" />
           </button>
 
@@ -164,7 +164,7 @@ export default function Layout() {
 
             {/* Notifications */}
             <div className="relative" ref={notifRef}>
-              <button onClick={() => setNotifOpen((v) => !v)} className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground">
+              <button aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)} className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground">
                 <Bell className="h-[18px] w-[18px]" />
                 {unread > 0 && <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9.5px] font-extrabold text-white">{unread > 9 ? '9+' : unread}</span>}
               </button>
@@ -210,11 +210,11 @@ export default function Layout() {
 
             {/* User menu */}
             <div className="relative">
-              <button onClick={() => navigate('/profile')} className="ml-0.5 hidden items-center gap-2 rounded-xl p-1 pr-2 transition hover:bg-muted sm:flex">
+              <button aria-label="Open profile" onClick={() => navigate('/profile')} className="ml-0.5 hidden items-center gap-2 rounded-xl p-1 pr-2 transition hover:bg-muted sm:flex">
                 <Avatar user={user} size={32} />
                 <ChevronRight className="h-3.5 w-3.5 rotate-90 text-muted-foreground" />
               </button>
-              <button onClick={async () => { await logout(); navigate('/login'); }} className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive" title="Sign out">
+              <button aria-label="Sign out" onClick={async () => { await logout(); navigate('/login'); }} className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive" title="Sign out">
                 <LogOut className="h-[18px] w-[18px]" />
               </button>
             </div>

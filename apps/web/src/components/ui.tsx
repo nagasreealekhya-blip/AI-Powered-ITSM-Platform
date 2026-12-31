@@ -108,8 +108,15 @@ export function CardHeader({ title, subtitle, action, icon }: { title: ReactNode
     </div>
   );
 }
-export function CardContent({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('p-5', className)}>{children}</div>;
+export function CardContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+  const ref = useRef<HTMLDivElement>(null);
+  const hidden = props['aria-hidden'] === true || props['aria-hidden'] === 'true';
+  useEffect(() => {
+    // Charts are marked aria-hidden (their data is available in KPIs/tables);
+    // make the subtree inert so Recharts' focusable SVG sectors don't violate aria-hidden-focus.
+    if (ref.current && hidden) (ref.current as HTMLElement).inert = true;
+  }, [hidden]);
+  return <div ref={ref} className={cn('p-5', className)} {...props}>{children}</div>;
 }
 
 // ---------------------------------------------------------------------------
@@ -245,7 +252,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
                     <Dialog.Title className="text-lg font-extrabold leading-tight">{title}</Dialog.Title>
                     {subtitle && <p className="mt-0.5 text-[13px] text-muted-foreground">{subtitle}</p>}
                   </div>
-                  <button onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground">
+                  <button aria-label="Close dialog" onClick={onClose} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-muted hover:text-foreground">
                     <X className="h-5 w-5" />
                   </button>
                 </div>
@@ -300,9 +307,9 @@ export function Tabs({ tabs, active, onChange, className }: { tabs: { key: strin
 // ---------------------------------------------------------------------------
 // Switch
 // ---------------------------------------------------------------------------
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label?: string }) {
+export function Switch({ checked, onChange, label, ariaLabel }: { checked: boolean; onChange: (v: boolean) => void; label?: string; ariaLabel?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex items-center gap-2.5">
+    <button type="button" role="switch" aria-checked={checked} aria-label={ariaLabel ?? label} onClick={() => onChange(!checked)} className="flex items-center gap-2.5">
       <span className={cn('relative h-6 w-11 rounded-full transition-colors', checked ? 'bg-primary' : 'bg-input')}>
         <span className={cn('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', checked ? 'left-[22px]' : 'left-0.5')} />
       </span>

@@ -75,8 +75,8 @@ export default function Incidents() {
         </div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-xl border border-border bg-card p-1 shadow-soft">
-            <button onClick={() => setView('table')} className={cn('flex h-8 w-9 items-center justify-center rounded-lg transition', view === 'table' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-foreground')}><List className="h-4 w-4" /></button>
-            <button onClick={() => setView('board')} className={cn('flex h-8 w-9 items-center justify-center rounded-lg transition', view === 'board' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-foreground')}><LayoutGrid className="h-4 w-4" /></button>
+            <button aria-label="Table view" aria-pressed={view === 'table'} onClick={() => setView('table')} className={cn('flex h-8 w-9 items-center justify-center rounded-lg transition', view === 'table' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-foreground')}><List className="h-4 w-4" /></button>
+            <button aria-label="Kanban board view" aria-pressed={view === 'board'} onClick={() => setView('board')} className={cn('flex h-8 w-9 items-center justify-center rounded-lg transition', view === 'board' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-foreground')}><LayoutGrid className="h-4 w-4" /></button>
           </div>
           <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> New Incident</Button>
         </div>
@@ -90,19 +90,19 @@ export default function Incidents() {
             <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex">
-            <Select value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} className="h-10 lg:w-[150px]">
+            <Select aria-label="Filter by status" value={filters.status} onChange={(e) => updateFilter('status', e.target.value)} className="h-10 lg:w-[150px]">
               <option value="">All statuses</option>
               {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>)}
             </Select>
-            <Select value={filters.priority} onChange={(e) => updateFilter('priority', e.target.value)} className="h-10 lg:w-[130px]">
+            <Select aria-label="Filter by priority" value={filters.priority} onChange={(e) => updateFilter('priority', e.target.value)} className="h-10 lg:w-[130px]">
               <option value="">All priorities</option>
               {PRIORITY_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
             </Select>
-            <Select value={filters.category} onChange={(e) => updateFilter('category', e.target.value)} className="h-10 lg:w-[150px]">
+            <Select aria-label="Filter by category" value={filters.category} onChange={(e) => updateFilter('category', e.target.value)} className="h-10 lg:w-[150px]">
               <option value="">All categories</option>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
-            <Select value={filters.assigneeId} onChange={(e) => updateFilter('assigneeId', e.target.value)} className="h-10 lg:w-[170px]">
+            <Select aria-label="Filter by assignee" value={filters.assigneeId} onChange={(e) => updateFilter('assigneeId', e.target.value)} className="h-10 lg:w-[170px]">
               <option value="">All assignees</option>
               {agents.map((u) => <option key={u.id} value={u.id}>{fullName(u)}</option>)}
             </Select>
@@ -116,7 +116,7 @@ export default function Incidents() {
         <div className="card"><EmptyState icon={<List className="h-6 w-6" />} title="No incidents found" description="Try adjusting filters or register a new incident." action={<Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> New Incident</Button>} /></div>
       ) : view === 'table' ? (
         <div className="card overflow-hidden">
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Incidents" tabIndex={0}>
             <table className="data-table">
               <thead>
                 <tr><th>Ticket</th><th>Category</th><th>Status</th><th>Priority</th><th>Assignee</th><th>SLA</th><th>Updated</th><th /></tr>

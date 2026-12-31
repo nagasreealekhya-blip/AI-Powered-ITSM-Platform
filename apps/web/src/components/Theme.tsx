@@ -20,6 +20,7 @@ export function ThemeToggle({ dark, onToggle }: { dark: boolean; onToggle: () =>
   return (
     <button
       onClick={onToggle}
+      aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
       className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
     >

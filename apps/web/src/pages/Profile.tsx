@@ -79,6 +79,7 @@ export default function Profile() {
               <div key={key} className="flex items-center justify-between rounded-xl border border-border/70 px-4 py-3">
                 <span className="text-[13.5px] font-semibold">{label}</span>
                 <Switch
+                  ariaLabel={label}
                   checked={Boolean(prefsValue?.[key])}
                   onChange={(v) => {
                     const next = { ...(prefsValue ?? {}), [key]: v };

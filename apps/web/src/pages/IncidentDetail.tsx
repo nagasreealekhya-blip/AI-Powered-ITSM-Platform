@@ -120,7 +120,7 @@ export default function IncidentDetail() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => watchMutation.mutate(true)}><UserPlus className="h-4 w-4" /> Watch</Button>
-          {isStaff && <Button variant="outline" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /></Button>}
+          {isStaff && <Button aria-label="Delete incident" variant="outline" size="sm" className="text-destructive hover:bg-destructive/10" onClick={() => setConfirmDelete(true)}><Trash2 className="h-4 w-4" /></Button>}
         </div>
       </div>
 
@@ -212,7 +212,7 @@ export default function IncidentDetail() {
                         <p className="truncate text-[13.5px] font-bold">{a.originalName}</p>
                         <p className="text-[11.5px] text-muted-foreground">{(a.size / 1024).toFixed(0)} KB · {formatDateTime(a.createdAt)}</p>
                       </div>
-                      <Button size="xs" variant="outline" onClick={() => download(a)}><Download className="h-3.5 w-3.5" /></Button>
+                      <Button size="xs" variant="outline" aria-label={`Download ${a.originalName}`} onClick={() => download(a)}><Download className="h-3.5 w-3.5" /></Button>
                     </div>
                   ))}
                 </div>
@@ -245,7 +245,7 @@ export default function IncidentDetail() {
             </div>
             <div>
               <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Assignee</p>
-              <Select value={inc.assigneeId ?? ''} disabled={!isStaff} onChange={(e) => patchMutation.mutate({ assigneeId: e.target.value || null })}>
+              <Select aria-label="Assignee" value={inc.assigneeId ?? ''} disabled={!isStaff} onChange={(e) => patchMutation.mutate({ assigneeId: e.target.value || null })}>
                 <option value="">Unassigned</option>
                 {agents.map((u) => <option key={u.id} value={u.id}>{fullName(u)}</option>)}
               </Select>
@@ -253,13 +253,13 @@ export default function IncidentDetail() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Priority</p>
-                <Select value={inc.priority} disabled={!isStaff} onChange={(e) => patchMutation.mutate({ priority: e.target.value })}>
+                <Select aria-label="Priority" value={inc.priority} disabled={!isStaff} onChange={(e) => patchMutation.mutate({ priority: e.target.value })}>
                   {['P1', 'P2', 'P3', 'P4'].map((p) => <option key={p}>{p}</option>)}
                 </Select>
               </div>
               <div>
                 <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground">Category</p>
-                <Select value={inc.category ?? ''} disabled={!isStaff} onChange={(e) => patchMutation.mutate({ category: e.target.value })}>
+                <Select aria-label="Category" value={inc.category ?? ''} disabled={!isStaff} onChange={(e) => patchMutation.mutate({ category: e.target.value })}>
                   <option value="">None</option>
                   {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
                 </Select>

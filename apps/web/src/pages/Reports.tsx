@@ -73,7 +73,7 @@ export default function Reports() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Card>
           <CardHeader title="Incidents by category" />
-          <CardContent className="h-[300px]">
+          <CardContent aria-hidden="true" className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryDistribution} margin={{ left: -18 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
@@ -87,7 +87,7 @@ export default function Reports() {
         </Card>
         <Card>
           <CardHeader title="Priority distribution" />
-          <CardContent className="h-[300px]">
+          <CardContent aria-hidden="true" className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={priorityDistribution} dataKey="value" nameKey="name" outerRadius={100} label={(e: any) => e.name} labelLine={false} fontSize={12}>
@@ -103,7 +103,7 @@ export default function Reports() {
       {/* Agent performance */}
       <Card>
         <CardHeader title="Technician performance" subtitle="Assignments, resolution, SLA and response metrics" icon={<Users className="h-5 w-5" />} />
-        <div className="table-wrap">
+        <div className="table-wrap" role="region" aria-label="Technician performance" tabIndex={0}>
           <table className="data-table">
             <thead><tr><th>Technician</th><th>Assigned</th><th>Resolved</th><th>Breached</th><th>Avg resolution (h)</th><th>Avg first response (m)</th></tr></thead>
             <tbody>

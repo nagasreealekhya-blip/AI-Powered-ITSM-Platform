@@ -220,6 +220,7 @@ export default function ResourcePage({ resourceKey, embedded = false, config: co
             {filterFields.map((f) => (
               <Select
                 key={f.name}
+                aria-label={`Filter by ${f.label}`}
                 value={filters[f.name] ?? ''}
                 onChange={(e) => { setFilters((p) => ({ ...p, [f.name]: e.target.value })); setPage(1); }}
                 className="h-9 w-auto min-w-[130px] text-[13px]"
@@ -240,7 +241,7 @@ export default function ResourcePage({ resourceKey, embedded = false, config: co
           <EmptyState icon={<Database className="h-6 w-6" />} title={`No ${config.title.toLowerCase()} yet`} description={config.readOnly ? 'Events will appear here as the system runs.' : 'Create the first record to get started.'}
             action={!config.readOnly ? <Button size="sm" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Create</Button> : undefined} />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label={`${config.title} table`} tabIndex={0}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -255,10 +256,10 @@ export default function ResourcePage({ resourceKey, embedded = false, config: co
                     {!config.readOnly && (
                       <td>
                         <div className="flex items-center justify-end gap-1">
-                          <button onClick={() => setEditing(row)} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-primary/10 hover:text-primary" title="Edit">
+                          <button aria-label={`Edit ${config.singular}`} onClick={() => setEditing(row)} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-primary/10 hover:text-primary" title="Edit">
                             <Pencil className="h-4 w-4" />
                           </button>
-                          <button onClick={() => setDeleting(row)} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive" title="Delete">
+                          <button aria-label={`Delete ${config.singular}`} onClick={() => setDeleting(row)} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive" title="Delete">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>

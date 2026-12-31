@@ -91,7 +91,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Ticket trend (14 days)" subtitle="Created vs resolved incidents" icon={<TrendingUp className="h-5 w-5" />} />
-          <CardContent className="h-[300px]">
+          <CardContent aria-hidden="true" className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={trend} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                 <defs>
@@ -117,7 +117,7 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader title="Status distribution" icon={<ListChecks className="h-5 w-5" />} />
-          <CardContent className="h-[300px]">
+          <CardContent aria-hidden="true" className="h-[300px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie data={statusDistribution} dataKey="value" nameKey="name" innerRadius={58} outerRadius={92} paddingAngle={3} strokeWidth={0}>
@@ -142,7 +142,7 @@ export default function Dashboard() {
         {/* Categories */}
         <Card>
           <CardHeader title="Incidents by category" icon={<Flame className="h-5 w-5" />} />
-          <CardContent className="h-[280px]">
+          <CardContent aria-hidden="true" className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryDistribution} layout="vertical" margin={{ left: 8, right: 16 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
@@ -239,7 +239,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Recent incidents" subtitle="Latest activity across the desk" action={<Button variant="ghost" size="sm" onClick={() => navigate('/incidents')}>View all <ArrowRight className="h-4 w-4" /></Button>} />
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Recent incidents" tabIndex={0}>
             <table className="data-table">
               <thead><tr><th>Ticket</th><th>Status</th><th>Priority</th><th>Updated</th></tr></thead>
               <tbody>

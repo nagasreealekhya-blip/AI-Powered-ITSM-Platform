@@ -81,7 +81,7 @@ export default function Knowledge() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search articles…" className="pl-9" />
             </div>
-            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <Select aria-label="Filter articles by category" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">All categories</option>
               {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
@@ -187,7 +187,7 @@ function AiSearch({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="mt-4 w-full max-w-md space-y-3">
       <div className="flex gap-2">
         <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} placeholder="Ask the knowledge assistant…" />
-        <Button onClick={ask} loading={loading}><Send className="h-4 w-4" /></Button>
+        <Button aria-label="Ask knowledge assistant" onClick={ask} loading={loading}><Send className="h-4 w-4" /></Button>
       </div>
       {res && (
         <div className="rounded-xl border border-violet-500/25 bg-violet-500/[.05] p-4 text-left">

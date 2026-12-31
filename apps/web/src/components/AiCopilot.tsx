@@ -95,7 +95,7 @@ export default function AiCopilot() {
                 </p>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white">
+            <button aria-label="Close AI assistant" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white">
               <X className="h-5 w-5" />
             </button>
           </header>
@@ -150,7 +150,7 @@ export default function AiCopilot() {
                 placeholder="Ask the service desk…"
                 className="max-h-28 flex-1 resize-none bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground"
               />
-              <button onClick={() => send()} disabled={!input.trim() || loading} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40">
+              <button aria-label="Send message" onClick={() => send()} disabled={!input.trim() || loading} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground transition hover:brightness-110 disabled:opacity-40">
                 <Send className="h-4 w-4" />
               </button>
             </div>
