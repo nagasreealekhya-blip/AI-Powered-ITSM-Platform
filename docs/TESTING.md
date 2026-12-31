@@ -73,9 +73,16 @@ Artifacts: `apps/web/test-results/` (traces/videos on failure) and `playwright-r
 
 ## 5. CI
 
-`.github/workflows/ci.yml` runs: install → shared build → Prisma generate → API build/unit → SQLite
-push+seed → API smoke; then web build → Playwright against preview. Configure `DATABASE_URL`/secrets via
-CI environment variables for the Postgres service job.
+`.github/workflows/ci.yml` runs on every push to `main`/`master` and on every pull request, with two jobs:
+
+1. **API — build, unit & smoke:** `npm ci` → build `@resolveiq/shared` → Prisma generate → build API →
+   Jest unit tests → `prisma db push` + seed (SQLite) → start API → 24 smoke checks. The API log is
+   uploaded as an artifact when a step fails.
+2. **Web — build, unit & E2E:** `npm ci` → Prisma generate → build all workspaces → web `tsc --noEmit`
+   + Vitest → SQLite push + seed → install Chromium → start API and `vite preview` on :4173 →
+   Playwright walkthrough. On failure the Playwright report and server logs are uploaded as artifacts.
+
+Both jobs are self-contained and use SQLite, so no external services or repository secrets are required.
 
 ## 6. Quality gates (recommended)
 
