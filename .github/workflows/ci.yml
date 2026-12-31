@@ -262,6 +262,10 @@ jobs:
   security-deps:
     runs-on: ubuntu-latest
     needs: [lint-backend, lint-frontend]
+    # The `secrets` context is not allowed directly in a step's `if:` key, so
+    # expose the optional Snyk token as a job-level env var and gate on `env`.
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -273,10 +277,8 @@ jobs:
       # documented in docs/06-security/accepted-risks.md with a W1 remediation plan.
       - run: npm audit --prefix apps/api --omit=dev --audit-level=high
       - name: Snyk dependency scan
-        if: ${{ secrets.SNYK_TOKEN != '' }}
+        if: ${{ env.SNYK_TOKEN != '' }}
         uses: snyk/actions/node@11b673cfb4b0dc0d860a1323caa199d54950dcce
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           command: test --severity-threshold=high
           args: --all-projects --dry-run
