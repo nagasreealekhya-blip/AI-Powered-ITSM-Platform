@@ -42,8 +42,9 @@ good next steps for a production/grade-10 hardening pass.
 
 ## Testing / DevOps
 
-14. **Unit coverage** — Jest is configured and a few specs exist; expand service-level coverage (SLA math,
-    state machine, resource query builder, AI engine) toward the documented 70–80% target.
+14. **Unit coverage** — 15 API tests (Jest: SLA math, AI engine, pagination, domain rules) and 3 web tests
+    (Vitest) pass in CI; service-level specs for the resource registry/query builder and incident workflow
+    are the next step toward the documented 70–80% target.
 15. **Load testing** — a k6/Artillery script for 100 concurrent users is planned; current performance is validated functionally.
 16. **Kubernetes manifests / Grafana dashboards** — not included in this rebuilt version; Docker Compose +
     Nginx + health checks + structured logs are provided.

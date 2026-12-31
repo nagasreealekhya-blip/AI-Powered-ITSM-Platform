@@ -50,8 +50,9 @@
 
 ## Suggested next sprint
 
-- Route-level code splitting to shrink the initial bundle.
-- Expand Jest unit coverage (SLA math, state machine, AI engine, query builder).
-- pgvector semantic retrieval + RLS policies + rate limiting/Helmet.
-- SMTP email + S3/MinIO attachments; BullMQ workers; k6 load test.
-- Commit Prisma migrations; push Docker images; deploy to a VPS.
+- Expand Jest service-level coverage (resource registry/query builder, incident workflow) toward the 70% target.
+- Commit a baseline Prisma migration history instead of using `prisma db push` only.
+- Add PostgreSQL RLS policies and a pgvector-backed semantic retrieval upgrade for the RAG assistant.
+- Wire SMTP email and S3/MinIO attachments behind environment configuration; move SLA scan and outbox relay into BullMQ workers.
+- Add a k6 load-test script, publish Docker images, and deploy the Compose stack to a VPS.
+- Add per-route auth throttling and a TOTP MFA enrollment/verification flow in the UI.

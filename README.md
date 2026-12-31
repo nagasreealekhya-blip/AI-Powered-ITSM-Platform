@@ -5,9 +5,13 @@
 > (offline deterministic engine + local **Ollama** LLM + optional **OpenAI**) delivering triage, RAG knowledge chat,
 > troubleshooting, root-cause analysis, duplicate detection, response drafting, operational insights and a copilot.
 
+[![CI](https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Stack](https://img.shields.io/badge/Stack-NestJS%20%C2%B7%20React%20%C2%B7%20Prisma%20%C2%B7%20SQLite%2FPostgres-6366f1)
 ![AI](https://img.shields.io/badge/AI-Local%20Engine%20%C2%B7%20Ollama%20%C2%B7%20OpenAI-8b5cf6)
-![Tests](https://img.shields.io/badge/API%20Smoke-24%2F24%20passing-10b981)
+![Tests](https://img.shields.io/badge/Tests-15%20API%20%C2%B7%203%20Web%20%C2%B7%2024%20Smoke%20%C2%B7%202%20E2E-10b981)
+
+**Repository:** <https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform> · **Stack:** NestJS 10 · React 18 · Prisma 6 · TypeScript 5.7 · SQLite / PostgreSQL · Docker
 
 ---
 
@@ -21,7 +25,7 @@
 - **RBAC** with 6 roles and ~40 fine-grained permissions shared between API guards and the React UI; owner/role-based row scoping.
 - **Polished UI**: light/dark themes, responsive layout, table + Kanban views, Recharts analytics, React Flow CMDB graph, command-style navigation, toasts, modals and skeletons.
 - **One-command local run** with SQLite (no external services), **or** Docker Compose with PostgreSQL + Redis.
-- **Verified**: TypeScript API build, production web build, 24/24 end-to-end API smoke checks, and Playwright browser E2E.
+- **Verified**: TypeScript API build, production web build, 15/15 API unit tests (Jest), 3/3 web unit tests (Vitest), 24/24 end-to-end API smoke checks, and 2/2 Playwright browser E2E checks with zero uncaught page errors.
 
 ---
 
@@ -51,6 +55,19 @@
 ---
 
 ## 🚀 Quick Start (Windows / macOS / Linux)
+
+### Clone the repository (GitHub)
+
+```bash
+git clone https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform.git
+cd AI-Powered-ITSM-Platform
+npm install
+npm run db:setup     # generate Prisma client, create SQLite DB and seed demo data
+npm run dev          # API on :3001 and web on :5173
+```
+
+> A normal clone lives in a folder without `&`, so the `npm` scripts work directly.
+> The junction workaround below is only needed for this machine's original path under `C:\xampp\htdocs\`.
 
 ### Prerequisites
 
@@ -191,12 +208,17 @@ circuit-friendly fallbacks, structured-output tolerance and an `AiInteraction` a
 npm run build                 # type-checks API (tsc) and builds web (vite)
 node scripts/smoke-test.mjs   # 24 end-to-end API checks (requires API on :3001)
 npm run test -w @resolveiq/api
-npx playwright test           # browser E2E (apps/web/e2e)
+npm run test:web              # Vitest unit tests (3 tests)
+npx playwright test --config apps/web/playwright.config.ts   # browser E2E
 ```
+
+The same gates run automatically in GitHub Actions on every push to `main` and on every pull request
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): the API job builds, runs Jest, pushes and seeds SQLite, starts the API and runs the 24 smoke checks; the web job builds, runs Vitest, installs Chromium and runs the Playwright walkthrough against the production preview.
 
 - **API smoke suite** (`scripts/smoke-test.mjs`): auth, RBAC 401/403, incident create→transition→comment,
   AI endpoints, generic resources, end-user row scoping. **24/24 passing.**
-- **Playwright E2E**: login, dashboard, incidents, detail, knowledge, CMDB, admin and key interactions.
+- **Unit tests**: **15/15 API** (Jest, 4 suites: SLA math, AI engine, pagination, domain rules) and **3/3 web** (Vitest).
+- **Playwright E2E**: login, dashboard, incidents, detail, knowledge, CMDB, admin and key interactions. **2/2 passing.**
 - Security: bcrypt password hashing, rotating refresh tokens (hashed at rest), JWT secrets via env,
   global validation pipe, CORS allow-list, role/permission guards, tenant + owner row scoping, audit trail.
 
@@ -258,4 +280,6 @@ Copy `apps/api/.env.example` → `apps/api/.env` (already created for local dev)
 
 ## 📜 License
 
-Internal / educational project. See [`docs/SECURITY.md`](docs/SECURITY.md) for responsible-disclosure notes.
+Released under the [MIT License](LICENSE).
+
+See [`docs/SECURITY.md`](docs/SECURITY.md) for responsible-disclosure notes.
