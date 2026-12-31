@@ -18,18 +18,22 @@
 | 5 | Frontend shell, auth, dashboard | ✅ Done | E2E + screenshot `01-dashboard.png` |
 | 6 | All module pages + incident detail + copilot | ✅ Done | 11 routes + Kanban + copilot screenshots; E2E green |
 | 7 | Realtime, uploads, polish | ✅ Done | Socket.IO gateway, multipart attachments, toasts, dark mode, responsive |
-| 8 | Testing & quality gates | ✅ Core done | 24/24 API smoke; 2/2 Playwright E2E (zero page errors); CI workflow |
-| 9 | Docs, Docker, release | ✅ Done | 14 docs, Compose + monorepo Dockerfiles + Nginx, screenshots |
+| 8 | Testing & quality gates | ✅ Done | 15 API + 3 web unit tests; 24/24 API smoke; 8/8 Playwright (2 E2E + 6 a11y); axe WCAG audit 0 violations; load-test baseline; CI green |
+| 9 | Docs, Docker, release | ✅ Done | 18 docs (incl. accessibility + performance reports), Compose + monorepo Dockerfiles + Nginx, screenshots |
 
 ## Verification record
 
 - `npm run build` (shared → API → Web): **passing**.
 - **Unit tests: 15/15 API (Jest, 4 suites) + 3/3 Web (Vitest)**.
 - API smoke (`scripts/smoke-test.mjs`): **24/24 passing**.
-- Playwright (`apps/web/e2e/app.spec.ts`): **2/2 passing** — full 11-module walkthrough + UI incident creation.
+- Playwright E2E (`apps/web/e2e/app.spec.ts`): **2/2 passing** — full 11-module walkthrough + UI incident creation.
+- Playwright accessibility gate (`apps/web/e2e/a11y.spec.ts`): **6/6 passing** — axe-core WCAG 2.1 A/AA, zero critical/serious violations.
+- Full axe-core audit (`apps/web/e2e/a11y-scan.mjs`): **0 violations across 11 pages**, 0 runtime page errors → `docs/ACCESSIBILITY.md`.
+- Load benchmark (`scripts/load-test.mjs`, dev/SQLite): health 401 req/s (p95 99 ms), incident list 139 req/s (p95 274 ms), dashboard 93 req/s (p95 192 ms), AI triage 16.5 req/s (p95 678 ms), 0% errors → `docs/PERFORMANCE.md`.
 - Browser runtime errors during walkthrough: **0** (`pageerror` assertion).
 - Screenshots: `docs/screenshots/01..14-*.png`.
-- Security: Helmet headers + global rate limiting enabled; frontend route-level code-splitting (main chunk 1.14 MB → 470 KB).
+- Security: Helmet headers + global rate limiting enabled (configurable via `THROTTLE_LIMIT`/`THROTTLE_TTL`); frontend route-level code-splitting (main chunk 1.14 MB → 470 KB).
+- GitHub Actions CI: both API and Web jobs **green**; repo published at <https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform>.
 
 ## What was built (counts)
 
@@ -37,7 +41,8 @@
 - **~40** metadata-driven CRUD resources + **6** custom modules (auth, users, incidents, AI, analytics, notifications).
 - **9** AI capabilities behind 3 providers with offline fallback.
 - **12** frontend pages + a generic resource engine powering ~30 admin/process views.
-- **14** documentation files and **14** product screenshots.
+- **18** documentation files (including the accessibility and performance reports) and **14** product screenshots.
+- **8** Playwright tests (walkthrough, UI incident lifecycle, 6 axe-core accessibility scans) plus a zero-dependency load-test harness.
 
 ## Key engineering decisions
 
@@ -54,5 +59,6 @@
 - Commit a baseline Prisma migration history instead of using `prisma db push` only.
 - Add PostgreSQL RLS policies and a pgvector-backed semantic retrieval upgrade for the RAG assistant.
 - Wire SMTP email and S3/MinIO attachments behind environment configuration; move SLA scan and outbox relay into BullMQ workers.
-- Add a k6 load-test script, publish Docker images, and deploy the Compose stack to a VPS.
+- Re-run the load harness against a PostgreSQL/Redis staging deployment and add a distributed k6/Artillery scenario if needed; publish Docker images and deploy the Compose stack to a VPS.
 - Add per-route auth throttling and a TOTP MFA enrollment/verification flow in the UI.
+- Extend the axe-core gate to the remaining routes at mobile width and add keyboard-only interaction tests.

@@ -45,9 +45,14 @@ good next steps for a production/grade-10 hardening pass.
 14. **Unit coverage** — 15 API tests (Jest: SLA math, AI engine, pagination, domain rules) and 3 web tests
     (Vitest) pass in CI; service-level specs for the resource registry/query builder and incident workflow
     are the next step toward the documented 70–80% target.
-15. **Load testing** — a k6/Artillery script for 100 concurrent users is planned; current performance is validated functionally.
+15. **Load testing** — `scripts/load-test.mjs` provides a zero-dependency concurrent benchmark and the baseline
+    is published in `docs/PERFORMANCE.md`. Results are from a single dev machine on SQLite; capacity planning
+    against PostgreSQL/Redis on production-like hardware (or a distributed k6/Artillery run) is still needed.
 16. **Kubernetes manifests / Grafana dashboards** — not included in this rebuilt version; Docker Compose +
     Nginx + health checks + structured logs are provided.
+17. **Accessibility** — automated axe-core scans report 0 WCAG 2.1 A/AA violations across 11 desktop pages, and
+    6 routes are gated in CI at 1280×720. Manual screen-reader testing, keyboard-only end-to-end flows and
+    mobile-width scans are recommended before claiming full WCAG conformance.
 
 ## Notes on the legacy audit documents
 

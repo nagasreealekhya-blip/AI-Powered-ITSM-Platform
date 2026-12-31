@@ -1,6 +1,6 @@
 # Testing — ResolveIQ
 
-The project uses layered testing: fast API smoke/E2E checks, Jest for unit tests, and Playwright for browser E2E.
+The project uses layered testing: fast API smoke/E2E checks, Jest/Vitest unit tests, Playwright for browser E2E, axe-core for WCAG 2.1 A/AA accessibility scans, and a zero-dependency load harness for performance baselines.
 
 ## 1. API smoke suite (24 checks, currently passing)
 
@@ -52,15 +52,53 @@ npx playwright test --config apps/web/playwright.config.ts
 $env:E2E_BASE_URL="http://localhost:5173"; npx playwright test --config apps/web/playwright.config.ts
 ```
 
-Specs (`apps/web/e2e/app.spec.ts`):
+Specs — **8 Playwright tests total**:
 
-1. **Full walkthrough** — logs in, visits all 11 modules, asserts key headings, opens the AI copilot,
-   switches to Kanban, captures 14 screenshots into `docs/screenshots/`, and fails on any uncaught `pageerror`.
-2. **Incident lifecycle in the UI** — opens the create modal, runs AI Analyze, submits and lands on the new detail page.
+- `apps/web/e2e/app.spec.ts`:
+  1. **Full walkthrough** — logs in, visits all 11 modules, asserts key headings, opens the AI copilot,
+     switches to Kanban, captures 14 screenshots into `docs/screenshots/`, and fails on any uncaught `pageerror`.
+  2. **Incident lifecycle in the UI** — opens the create modal, runs AI Analyze, submits and lands on the new detail page.
+- `apps/web/e2e/a11y.spec.ts` — **6 accessibility tests** (Dashboard, Incidents, Incident detail, Catalog,
+  Knowledge, Admin): logs in, runs axe-core with the `wcag2a`, `wcag21a`, `wcag2aa`, `wcag21aa` tags and fails
+  on any critical/serious violation.
 
 Artifacts: `apps/web/test-results/` (traces/videos on failure) and `playwright-report/`.
 
-## 4. Manual test checklist
+## 4. Accessibility (axe-core, WCAG 2.1 A/AA)
+
+```powershell
+# full 11-page audit against the dev server (writes docs/ACCESSIBILITY.md)
+node apps/web/e2e/a11y-scan.mjs
+# or against any URL
+node apps/web/e2e/a11y-scan.mjs http://localhost:4173
+```
+
+- Scans Dashboard, Incidents, Incident detail, Catalog, Knowledge, CMDB, SLA, Reports, Admin, Notifications and Profile as administrator (1440×900).
+- **Current result: 0 violations** (critical / serious / moderate / minor) and no runtime page errors — see [`ACCESSIBILITY.md`](ACCESSIBILITY.md).
+- Fixes that made this pass: `aria-label` on icon-only buttons/switches/selects, `inert` chart containers marked
+  `aria-hidden`, higher-contrast muted/destructive/success tokens in both themes, and keyboard-focusable
+  scrollable table regions (`role="region"`, `tabIndex={0}`, `aria-label`).
+- The permanent Playwright gate (`a11y.spec.ts`) runs in CI on every push/PR at the project viewport (1280×720).
+
+## 5. Load & performance benchmark
+
+```powershell
+# API must be seeded and running with a raised rate limit for the benchmark window
+$env:THROTTLE_LIMIT="100000"; npm run dev
+# in another terminal:
+node scripts/load-test.mjs            # optional base URL as first argument
+```
+
+`scripts/load-test.mjs` is dependency-free, logs in once, and drives concurrent request pools against health,
+incident list, dashboard analytics and AI triage; it writes `docs/load-test-results.json` and
+[`docs/PERFORMANCE.md`](PERFORMANCE.md).
+
+**Baseline (dev/SQLite, 12 vCPU, Node 24, 0% errors):** health 401 req/s (p95 99 ms), incident list
+139 req/s (p95 274 ms), dashboard 93 req/s (p95 192 ms), AI triage 16.5 req/s (p95 678 ms). Numbers are
+from a single development machine — use them for relative regressions, not production capacity planning.
+`THROTTLE_LIMIT` / `THROTTLE_TTL` (defaults 300 requests / 60 000 ms per IP) configure the global rate limiter.
+
+## 6. Manual test checklist
 
 - Login as each role; confirm nav items and row scope differ.
 - Create incident → AI Analyze → submit → transition through states → add internal + public comments.
@@ -71,7 +109,7 @@ Artifacts: `apps/web/test-results/` (traces/videos on failure) and `playwright-r
 - Webhooks: point an endpoint at a request bin, create a record, verify delivery + retry row.
 - Toggle dark mode and resize to mobile (sidebar drawer).
 
-## 5. CI
+## 7. CI
 
 `.github/workflows/ci.yml` runs on every push to `main`/`master` and on every pull request, with two jobs:
 
@@ -80,13 +118,16 @@ Artifacts: `apps/web/test-results/` (traces/videos on failure) and `playwright-r
    uploaded as an artifact when a step fails.
 2. **Web — build, unit & E2E:** `npm ci` → Prisma generate → build all workspaces → web `tsc --noEmit`
    + Vitest → SQLite push + seed → install Chromium → start API and `vite preview` on :4173 →
-   Playwright walkthrough. On failure the Playwright report and server logs are uploaded as artifacts.
+   Playwright walkthrough **and accessibility suite (8 tests)**. On failure the Playwright report and
+   server logs are uploaded as artifacts.
 
 Both jobs are self-contained and use SQLite, so no external services or repository secrets are required.
 
-## 6. Quality gates (recommended)
+## 8. Quality gates (recommended)
 
-- `tsc` clean for API; web `tsc --noEmit` clean (currently the Vite build is the enforced gate).
+- `tsc` clean for API; web `tsc --noEmit` clean.
 - Jest coverage ≥ 70% on `sla`, `incidents`, `resources`, `ai`.
-- Playwright walkthrough green; zero `pageerror`.
+- Playwright walkthrough + accessibility suite green; zero `pageerror`.
+- axe-core audit: zero critical/serious violations (currently zero across all 11 pages).
+- Re-run `scripts/load-test.mjs` after performance-sensitive changes and compare against `PERFORMANCE.md`.
 - `npm audit` high/critical = 0; secret scanning enabled.

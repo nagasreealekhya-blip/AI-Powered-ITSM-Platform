@@ -9,7 +9,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Stack](https://img.shields.io/badge/Stack-NestJS%20%C2%B7%20React%20%C2%B7%20Prisma%20%C2%B7%20SQLite%2FPostgres-6366f1)
 ![AI](https://img.shields.io/badge/AI-Local%20Engine%20%C2%B7%20Ollama%20%C2%B7%20OpenAI-8b5cf6)
-![Tests](https://img.shields.io/badge/Tests-15%20API%20%C2%B7%203%20Web%20%C2%B7%2024%20Smoke%20%C2%B7%202%20E2E-10b981)
+![Tests](https://img.shields.io/badge/Tests-15%20API%20%C2%B7%203%20Web%20%C2%B7%2024%20Smoke%20%C2%B7%208%20Playwright-10b981)
+![Accessibility](https://img.shields.io/badge/A11y-WCAG%202.1%20A%2FAA%20%C2%B7%200%20violations-0ea5e9)
 
 **Repository:** <https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform> · **Stack:** NestJS 10 · React 18 · Prisma 6 · TypeScript 5.7 · SQLite / PostgreSQL · Docker
 
@@ -24,8 +25,10 @@
 - **Real-time** notifications over Socket.IO, transactional **outbox → webhook** relay with retries, and an in-app notification center.
 - **RBAC** with 6 roles and ~40 fine-grained permissions shared between API guards and the React UI; owner/role-based row scoping.
 - **Polished UI**: light/dark themes, responsive layout, table + Kanban views, Recharts analytics, React Flow CMDB graph, command-style navigation, toasts, modals and skeletons.
+- **Accessible**: WCAG 2.1 A/AA audited with axe-core — **0 violations across 11 pages**, labelled icon controls, keyboard-focusable scrollable tables, colour-contrast-tuned theme tokens, and a Playwright accessibility gate in CI.
+- **Performance-tested**: a zero-dependency load harness (`scripts/load-test.mjs`) reports p50/p95/p99 latency, throughput and error rates across health, incident list, dashboard and AI triage; baseline published in [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - **One-command local run** with SQLite (no external services), **or** Docker Compose with PostgreSQL + Redis.
-- **Verified**: TypeScript API build, production web build, 15/15 API unit tests (Jest), 3/3 web unit tests (Vitest), 24/24 end-to-end API smoke checks, and 2/2 Playwright browser E2E checks with zero uncaught page errors.
+- **Verified**: TypeScript API build, production web build, 15/15 API unit tests (Jest), 3/3 web unit tests (Vitest), 24/24 end-to-end API smoke checks, 2/2 Playwright browser E2E checks with zero uncaught page errors, and 6/6 accessibility checks in the Playwright suite.
 
 ---
 
@@ -209,16 +212,20 @@ npm run build                 # type-checks API (tsc) and builds web (vite)
 node scripts/smoke-test.mjs   # 24 end-to-end API checks (requires API on :3001)
 npm run test -w @resolveiq/api
 npm run test:web              # Vitest unit tests (3 tests)
-npx playwright test --config apps/web/playwright.config.ts   # browser E2E
+npx playwright test --config apps/web/playwright.config.ts   # 2 E2E walkthroughs + 6 accessibility checks
+node apps/web/e2e/a11y-scan.mjs   # full 11-page axe-core audit → docs/ACCESSIBILITY.md (web on :5173)
+node scripts/load-test.mjs        # load benchmark → docs/PERFORMANCE.md (API on :3001, THROTTLE_LIMIT=100000)
 ```
 
 The same gates run automatically in GitHub Actions on every push to `main` and on every pull request
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): the API job builds, runs Jest, pushes and seeds SQLite, starts the API and runs the 24 smoke checks; the web job builds, runs Vitest, installs Chromium and runs the Playwright walkthrough against the production preview.
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): the API job builds, runs Jest, pushes and seeds SQLite, starts the API and runs the 24 smoke checks; the web job builds, runs Vitest, installs Chromium and runs the Playwright walkthrough **and accessibility suite** against the production preview.
 
 - **API smoke suite** (`scripts/smoke-test.mjs`): auth, RBAC 401/403, incident create→transition→comment,
   AI endpoints, generic resources, end-user row scoping. **24/24 passing.**
 - **Unit tests**: **15/15 API** (Jest, 4 suites: SLA math, AI engine, pagination, domain rules) and **3/3 web** (Vitest).
 - **Playwright E2E**: login, dashboard, incidents, detail, knowledge, CMDB, admin and key interactions. **2/2 passing.**
+- **Accessibility**: axe-core WCAG 2.1 A/AA scans of Dashboard, Incidents, Incident detail, Catalog, Knowledge and Admin run as Playwright tests (**6/6 passing**); the full 11-page audit reports **0 violations** in [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md).
+- **Performance**: baseline against the dev/SQLite API — health 401 req/s (p95 99 ms), incident list 139 req/s (p95 274 ms), dashboard 93 req/s (p95 192 ms), AI triage 16.5 req/s (p95 678 ms), 0% errors — see [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - Security: bcrypt password hashing, rotating refresh tokens (hashed at rest), JWT secrets via env,
   global validation pipe, CORS allow-list, role/permission guards, tenant + owner row scoping, audit trail.
 
@@ -236,11 +243,11 @@ See [`docs/TESTING.md`](docs/TESTING.md) and [`docs/SECURITY.md`](docs/SECURITY.
 │  │  └─ src/{auth,users,incidents,sla,resources,ai,analytics,
 │  │          notifications,outbox,audit,health,database,common,config}
 │  └─ web/                     React SPA
-│     ├─ e2e/                  Playwright specs
+│     ├─ e2e/                  Playwright specs (walkthrough, lifecycle, accessibility scan)
 │     └─ src/{pages,components,resources,store,lib}
 ├─ packages/shared/            Enums + RBAC permission matrix (API & UI share)
-├─ scripts/                    Smoke test, setup helpers
-├─ docs/                       Full documentation set
+├─ scripts/                    Smoke test, load-test harness, setup helpers
+├─ docs/                       Full documentation set (incl. ACCESSIBILITY.md, PERFORMANCE.md)
 ├─ docker-compose.yml          Postgres + Redis + API + Web
 └─ .github/workflows/ci.yml    CI pipeline
 ```
@@ -261,6 +268,7 @@ Copy `apps/api/.env.example` → `apps/api/.env` (already created for local dev)
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://localhost:11434` / `qwen3:4b` | Local LLM |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | empty / `gpt-4o-mini` | Optional cloud LLM |
 | `REDIS_URL` | empty | Optional (BullMQ/scale-out) |
+| `THROTTLE_LIMIT` / `THROTTLE_TTL` | `300` / `60000` | Global rate limit: requests per IP per window (ms); raise for load tests |
 
 ---
 
@@ -269,6 +277,7 @@ Copy `apps/api/.env.example` → `apps/api/.env` (already created for local dev)
 - [Installation](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Database Design](docs/DATABASE_DESIGN.md)
 - [API Documentation](docs/API_DOCUMENTATION.md) · [AI Architecture](docs/AI_ARCHITECTURE.md)
 - [Security](docs/SECURITY.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md)
+- [Accessibility Report (WCAG 2.1 A/AA)](docs/ACCESSIBILITY.md) · [Performance & Load Test Report](docs/PERFORMANCE.md)
 - [User Guide](docs/USER_GUIDE.md) · [Admin Guide](docs/ADMIN_GUIDE.md)
 - [Development Progress](docs/DEVELOPMENT_PROGRESS.md) · [Release Checklist](docs/RELEASE_CHECKLIST.md) · [Known Limitations](docs/KNOWN_LIMITATIONS.md)
 
