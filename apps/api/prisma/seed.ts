@@ -10,8 +10,8 @@ import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 
-// Always seed the same absolute SQLite file the running API uses.
-const dbFile = path.join(process.cwd(), 'prisma', 'resolveiq.db').replace(/\\/g, '/');
+// Always seed the same absolute SQLite file the running API uses, independent of cwd.
+const dbFile = path.join(__dirname, 'resolveiq.db').replace(/\\/g, '/');
 const prisma = new PrismaClient({
   datasources: { db: { url: process.env.DATABASE_URL?.startsWith('postgres') ? process.env.DATABASE_URL : `file:${dbFile}` } },
 });
