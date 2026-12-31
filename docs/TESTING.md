@@ -27,9 +27,18 @@ npm run test -w @resolveiq/api
 npm run test:cov -w @resolveiq/api
 ```
 
-The Jest config lives in `apps/api/package.json`. Add `*.spec.ts` next to services; mock `PrismaService`,
-`NotificationsService` and providers. Priority targets: SLA time math (`sla-time.ts`), the incident state
-machine, the resource registry/query builder, and the local AI engine (classification/similarity).
+The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
+
+**Current unit coverage — 15 API tests / 4 suites + 3 web tests, all passing:**
+
+- `src/sla/sla-time.spec.ts` — raw + business-hours/weekend SLA math.
+- `src/ai/local.engine.spec.ts` — classification, severity/priority, cosine/Jaccard similarity, runbooks.
+- `src/common/pagination.spec.ts` — pagination clamping, search/sort parsing, metadata, filter cleanup.
+- `src/domain.spec.ts` — shared priority matrix, incident state graph, RBAC boundaries.
+- `apps/web/src/lib/utils.test.ts` (Vitest) — class merging, tone maps, initials.
+
+Add further `*.spec.ts` next to services; mock `PrismaService`, `NotificationsService` and providers.
+Next priority targets: the resource registry/query builder and the incident service workflow.
 
 ## 3. Browser E2E (Playwright + Chromium)
 

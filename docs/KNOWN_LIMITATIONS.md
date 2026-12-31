@@ -16,8 +16,9 @@ good next steps for a production/grade-10 hardening pass.
    Move these to BullMQ workers for horizontal scaling.
 4. **Email & object storage** — notification records and templates exist; actual SMTP sending and S3/MinIO
    attachment storage are behind environment configuration and not fully wired. Attachments use local disk.
-5. **Rate limiting / Helmet** — recommended packages and configuration are documented but not enabled in
-   `main.ts` yet; add `@nestjs/throttler` (especially on `/auth`) and `helmet()`.
+5. **Rate-limit tuning** — `helmet()` security headers and a global `@nestjs/throttler` limit
+   (300 req/min/IP, with `trust proxy` enabled) are active. Add stricter per-route limits on `/auth/*`
+   and Redis-backed distributed limits when running multiple API instances.
 6. **MFA** — user fields and the security model reserve TOTP; the challenge/verification flow is not exposed in the UI.
 
 ## AI
@@ -32,8 +33,9 @@ good next steps for a production/grade-10 hardening pass.
 
 ## Frontend / UX
 
-10. **Bundle size** — the main chunk is ~1.1 MB (~335 KB gzip) because Recharts/React Flow are eagerly used.
-    Route-level `React.lazy` code-splitting and manual chunks will reduce initial load.
+10. **Bundle size** — route-level `React.lazy` code-splitting is implemented: the main chunk is ~470 KB
+    (~150 KB gzip), while Recharts (~400 KB) and React Flow (~140 KB) load only on the pages that use them.
+    Optional next steps are finer manual chunks and Brotli compression at the edge.
 11. **Internationalization** — UI copy is English; structure is ready for an i18n library.
 12. **Offline/PWA** — not implemented; the app requires the API.
 13. **Rich-text editing** — knowledge content uses Markdown with a textarea + preview renderer rather than a WYSIWYG editor.

@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './database/prisma.module';
 import { AuditModule } from './audit/audit.module';
 import { OutboxModule } from './outbox/outbox.module';
@@ -20,6 +21,8 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
 @Module({
   imports: [
     EventEmitterModule.forRoot(),
+    // Global rate limit: 300 requests / minute / IP (generous for the UI + tests).
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
     AuditModule,
     OutboxModule,
@@ -34,6 +37,8 @@ import { RequestIdMiddleware } from './common/request-id.middleware';
     HealthModule,
   ],
   providers: [
+    // Execution order: rate-limit → authentication → authorization.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],

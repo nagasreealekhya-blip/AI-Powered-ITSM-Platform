@@ -1,23 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from '@/store/auth';
 import Layout from '@/components/Layout';
 import { PageLoader } from '@/components/ui';
-
 import Login from '@/pages/Login';
-import Dashboard from '@/pages/Dashboard';
-import Incidents from '@/pages/Incidents';
-import IncidentDetail from '@/pages/IncidentDetail';
-import Catalog from '@/pages/Catalog';
-import Knowledge from '@/pages/Knowledge';
-import Cmdb from '@/pages/Cmdb';
-import Sla from '@/pages/Sla';
-import Reports from '@/pages/Reports';
-import Admin from '@/pages/Admin';
-import Notifications from '@/pages/Notifications';
-import Profile from '@/pages/Profile';
-import ResourcePage from '@/resources/ResourcePage';
+
+// Route-level code splitting keeps the initial bundle small; heavy libraries
+// (Recharts, React Flow) are only downloaded by the pages that use them.
+const Dashboard = lazy(() => import('@/pages/Dashboard'));
+const Incidents = lazy(() => import('@/pages/Incidents'));
+const IncidentDetail = lazy(() => import('@/pages/IncidentDetail'));
+const Catalog = lazy(() => import('@/pages/Catalog'));
+const Knowledge = lazy(() => import('@/pages/Knowledge'));
+const Cmdb = lazy(() => import('@/pages/Cmdb'));
+const Sla = lazy(() => import('@/pages/Sla'));
+const Reports = lazy(() => import('@/pages/Reports'));
+const Admin = lazy(() => import('@/pages/Admin'));
+const Notifications = lazy(() => import('@/pages/Notifications'));
+const Profile = lazy(() => import('@/pages/Profile'));
+const ResourcePage = lazy(() => import('@/resources/ResourcePage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {

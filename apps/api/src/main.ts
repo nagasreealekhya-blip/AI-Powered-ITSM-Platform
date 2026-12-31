@@ -3,12 +3,18 @@ import 'reflect-metadata';
 import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { corsOrigins, env } from './config/env';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { cors: false });
+
+  // Security headers. CSP is relaxed for the API because Swagger UI uses inline styles/scripts.
+  app.use(helmet({ contentSecurityPolicy: false }));
+  // Correct client IP behind Nginx / Vite proxy (needed for rate limiting).
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   app.setGlobalPrefix(env.API_PREFIX, {
     exclude: [{ path: 'health', method: RequestMethod.GET }],

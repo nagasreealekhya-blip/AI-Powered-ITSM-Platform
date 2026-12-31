@@ -251,6 +251,7 @@ export const RUNBOOKS: Record<string, string[]> = {
     'Gather clear reproduction steps, expected vs actual result and impact.',
     'Search the knowledge base and similar incidents for known solutions.',
     'Assign to the appropriate support group with all diagnostic details.',
+    'Document findings and, if unresolved, escalate with the collected diagnostics.',
   ],
 };
 

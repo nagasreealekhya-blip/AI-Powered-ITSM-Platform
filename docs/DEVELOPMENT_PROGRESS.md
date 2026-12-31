@@ -24,10 +24,12 @@
 ## Verification record
 
 - `npm run build` (shared → API → Web): **passing**.
+- **Unit tests: 15/15 API (Jest, 4 suites) + 3/3 Web (Vitest)**.
 - API smoke (`scripts/smoke-test.mjs`): **24/24 passing**.
 - Playwright (`apps/web/e2e/app.spec.ts`): **2/2 passing** — full 11-module walkthrough + UI incident creation.
 - Browser runtime errors during walkthrough: **0** (`pageerror` assertion).
 - Screenshots: `docs/screenshots/01..14-*.png`.
+- Security: Helmet headers + global rate limiting enabled; frontend route-level code-splitting (main chunk 1.14 MB → 470 KB).
 
 ## What was built (counts)
 

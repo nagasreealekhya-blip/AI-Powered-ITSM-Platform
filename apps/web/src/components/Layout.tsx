@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { io } from 'socket.io-client';
@@ -9,7 +9,7 @@ import { NAV_GROUPS } from '@/resources/config';
 import { useAuth } from '@/store/auth';
 import { api, tokenStore } from '@/lib/api';
 import { cn, formatDateTime, fullName, initialsAvatarColor } from '@/lib/utils';
-import { Avatar, Button } from './ui';
+import { Avatar, Button, PageLoader } from './ui';
 import { ThemeToggle, useTheme } from './Theme';
 import AiCopilot from './AiCopilot';
 import { Toaster, toast } from './Toast';
@@ -222,7 +222,9 @@ export default function Layout() {
         </header>
 
         <main className="mx-auto w-full max-w-[1500px] p-4 md:p-6 lg:p-8">
-          <Outlet />
+          <Suspense fallback={<PageLoader label="Loading module…" />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
