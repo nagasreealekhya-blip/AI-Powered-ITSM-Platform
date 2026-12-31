@@ -25,6 +25,31 @@
 
 ---
 
+## 📸 Product Screenshots
+
+| Dashboard | Incident workspace |
+|---|---|
+| ![Dashboard](docs/screenshots/01-dashboard.png) | ![Incident detail](docs/screenshots/03-incident-detail.png) |
+| **Kanban board** | **AI Copilot** |
+| ![Kanban](docs/screenshots/12-kanban.png) | ![Copilot](docs/screenshots/13-copilot.png) |
+| **Service catalog** | **Knowledge base** |
+| ![Catalog](docs/screenshots/04-catalog.png) | ![Knowledge](docs/screenshots/05-knowledge.png) |
+| **CMDB graph** | **Reports & analytics** |
+| ![CMDB](docs/screenshots/06-cmdb.png) | ![Reports](docs/screenshots/08-reports.png) |
+| **Administration** | **Mobile (responsive)** |
+| ![Admin](docs/screenshots/09-admin.png) | ![Mobile](docs/screenshots/14-mobile.png) |
+
+<details><summary>More screens</summary>
+
+![Incidents list](docs/screenshots/02-incidents.png)
+![SLA](docs/screenshots/07-sla.png)
+![Notifications](docs/screenshots/10-notifications.png)
+![Profile](docs/screenshots/11-profile.png)
+
+</details>
+
+---
+
 ## 🚀 Quick Start (Windows / macOS / Linux)
 
 ### Prerequisites
