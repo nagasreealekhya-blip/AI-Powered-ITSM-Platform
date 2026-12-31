@@ -170,3 +170,48 @@ Verifies scorecard 8.10.
 ---
 
 **Recommended next action:** P0.1 (lockfiles) and P0.2 (secrets) are complete. Web vulns partially remediated (3 criticals fixed via --force, 6 high remain in dev deps). API lockfile generated but 84 vulns require manual remediation. Test infrastructure is broken pre-existing (web: path aliases; API: ts-jest). Next priorities: (1) fix test infrastructure (P1.1), (2) manually remediate high/critical vulns package-by-package with testing (P1.2), (3) verify CI passes (P1.2).
+
+---
+
+## CI status update — 2026-12-31
+
+### Workflow file validity fixed
+
+`.github/workflows/ci.yml` had an invalid expression at the Snyk step:
+
+```yaml
+if: ${{ secrets.SNYK_TOKEN != '' }}   # ❌ secrets context not allowed in step `if`
+```
+
+GitHub rejected the **entire** workflow, so every push produced a run with
+**0 jobs** ("This run likely failed because of a workflow file issue"). Fixed by
+promoting the token to a job-level env var and gating on `env`:
+
+```yaml
+security-deps:
+  env:
+    SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+  steps:
+    - ...
+    - if: ${{ env.SNYK_TOKEN != '' }}
+```
+
+All three workflows now pass `actionlint`. On `main` @ `9843028` the CI run
+([52954936621](https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform/actions/runs/52954936621))
+creates **11 jobs** (previously 0). `lint-ai` (ruff + black) passes. The
+remaining failures are dependency/install issues, not workflow syntax.
+
+### Current first-blocking failures and exact fixes
+
+| Job | Failing step | Root cause (verified in run logs) | Recommended fix |
+|-----|--------------|-----------------------------------|-----------------|
+| `lint-backend` | `actions/setup-node` | `cache-dependency-path: apps/api/package-lock.json` does not resolve — **`apps/api/package-lock.json` is not committed** (only the root and `apps/web` lockfiles are tracked). | Commit the API lockfile, **or** point the cache at the root `package-lock.json` and install from the npm-workspaces root. |
+| `lint-frontend` | `Run npm ci` (exit 127) | Running `npm ci` inside `apps/web` still triggers the **root** `prepare` script (`husky`), but the mixed setup (root npm-workspaces lockfile **plus** a standalone `apps/web/package-lock.json`) does not put the root `husky` binary on PATH → `sh: 1: husky: not found`. | Standardise on the root workspace: one root `package-lock.json`, run `npm ci` at root and `npm run … -w apps/web`; remove the duplicate per-app web lockfile. Alternatively make the root `prepare` script tolerate a missing Husky binary in CI and reconcile the lockfiles. |
+| `test-ai` | `pip install -r requirements.txt` | **OpenTelemetry pin conflict**: `opentelemetry-sdk/api/exporter-otlp-proto-http==1.25.0` require `opentelemetry-semantic-conventions==0.46b0`, while `opentelemetry-instrumentation-fastapi/requests==0.47b0` require `==0.47b0` → `ResolutionImpossible`. | Align the OTel release set: bump the stable packages to `1.26.0` (pairs with instrumentation `0.47b0`), **or** pin both instrumentation packages to `0.46b0` (pairs with stable `1.25.0`). |
+
+After the install layer is green, the jobs will proceed to the pre-existing
+TypeScript/ESLint/test and `npm audit` high-vulnerability issues tracked in the
+P1 sections above and in
+[`docs/08-audit/quality-scorecard.md`](docs/08-audit/quality-scorecard.md).
+The CD workflows (`cd-staging.yml`, `cd-production.yml`) are valid and their
+deploy jobs correctly **skip** until CI succeeds.
