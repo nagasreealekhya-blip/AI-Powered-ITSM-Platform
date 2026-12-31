@@ -1,0 +1,236 @@
+# ResolveIQ — AI-Powered IT Service Management & Incident Resolution Platform
+
+> An industry-grade, ITIL-aligned ITSM platform: incident, service request, problem, change, knowledge, CMDB/asset,
+> SLA, notification, workflow, reporting and administration modules — plus a provider-independent AI layer
+> (offline deterministic engine + local **Ollama** LLM + optional **OpenAI**) delivering triage, RAG knowledge chat,
+> troubleshooting, root-cause analysis, duplicate detection, response drafting, operational insights and a copilot.
+
+![Stack](https://img.shields.io/badge/Stack-NestJS%20%C2%B7%20React%20%C2%B7%20Prisma%20%C2%B7%20SQLite%2FPostgres-6366f1)
+![AI](https://img.shields.io/badge/AI-Local%20Engine%20%C2%B7%20Ollama%20%C2%B7%20OpenAI-8b5cf6)
+![Tests](https://img.shields.io/badge/API%20Smoke-24%2F24%20passing-10b981)
+
+---
+
+## ✨ Highlights
+
+- **12 ITSM domains** with ~50 data models and ~40 metadata-driven CRUD resources.
+- **Full incident lifecycle**: validated state machine, impact×urgency→priority matrix, SLA due dates + background breach scanner, comments/public-vs-internal notes, attachments, watchers, history timeline, relations and duplicate linking.
+- **9 AI capabilities** behind one provider interface with an automatic fallback chain — the app is fully functional **offline with zero API keys**.
+- **RAG knowledge assistant** with lexical retrieval + citations; Markdown article authoring with one-click AI drafting.
+- **Real-time** notifications over Socket.IO, transactional **outbox → webhook** relay with retries, and an in-app notification center.
+- **RBAC** with 6 roles and ~40 fine-grained permissions shared between API guards and the React UI; owner/role-based row scoping.
+- **Polished UI**: light/dark themes, responsive layout, table + Kanban views, Recharts analytics, React Flow CMDB graph, command-style navigation, toasts, modals and skeletons.
+- **One-command local run** with SQLite (no external services), **or** Docker Compose with PostgreSQL + Redis.
+- **Verified**: TypeScript API build, production web build, 24/24 end-to-end API smoke checks, and Playwright browser E2E.
+
+---
+
+## 🚀 Quick Start (Windows / macOS / Linux)
+
+### Prerequisites
+
+- **Node.js ≥ 20** (developed on Node 24) and npm ≥ 10
+- *(Optional)* **Docker Desktop** for the PostgreSQL/Redis stack
+- *(Optional)* **Ollama** for a real local LLM — the app already detects installed models
+
+> ### ⚠️ Important for this machine: the folder path contains `&`
+> The physical path `C:\xampp\htdocs\AI-Powered IT Service Management & Incident Resolution Platform` contains `&`,
+> which is a command separator in Windows `cmd.exe` and breaks `npm` script shims (`tsc`, `vite`, `jest`, …).
+> **Use the provided junction path `C:\dev\resolveiq`** — it points to the same files, so nothing is moved.
+>
+> ```powershell
+> # One-time setup (already created on this machine)
+> New-Item -ItemType Junction -Path C:\dev\resolveiq `
+>   -Target "C:\xampp\htdocs\AI-Powered IT Service Management & Incident Resolution Platform"
+> ```
+>
+> Then run all commands from **`C:\dev\resolveiq`**. (PowerShell and direct `node` invocations tolerate `&`; the junction keeps npm scripts reliable.)
+
+### Option A — Zero-config local run (SQLite, recommended for demos)
+
+```powershell
+cd C:\dev\resolveiq
+npm install
+npm run db:setup     # generates Prisma client, creates SQLite DB and seeds demo data
+npm run dev          # starts API (:3001) and Web (:5173) concurrently
+```
+
+Open **http://localhost:5173** and sign in:
+
+| Role          | Email                    | Password      |
+|---------------|--------------------------|---------------|
+| Administrator | `admin@resolveiq.local`  | `Resolve@123` |
+| Manager       | `manager@resolveiq.local`| `Resolve@123` |
+| Team lead     | `lead@resolveiq.local`   | `Resolve@123` |
+| Agent         | `agent@resolveiq.local`  | `Resolve@123` |
+| Agent 2       | `agent2@resolveiq.local`  | `Resolve@123` |
+| End user      | `user@resolveiq.local`   | `Resolve@123` |
+| End user 2    | `user2@resolveiq.local`   | `Resolve@123` |
+
+> The login screen also has one-click demo-account buttons.
+
+Useful URLs while developing:
+
+- Web app: **http://localhost:5173**
+- API base: **http://localhost:3001/api/v1**
+- Health: **http://localhost:3001/health**
+- Swagger / OpenAPI: **http://localhost:3001/api/docs**
+
+### Option B — Production-style with Docker (PostgreSQL + Redis)
+
+```bash
+cp .env.example .env          # then edit secrets
+docker compose up --build
+```
+
+The Compose stack runs PostgreSQL 16, Redis 7, the NestJS API (with migration/seed), and the web app behind Nginx.
+See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+### Option C — Production build locally
+
+```powershell
+npm run build                 # shared + api + web
+npm run start:api             # node apps/api/dist/main.js  (serves API + Swagger)
+npm run preview -w @resolveiq/web   # serves the built UI on :4173 with /api proxy
+```
+
+---
+
+## 🧱 Architecture
+
+```
+┌─────────────────────────────── React 18 + Vite 5 ───────────────────────────────┐
+│  Pages · Resource Engine · TanStack Query · Zustand · Recharts · React Flow     │
+│  Tailwind + design tokens · Socket.IO client · AI Copilot drawer                 │
+└───────────────┬───────────────────────────────────────────────┬─────────────────┘
+                │ REST /api/v1 (JWT)                             │ Socket.IO
+┌───────────────▼───────────────────────────────────────────────▼─────────────────┐
+│                            NestJS 10 API  (apps/api)                              │
+│  Auth/RBAC · Incidents · SLA · Catalog/Requests · Problems · Changes · KB · CMDB  │
+│  Notifications · Workflow · Reports · Audit · Resources(generic CRUD) · AI        │
+│         Outbox+Webhooks · SLA scanner · Prisma · Guards/Interceptors/Filters      │
+└───────┬───────────────────────────┬───────────────────────────┬──────────────────┘
+        │ Prisma                    │                           │ fetch
+┌───────▼────────┐          ┌───────▼────────┐         ┌────────▼─────────┐
+│ SQLite (dev)   │          │ PostgreSQL 16  │         │ Ollama / OpenAI  │
+│ or Postgres    │          │ + Redis 7      │         │ (optional LLM)   │
+└────────────────┘          └────────────────┘         └──────────────────┘
+```
+
+The backend is a **modular monolith**. A metadata-driven `ResourcesModule` exposes validated, tenant-scoped,
+audited CRUD for ~40 entities from a single registry, while high-value domains (incidents, AI, analytics,
+notifications, auth) have dedicated services with business logic.
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) and
+[`docs/AI_ARCHITECTURE.md`](docs/AI_ARCHITECTURE.md).
+
+---
+
+## 🧩 Functional Coverage
+
+| Domain | What is included |
+|---|---|
+| **Incident management** | Create/register, categorize, impact/urgency/priority, assignment, ownership, validated status transitions, escalation, public/internal comments, attachments, watchers, activity history, resolution + reopen, duplicate relations |
+| **Service catalog & requests** | Categories, dynamic form schemas, request submission, approvals, fulfilment workflow, comments, SLA |
+| **Problem management** | Problems, incident links, root cause, workarounds, known errors |
+| **Change management** | Change requests, type/risk/impact, CAB approvals, tasks, scheduling, rollback/test/implementation plans, PIR & lessons |
+| **Knowledge** | Categories, Markdown articles, versioning, publish workflow, feedback, full-text-ish search, incident linking, AI drafting, RAG chat |
+| **CMDB / assets** | Assets with lifecycle, configuration items, relationships, asset history, dependency graph |
+| **SLA** | Policies per priority/category, response & resolution targets, business-hours calendar math, background breach detection, escalation rules |
+| **Users & teams** | Users, departments, teams, membership, 6 roles, ~40 permissions, account status, login history |
+| **Notifications** | In-app + realtime + email-ready channel model, preferences, templates, outbox events, signed webhooks with retries |
+| **Workflow** | Condition→action rules engine (JSON conditions/actions) |
+| **Reporting** | Live dashboard, trends/distributions/workload, agent performance, CSV export for every domain, report definitions |
+| **Administration** | User CRUD, teams/departments, workflow, catalog, webhooks, AI prompts/provider governance, audit logs, settings |
+
+### AI capabilities (`/api/v1/ai/*`)
+
+1. Auto **triage** (category, impact/urgency/priority, least-loaded assignee)
+2. **Troubleshooting** assistant with runbooks + cited KB articles
+3. **Root-cause analysis** across related incidents
+4. **Knowledge (RAG) chat** with citations
+5. **Response / resolution drafting**
+6. **Duplicate detection** via token + cosine/Jaccard similarity
+7. **Service-desk copilot** (live stats + retrieval + actions)
+8. **Operational insights** (trends, recurring terms, recommendations)
+9. **KB article generation** from incidents/topics
+
+Provider chain: deterministic **local engine → Ollama (`qwen3:4b` default) → OpenAI**, with timeouts,
+circuit-friendly fallbacks, structured-output tolerance and an `AiInteraction` audit log.
+
+---
+
+## 🧪 Testing & Quality
+
+```powershell
+npm run build                 # type-checks API (tsc) and builds web (vite)
+node scripts/smoke-test.mjs   # 24 end-to-end API checks (requires API on :3001)
+npm run test -w @resolveiq/api
+npx playwright test           # browser E2E (apps/web/e2e)
+```
+
+- **API smoke suite** (`scripts/smoke-test.mjs`): auth, RBAC 401/403, incident create→transition→comment,
+  AI endpoints, generic resources, end-user row scoping. **24/24 passing.**
+- **Playwright E2E**: login, dashboard, incidents, detail, knowledge, CMDB, admin and key interactions.
+- Security: bcrypt password hashing, rotating refresh tokens (hashed at rest), JWT secrets via env,
+  global validation pipe, CORS allow-list, role/permission guards, tenant + owner row scoping, audit trail.
+
+See [`docs/TESTING.md`](docs/TESTING.md) and [`docs/SECURITY.md`](docs/SECURITY.md).
+
+---
+
+## 📁 Project Structure
+
+```
+├─ apps/
+│  ├─ api/                     NestJS API
+│  │  ├─ prisma/schema.prisma   ~50 models (SQLite dev / Postgres prod)
+│  │  ├─ prisma/seed.ts         Acme Corp demo dataset
+│  │  └─ src/{auth,users,incidents,sla,resources,ai,analytics,
+│  │          notifications,outbox,audit,health,database,common,config}
+│  └─ web/                     React SPA
+│     ├─ e2e/                  Playwright specs
+│     └─ src/{pages,components,resources,store,lib}
+├─ packages/shared/            Enums + RBAC permission matrix (API & UI share)
+├─ scripts/                    Smoke test, setup helpers
+├─ docs/                       Full documentation set
+├─ docker-compose.yml          Postgres + Redis + API + Web
+└─ .github/workflows/ci.yml    CI pipeline
+```
+
+---
+
+## 🔑 Environment Variables
+
+Copy `apps/api/.env.example` → `apps/api/.env` (already created for local dev). Key variables:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3001` | API port |
+| `DATABASE_URL` | `file:./resolveiq.db` | SQLite or `postgresql://…` |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | dev values | **Override in production** |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated allow-list |
+| `AI_PROVIDER` | `local` | `local` \| `ollama` \| `openai` |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | `http://localhost:11434` / `qwen3:4b` | Local LLM |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | empty / `gpt-4o-mini` | Optional cloud LLM |
+| `REDIS_URL` | empty | Optional (BullMQ/scale-out) |
+
+---
+
+## 📚 Documentation Index
+
+- [Installation](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md) · [Database Design](docs/DATABASE_DESIGN.md)
+- [API Documentation](docs/API_DOCUMENTATION.md) · [AI Architecture](docs/AI_ARCHITECTURE.md)
+- [Security](docs/SECURITY.md) · [Testing](docs/TESTING.md) · [Deployment](docs/DEPLOYMENT.md)
+- [User Guide](docs/USER_GUIDE.md) · [Admin Guide](docs/ADMIN_GUIDE.md)
+- [Development Progress](docs/DEVELOPMENT_PROGRESS.md) · [Release Checklist](docs/RELEASE_CHECKLIST.md) · [Known Limitations](docs/KNOWN_LIMITATIONS.md)
+
+> The older `docs/EXISTING_FEATURE_AUDIT.md`, `IMPLEMENTATION_GAP_ANALYSIS.md` and `TECHNICAL_DEBT.md`
+> were produced against an earlier prototype and describe many components that were not present on disk.
+> They are retained for historical context; the documentation listed above reflects the **current** implementation.
+
+---
+
+## 📜 License
+
+Internal / educational project. See [`docs/SECURITY.md`](docs/SECURITY.md) for responsible-disclosure notes.

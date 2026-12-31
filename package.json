@@ -1,0 +1,41 @@
+{
+  "name": "resolveiq-itsm-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ResolveIQ — AI-Powered IT Service Management & Incident Resolution Platform",
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "npm run dev -w @resolveiq/api",
+    "dev:web": "npm run dev -w @resolveiq/web",
+    "build": "npm run build -w @resolveiq/shared && npm run build -w @resolveiq/api && npm run build -w @resolveiq/web",
+    "build:shared": "npm run build -w @resolveiq/shared",
+    "build:api": "npm run build -w @resolveiq/shared && npm run build -w @resolveiq/api",
+    "build:web": "npm run build -w @resolveiq/shared && npm run build -w @resolveiq/web",
+    "start:api": "npm run start -w @resolveiq/api",
+    "test": "npm run test -w @resolveiq/api -- --passWithNoTests",
+    "test:api": "npm run test -w @resolveiq/api",
+    "test:web": "npm run test -w @resolveiq/web -- --passWithNoTests",
+    "db:generate": "npm run db:generate -w @resolveiq/api",
+    "db:push": "npm run db:push -w @resolveiq/api",
+    "db:migrate": "npm run db:migrate -w @resolveiq/api",
+    "db:seed": "npm run db:seed -w @resolveiq/api",
+    "db:setup": "npm run db:setup -w @resolveiq/api",
+    "db:reset": "npm run db:reset -w @resolveiq/api",
+    "lint": "npm run lint -w @resolveiq/api && npm run lint -w @resolveiq/web",
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,md,yml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md,yml}\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.4.2",
+    "typescript": "~5.7.2"
+  }
+}

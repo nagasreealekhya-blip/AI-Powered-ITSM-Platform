@@ -1,0 +1,54 @@
+# Known Limitations & Future Work
+
+ResolveIQ is a complete, runnable ITSM platform, but the following items are intentionally scoped or are
+good next steps for a production/grade-10 hardening pass.
+
+## Platform / infrastructure
+
+1. **Database provider switch** — the committed Prisma schema defaults to SQLite for zero-config demos.
+   PostgreSQL is supported by the same portable schema and the Docker entrypoint switches the provider,
+   but a committed Prisma migration history is not included (the project uses `prisma db push`).
+   Generate a baseline migration for production.
+2. **Row-level security** — tenant isolation is enforced in the service/resource layer. Postgres RLS
+   policies + a per-request tenant GUC are the recommended additional barrier (documented in `SECURITY.md`).
+3. **Redis/BullMQ** — Redis is included in Compose and the app is ready for it, but background work
+   (SLA scan, outbox relay) currently runs as in-process timers so the app works with zero external services.
+   Move these to BullMQ workers for horizontal scaling.
+4. **Email & object storage** — notification records and templates exist; actual SMTP sending and S3/MinIO
+   attachment storage are behind environment configuration and not fully wired. Attachments use local disk.
+5. **Rate limiting / Helmet** — recommended packages and configuration are documented but not enabled in
+   `main.ts` yet; add `@nestjs/throttler` (especially on `/auth`) and `helmet()`.
+6. **MFA** — user fields and the security model reserve TOTP; the challenge/verification flow is not exposed in the UI.
+
+## AI
+
+7. **Retrieval is lexical (BM25-lite)** — works on SQLite with no extensions. Semantic vector search via
+   **pgvector + embeddings** is the planned upgrade; the schema's JSON/vector-friendly layout and the
+   `AiInteraction` data make this straightforward.
+8. **LLM latency** — local Ollama models can be slow on CPU; the platform always returns a deterministic
+   local result on timeout/failure. Tune `OLLAMA_MODEL` (e.g. a smaller model) or the timeout.
+9. **AI evaluation** — endpoint/shape smoke tests exist; a labeled golden-set with accuracy,
+   Recall@K/MRR and hallucination checks should gate prompt/model changes.
+
+## Frontend / UX
+
+10. **Bundle size** — the main chunk is ~1.1 MB (~335 KB gzip) because Recharts/React Flow are eagerly used.
+    Route-level `React.lazy` code-splitting and manual chunks will reduce initial load.
+11. **Internationalization** — UI copy is English; structure is ready for an i18n library.
+12. **Offline/PWA** — not implemented; the app requires the API.
+13. **Rich-text editing** — knowledge content uses Markdown with a textarea + preview renderer rather than a WYSIWYG editor.
+
+## Testing / DevOps
+
+14. **Unit coverage** — Jest is configured and a few specs exist; expand service-level coverage (SLA math,
+    state machine, resource query builder, AI engine) toward the documented 70–80% target.
+15. **Load testing** — a k6/Artillery script for 100 concurrent users is planned; current performance is validated functionally.
+16. **Kubernetes manifests / Grafana dashboards** — not included in this rebuilt version; Docker Compose +
+    Nginx + health checks + structured logs are provided.
+
+## Notes on the legacy audit documents
+
+`EXISTING_FEATURE_AUDIT.md`, `IMPLEMENTATION_GAP_ANALYSIS.md` and `TECHNICAL_DEBT.md` describe an earlier,
+much larger intended system (Postgres RLS, RabbitMQ, Keycloak, MinIO, etc.) whose code was not present in
+this folder when the rebuild started. They are retained as historical planning input; the current source,
+README and the other docs describe what is actually implemented and verified.

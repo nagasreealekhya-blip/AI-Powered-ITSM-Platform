@@ -1,0 +1,55 @@
+# Development Progress — ResolveIQ
+
+**Rebuild date:** 2026-12-31
+**Baseline:** a ~25-file NestJS prototype + empty `apps/web` (the legacy audit docs described components not present on disk).
+**Result:** a complete, buildable, runnable and browser-verified ITSM platform.
+
+---
+
+## Phase status
+
+| Phase | Scope | Status | Evidence |
+|---|---|---|---|
+| 0 | Environment unblock (`&` path junction), clean workspace, dependency install, DB | ✅ Done | `C:\dev\resolveiq` junction; `npm install` 757 pkgs; Prisma DB created |
+| 1 | Kernel: config, Prisma, guards, RBAC, auth, users, audit, outbox | ✅ Done | API boots; `/health` up; login/refresh/me; 401/403 verified |
+| 2 | Incidents + SLA + catalog/requests backend | ✅ Done | Incident lifecycle + comments + SLA scanner; smoke tests |
+| 3 | Problems, changes, KB, CMDB, notifications, workflow, reports, admin resources | ✅ Done | ~40 generic resources via registry; seeded data |
+| 4 | AI platform (9 features, local engine + Ollama/OpenAI, RAG) | ✅ Done | `/ai/*` verified; provider fallback; `AiInteraction` logging |
+| 5 | Frontend shell, auth, dashboard | ✅ Done | E2E + screenshot `01-dashboard.png` |
+| 6 | All module pages + incident detail + copilot | ✅ Done | 11 routes + Kanban + copilot screenshots; E2E green |
+| 7 | Realtime, uploads, polish | ✅ Done | Socket.IO gateway, multipart attachments, toasts, dark mode, responsive |
+| 8 | Testing & quality gates | ✅ Core done | 24/24 API smoke; 2/2 Playwright E2E (zero page errors); CI workflow |
+| 9 | Docs, Docker, release | ✅ Done | 14 docs, Compose + monorepo Dockerfiles + Nginx, screenshots |
+
+## Verification record
+
+- `npm run build` (shared → API → Web): **passing**.
+- API smoke (`scripts/smoke-test.mjs`): **24/24 passing**.
+- Playwright (`apps/web/e2e/app.spec.ts`): **2/2 passing** — full 11-module walkthrough + UI incident creation.
+- Browser runtime errors during walkthrough: **0** (`pageerror` assertion).
+- Screenshots: `docs/screenshots/01..14-*.png`.
+
+## What was built (counts)
+
+- **~50** Prisma models across 13 domains.
+- **~40** metadata-driven CRUD resources + **6** custom modules (auth, users, incidents, AI, analytics, notifications).
+- **9** AI capabilities behind 3 providers with offline fallback.
+- **12** frontend pages + a generic resource engine powering ~30 admin/process views.
+- **14** documentation files and **14** product screenshots.
+
+## Key engineering decisions
+
+1. **Metadata-driven resource engine** to deliver breadth without 40 duplicated controllers/pages.
+2. **Portable Prisma schema** (SQLite dev / Postgres prod) with JSON-string columns.
+3. **Deterministic local AI engine first**, LLM adapters second — demos never fail offline.
+4. **Shared RBAC package** consumed by both API guards and the React UI.
+5. **Junction path** (`C:\dev\resolveiq`) to neutralize the Windows `&` path issue without moving files.
+6. **Verified with real browsers**, not just builds — missing-import runtime errors were caught and fixed.
+
+## Suggested next sprint
+
+- Route-level code splitting to shrink the initial bundle.
+- Expand Jest unit coverage (SLA math, state machine, AI engine, query builder).
+- pgvector semantic retrieval + RLS policies + rate limiting/Helmet.
+- SMTP email + S3/MinIO attachments; BullMQ workers; k6 load test.
+- Commit Prisma migrations; push Docker images; deploy to a VPS.
