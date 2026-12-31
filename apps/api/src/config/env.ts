@@ -30,6 +30,10 @@ const schema = z.object({
   MAX_ATTACHMENT_SIZE_MB: z.coerce.number().default(25),
   UPLOAD_DIR: z.string().default('uploads'),
   EMAIL_FROM: z.string().default('ResolveIQ <no-reply@resolveiq.local>'),
+
+  // Rate limiting (milliseconds window + max requests per IP per window).
+  THROTTLE_TTL: z.coerce.number().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().default(300),
 });
 
 const parsed = schema.safeParse(process.env);

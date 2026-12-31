@@ -17,12 +17,13 @@ import { HealthModule } from './health/health.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
 import { PermissionsGuard } from './common/permissions.guard';
 import { RequestIdMiddleware } from './common/request-id.middleware';
+import { env } from './config/env';
 
 @Module({
   imports: [
     EventEmitterModule.forRoot(),
-    // Global rate limit: 300 requests / minute / IP (generous for the UI + tests).
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    // Global rate limit per IP/window (defaults: 300 / 60s; configurable for load tests).
+    ThrottlerModule.forRoot([{ ttl: env.THROTTLE_TTL, limit: env.THROTTLE_LIMIT }]),
     PrismaModule,
     AuditModule,
     OutboxModule,

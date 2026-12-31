@@ -1,0 +1,101 @@
+{
+  "generatedAt": "2026-12-31T15:48:37.824Z",
+  "baseUrl": "http://localhost:3001",
+  "runtime": {
+    "node": "v24.18.0",
+    "platform": "Windows_NT 10.0.26300",
+    "cpus": 12,
+    "memoryGb": 17
+  },
+  "notes": [
+    "Benchmark executed against the NestJS API with the SQLite development database and the in-process SLA/outbox timers active.",
+    "The global rate limiter was raised via THROTTLE_LIMIT for the benchmark; default production value is 300 req/min/IP.",
+    "Results are from a single shared development machine and are meant to show relative behaviour, not production capacity."
+  ],
+  "results": [
+    {
+      "scenario": "Health (no auth)",
+      "requests": 200,
+      "concurrency": 20,
+      "durationS": 0.5,
+      "rps": 401.2,
+      "latencyMs": {
+        "min": 26.7,
+        "mean": 47.4,
+        "p50": 40.4,
+        "p90": 87.9,
+        "p95": 98.5,
+        "p99": 115.6,
+        "max": 116.6
+      },
+      "statuses": {
+        "200": 200
+      },
+      "networkErrors": 0,
+      "errorRatePct": 0
+    },
+    {
+      "scenario": "Incident list (paged)",
+      "requests": 300,
+      "concurrency": 30,
+      "durationS": 2.16,
+      "rps": 138.9,
+      "latencyMs": {
+        "min": 126.7,
+        "mean": 211.9,
+        "p50": 207.8,
+        "p90": 251.9,
+        "p95": 274,
+        "p99": 294.7,
+        "max": 313.8
+      },
+      "statuses": {
+        "200": 300
+      },
+      "networkErrors": 0,
+      "errorRatePct": 0
+    },
+    {
+      "scenario": "Dashboard analytics",
+      "requests": 150,
+      "concurrency": 15,
+      "durationS": 1.61,
+      "rps": 92.9,
+      "latencyMs": {
+        "min": 63.4,
+        "mean": 158.3,
+        "p50": 157.3,
+        "p90": 184.8,
+        "p95": 192.3,
+        "p99": 244.1,
+        "max": 247.7
+      },
+      "statuses": {
+        "200": 150
+      },
+      "networkErrors": 0,
+      "errorRatePct": 0
+    },
+    {
+      "scenario": "AI triage (local engine + writes)",
+      "requests": 60,
+      "concurrency": 6,
+      "durationS": 3.65,
+      "rps": 16.5,
+      "latencyMs": {
+        "min": 27.7,
+        "mean": 354.3,
+        "p50": 192,
+        "p90": 450.9,
+        "p95": 678.3,
+        "p99": 3330.1,
+        "max": 3330.1
+      },
+      "statuses": {
+        "201": 60
+      },
+      "networkErrors": 0,
+      "errorRatePct": 0
+    }
+  ]
+}
