@@ -3,6 +3,7 @@ import { PrismaService } from '../database/prisma.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { EmailService } from './email.service';
 import { buildMeta, parsePagination, type PageQuery } from '../common/pagination';
+import type { AuthUser } from '../common/auth-user';
 
 function escapeHtml(value: string): string {
   return value
@@ -66,6 +67,21 @@ export class NotificationsService {
       this.logger.warn(`Failed to create notification: ${(err as Error).message}`);
       return null;
     }
+  }
+
+  /** Send a test email to the caller through the configured transport. */
+  async sendTestEmail(user: AuthUser) {
+    const result = await this.email.sendEmail({
+      to: user.email,
+      subject: 'ResolveIQ test email',
+      text: 'This is a test email from your ResolveIQ notification settings. If you received it, email delivery is working.',
+    });
+    return {
+      ...result,
+      delivered: result.success === true,
+      transport: this.email.transportKind,
+      to: user.email,
+    };
   }
 
   private async deliverEmail(

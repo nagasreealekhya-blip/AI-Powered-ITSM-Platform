@@ -102,6 +102,18 @@ A second pass closed the audit findings and turned the remaining "CRUD shell" mo
 - Added 3 Jest tests for the email service (success, missing recipient, transport failure).
 - **Verification (Pass 4)**: **45/45 API Jest (11 suites)**, 7/7 Vitest, web + API TypeScript builds clean.
 
+### Pass 4 (continued) — upload security, email test endpoint, mobile a11y
+
+- **Attachment upload security**: extension/MIME allowlist (`common/upload.validation.ts`) rejects executables
+  and scripts with a 400; downloads send `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+- **Admin email test endpoint**: `POST /notifications/email-test` (`NOTIFICATION_MANAGE`) verifies the
+  configured transport and reports `delivered`/`transport`.
+- **Mobile accessibility gate**: `a11y-mobile.spec.ts` runs the axe WCAG 2.1 A/AA scan on Dashboard, Incidents,
+  Catalog and Knowledge at 390×844.
+- **Verification (Pass 4 final)**: **45/45 API Jest (11 suites)**, **7/7 Vitest**, **54/54 smoke checks**
+  (+3: .txt accepted, .exe rejected, email test), **14/14 Playwright** (2 walkthrough + 2 RBAC + 6 desktop a11y
+  + 4 mobile a11y) — all green locally and in CI.
+
 ## Suggested next sprint
 
 - Expand Jest service-level coverage (resource query builder, incident orchestration) toward the 70% target.

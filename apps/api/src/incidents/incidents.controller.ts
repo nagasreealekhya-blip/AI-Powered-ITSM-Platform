@@ -20,6 +20,7 @@ import { IncidentsService } from './incidents.service';
 import { CreateCommentDto, CreateIncidentDto, TransitionIncidentDto, UpdateIncidentDto } from './dto/incident.dto';
 import { CurrentUser } from '../common/decorators';
 import { incidentStorage } from '../common/upload.storage';
+import { attachmentFileFilter } from '../common/upload.validation';
 import { env } from '../config/env';
 import type { AuthUser } from '../common/auth-user';
 
@@ -91,6 +92,7 @@ export class IncidentsController {
     FileInterceptor('file', {
       storage: incidentStorage,
       limits: { fileSize: env.MAX_ATTACHMENT_SIZE_MB * 1024 * 1024 },
+      fileFilter: attachmentFileFilter,
     }),
   )
   async upload(
@@ -110,6 +112,9 @@ export class IncidentsController {
     @Res() res: Response,
   ) {
     const attachment = await this.incidents.getAttachment(attachmentId, user);
+    // Serve strictly as a download; never let the browser render/sniff it.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `attachment; filename="${attachment.originalName.replace(/["\\]/g, '_')}"`);
     return res.download(attachment.path, attachment.originalName);
   }
 }

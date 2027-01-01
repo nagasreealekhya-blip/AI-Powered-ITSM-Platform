@@ -30,9 +30,12 @@ The following audit findings were **closed** in the hardening/feature pass:
 3. **Redis/BullMQ** — Redis is included in Compose and the app is ready for it, but background work
    (SLA scan, outbox relay) currently runs as in-process timers so the app works with zero external services.
    Move these to BullMQ workers for horizontal scaling.
-4. **Email & object storage** — SMTP email delivery via nodemailer is wired behind `SMTP_*` /
+4. **Email & object storage** - SMTP email delivery via nodemailer is wired behind `SMTP_*` /
    `EMAIL_NOTIFICATIONS_ENABLED` (with an in-memory JSON transport fallback when no host is set) and respects
-   per-user `emailEnabled` preferences. S3/MinIO attachment storage is not wired; attachments use local disk.
+   per-user `emailEnabled` preferences; an admin test endpoint verifies the pipeline. Attachment uploads
+   enforce an extension/MIME allowlist (executables and scripts are rejected) and download with
+   `Content-Disposition: attachment` + `nosniff`. S3/MinIO attachment storage is not wired; attachments use
+   local disk.
 5. **Rate-limit tuning** — `helmet()` security headers, a global `@nestjs/throttler` limit
    (300 req/min/IP, with `trust proxy` enabled) and a stricter 12 req/min policy on `/auth/*` are active.
    Add Redis-backed **distributed** limits when running multiple API instances (current limits are per-process).
@@ -70,10 +73,10 @@ The following audit findings were **closed** in the hardening/feature pass:
     against PostgreSQL/Redis on production-like hardware (or a distributed k6/Artillery run) is still needed.
 16. **Kubernetes manifests / Grafana dashboards** — not included in this rebuilt version; Docker Compose +
     Nginx + health checks + structured logs are provided.
-17. **Accessibility** — automated axe-core scans report 0 WCAG 2.1 A/AA violations across 11 desktop pages
-    (including the notification-badge accessible-name and muted-text contrast fixes from the hardening pass),
-    and 6 routes are gated in CI. Manual screen-reader testing, keyboard-only end-to-end flows and
-    mobile-width scans are still recommended before claiming full WCAG conformance.
+17. **Accessibility** - automated axe-core scans report 0 WCAG 2.1 A/AA violations across 11 desktop pages
+    (including the notification-badge accessible-name and muted-text contrast fixes from the hardening pass).
+    CI gates 6 desktop routes plus 4 mobile-viewport scans (390×844). Manual screen-reader testing and
+    keyboard-only end-to-end flows are still recommended before claiming full WCAG conformance.
 
 ## Notes on the legacy audit documents
 

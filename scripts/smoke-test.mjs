@@ -240,6 +240,22 @@ async function main() {
   const scan = await call('POST', '/sla/scan', {}, token);
   check('Manual SLA scan returns breach/escalation counts', [200, 201].includes(scan.status) && typeof scan.data?.response === 'number' && typeof scan.data?.escalations === 'number', JSON.stringify(scan.data).slice(0, 140));
 
+  // ── Attachment upload security ────────────────────────────────────────────
+  const goodForm = new FormData();
+  goodForm.append('file', new Blob(['ResolveIQ smoke attachment content'], { type: 'text/plain' }), 'smoke-note.txt');
+  const goodUpload = await fetch(`${API}/incidents/inc-001/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: goodForm });
+  const goodUploadData = await goodUpload.json().catch(() => null);
+  check('Attachment upload accepts .txt', goodUpload.status === 201 && goodUploadData?.originalName === 'smoke-note.txt', `got ${goodUpload.status}`);
+
+  const badForm = new FormData();
+  badForm.append('file', new Blob([Buffer.from([0x4d, 0x5a])], { type: 'application/octet-stream' }), 'payload.exe');
+  const badUpload = await fetch(`${API}/incidents/inc-001/attachments`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: badForm });
+  check('Attachment upload rejects .exe (400)', badUpload.status === 400, `got ${badUpload.status}`);
+
+  // ── Email pipeline (json transport in dev, SMTP when configured) ──────────
+  const emailTest = await call('POST', '/notifications/email-test', {}, token);
+  check('Test email delivered through configured transport', [200, 201].includes(emailTest.status) && emailTest.data?.delivered === true && ['json', 'smtp'].includes(emailTest.data?.transport), JSON.stringify(emailTest.data).slice(0, 140));
+
   // ── TOTP MFA lifecycle (always disables at the end) ───────────────────────
   const adminEmail = 'admin@resolveiq.local';
   const mfaSetup = await call('POST', '/auth/mfa/setup', {}, token);

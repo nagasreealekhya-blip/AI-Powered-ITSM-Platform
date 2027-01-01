@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Permissions } from '@resolveiq/shared';
 import { NotificationsService } from './notifications.service';
-import { CurrentUser } from '../common/decorators';
+import { CurrentUser, RequirePermissions } from '../common/decorators';
 import type { AuthUser } from '../common/auth-user';
 
 @ApiTags('notifications')
@@ -33,6 +34,13 @@ export class NotificationsController {
   @Get('preferences')
   getPrefs(@CurrentUser() user: AuthUser) {
     return this.notifications.getPreferences(user.id);
+  }
+
+  @Post('email-test')
+  @RequirePermissions(Permissions.NOTIFICATION_MANAGE)
+  @ApiOperation({ summary: 'Send a test email through the configured transport' })
+  emailTest(@CurrentUser() user: AuthUser) {
+    return this.notifications.sendTestEmail(user);
   }
 
   @Patch('preferences')

@@ -2,7 +2,7 @@
 
 The project uses layered testing: fast API smoke/E2E checks, Jest/Vitest unit tests, Playwright for browser E2E, axe-core for WCAG 2.1 A/AA accessibility scans, and a zero-dependency load harness for performance baselines.
 
-## 1. API smoke suite (51 checks, currently passing)
+## 1. API smoke suite (54 checks, currently passing)
 
 With the API running on `:3001` and the database seeded:
 
@@ -25,6 +25,8 @@ It verifies:
 - **request lifecycle**: create → submit → lead approve → agent fulfil → comment, with 403 for end-user approval
 - **knowledge versioning**, **saved-report execution**, the **manual SLA scan**, and the
   **TOTP MFA lifecycle** (setup → enable → challenged login → valid/invalid code → disable)
+- **attachment upload security**: a .txt upload is accepted and an .exe upload is rejected (400)
+- **email pipeline**: the admin test endpoint delivers through the configured transport (json in dev, SMTP in prod)
 
 ## 2. Unit tests (Jest + ts-jest)
 
@@ -66,7 +68,7 @@ npx playwright test --config apps/web/playwright.config.ts
 $env:E2E_BASE_URL="http://localhost:5173"; npx playwright test --config apps/web/playwright.config.ts
 ```
 
-Specs — **10 Playwright tests total**:
+Specs - **14 Playwright tests total**:
 
 - `apps/web/e2e/app.spec.ts`:
   1. **Full walkthrough** — logs in, visits all 11 modules, asserts key headings, opens the AI copilot,
@@ -74,6 +76,8 @@ Specs — **10 Playwright tests total**:
   2. **Incident lifecycle in the UI** — opens the create modal, runs AI Analyze, submits and lands on the new detail page.
 - `apps/web/e2e/rbac.spec.ts` — **2 role-based-access tests**: an end user sees only self-service nav and gets
   the no-access panel on `/admin` and `/reports`; an administrator sees the Admin area and approval queue.
+- `apps/web/e2e/a11y-mobile.spec.ts` — **4 mobile-viewport accessibility tests** (Dashboard, Incidents,
+  Catalog, Knowledge at 390×844) running the same axe-core WCAG gate on small screens.
 - `apps/web/e2e/a11y.spec.ts` — **6 accessibility tests** (Dashboard, Incidents, Incident detail, Catalog,
   Knowledge, Admin): logs in, runs axe-core with the `wcag2a`, `wcag21a`, `wcag2aa`, `wcag21aa` tags and fails
   on any critical/serious violation.
@@ -130,11 +134,11 @@ from a single development machine — use them for relative regressions, not pro
 `.github/workflows/ci.yml` runs on every push to `main`/`master` and on every pull request, with two jobs:
 
 1. **API — build, unit & smoke:** `npm ci` → build `@resolveiq/shared` → Prisma generate → build API →
-   Jest unit tests → `prisma migrate deploy` + seed (SQLite) → start API → 51 smoke checks. The API log is
+   Jest unit tests -> prisma migrate deploy + seed (SQLite) -> start API -> 54 smoke checks. The API log is
    uploaded as an artifact when a step fails.
 2. **Web — build, unit & E2E:** `npm ci` → Prisma generate → build all workspaces → web `tsc --noEmit`
-   + Vitest → SQLite push + seed → install Chromium → start API and `vite preview` on :4173 →
-   Playwright walkthrough, RBAC **and accessibility suite (10 tests)**. On failure the Playwright report and
+   + Vitest → migrate deploy + seed → install Chromium → start API and `vite preview` on :4173 →
+   Playwright walkthrough, RBAC **and accessibility suite (14 tests)**. On failure the Playwright report and
    server logs are uploaded as artifacts.
 
 Both jobs are self-contained and use SQLite, so no external services or repository secrets are required.
