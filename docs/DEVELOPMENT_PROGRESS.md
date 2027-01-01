@@ -127,9 +127,20 @@ A second pass closed the audit findings and turned the remaining "CRUD shell" mo
 - **Verification (Pass 5)**: **52/52 API Jest (12 suites)**, **7/7 Vitest**, **56/56 smoke checks**
   (+2: recovery-code login accepted, replay rejected), **14/14 Playwright** — green locally and in CI.
 
+### Pass 6 — expanded service-level unit coverage
+
+- Added Jest service specs for **incidents** (create/SLA dates/outbox/workflow hooks, list scoping and filters,
+  validated transitions, field-level update restrictions, internal-note authorization, soft delete),
+  **SLA** (policy resolution, business-hours due dates, response/resolution breach scanning, dedupe, escalations),
+  **analytics** (row-scoped dashboard queries, CSV formula-injection neutralization, saved-report execution) and
+  **users** (password hashing, duplicate-email conflict, soft delete).
+- Expanded the **resources** spec with query-builder scoping/filter/search/pagination, collision-safe business
+  number retry and soft-delete coverage.
+- **Verification (Pass 6)**: **85/85 API Jest (16 suites)**, **7/7 Vitest** — all green locally.
+
 ## Suggested next sprint
 
-- Expand Jest service-level coverage (resource query builder, incident orchestration) toward the 70% target.
+- Extend Jest service-level coverage to auth flows, notifications/outbox relay and AI orchestration toward the 70% target.
 - Add a PostgreSQL-specific migration history for production Postgres (the committed baseline is SQLite).
 - Add PostgreSQL RLS policies and a pgvector-backed semantic retrieval upgrade for the RAG assistant.
 - Wire S3/MinIO attachment storage behind environment configuration; encrypt MFA secrets at rest; move SLA scan, email delivery and outbox relay into BullMQ workers.

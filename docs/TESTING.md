@@ -38,17 +38,21 @@ npm run test:cov -w @resolveiq/api
 
 The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 
-**Current unit coverage - 52 API tests / 12 suites + 7 web tests / 2 files, all passing:**
+**Current unit coverage - 85 API tests / 16 suites + 7 web tests / 2 files, all passing:**
 
 - `src/sla/sla-time.spec.ts` — raw + business-hours/weekend SLA math.
+- `src/sla/sla.service.spec.ts` — policy resolution, business-hours due dates, response/resolution breach scanning, dedupe and escalation creation.
 - `src/ai/local.engine.spec.ts` — classification, severity/priority, cosine/Jaccard similarity, runbooks.
 - `src/common/pagination.spec.ts` — pagination clamping, search/sort parsing, metadata, filter cleanup.
 - `src/domain.spec.ts` — shared priority matrix, incident state graph, RBAC boundaries.
 - `src/workflow/workflow.engine.spec.ts` — condition operators, AND matching, JSON-array parsing.
 - `src/outbox/webhook.security.spec.ts` — HMAC signing and signature verification.
 - `src/incidents/incident-access.service.spec.ts` — staff/owner/assignee/watcher access and scoped where-clauses.
+- `src/incidents/incidents.service.spec.ts` — incident create/SLA dates/outbox/workflow hooks, list scoping and filters, validated transitions, field-level update restrictions, internal-note authorization and soft delete.
 - `src/requests/requests.service.spec.ts` — submit/approve/reject/fulfil/comment authorization and transitions.
-- `src/resources/resources.service.spec.ts` — permission matrix and self-service field/owner enforcement.
+- `src/resources/resources.service.spec.ts` — permission matrix, self-service field/owner enforcement, query-builder scoping/filtering/pagination, collision-safe number retry and soft delete.
+- `src/analytics/analytics.service.spec.ts` — row-scoped dashboard queries, CSV formula-injection neutralization and saved-report execution.
+- `src/users/users.service.spec.ts` — password hashing on create/update, duplicate-email conflict and soft delete.
 - `src/auth/totp.spec.ts` - base32 round-trip, TOTP generation/verification and provisioning URI.
 - `src/auth/mfa-crypto.spec.ts` - AES-256-GCM secret encryption round-trip/tamper, recovery-code generation,
   hashing and single-use consumption semantics.
@@ -57,7 +61,7 @@ The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 - `apps/web/src/lib/permissions.test.ts` (Vitest) — permission-aware nav filtering and OR permissions.
 
 Add further `*.spec.ts` next to services; mock `PrismaService`, `NotificationsService` and providers.
-Next priority targets: the resource registry/query builder and the incident service workflow.
+Next priority targets: auth flows, notifications/outbox relay and the AI orchestration/fallback chain.
 
 ## 3. Browser E2E (Playwright + Chromium)
 

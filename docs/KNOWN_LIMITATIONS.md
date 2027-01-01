@@ -64,10 +64,12 @@ The following audit findings were **closed** in the hardening/feature pass:
 
 ## Testing / DevOps
 
-14. **Unit coverage** — 38 API tests (Jest: SLA math, AI engine, pagination, domain rules, workflow engine,
-    webhook signing, incident access scope, request lifecycle, resource authorization) and 7 web tests
-    (Vitest: utils + permission/nav filtering) pass in CI; deeper specs for the resource query builder and
-    incident service orchestration are the next step toward the documented 70–80% target.
+14. **Unit coverage** — 85 API tests across 16 Jest suites (SLA math/policies/breaches/escalations, AI engine,
+    pagination, domain rules, workflow engine, webhook signing, incident access scope, incidents service, request
+    lifecycle, resource authorization/query builder/soft delete, analytics dashboard/CSV/reports, users service,
+    TOTP, MFA crypto, SMTP email delivery) and 7 web tests (Vitest: utils + permission/nav filtering) pass in CI;
+    further service-level specs (auth flows, notifications/outbox relay, AI orchestration) are the next step
+    toward the documented 70–80% target.
 15. **Load testing** — `scripts/load-test.mjs` provides a zero-dependency concurrent benchmark and the baseline
     is published in `docs/PERFORMANCE.md`. Results are from a single dev machine on SQLite; capacity planning
     against PostgreSQL/Redis on production-like hardware (or a distributed k6/Artillery run) is still needed.

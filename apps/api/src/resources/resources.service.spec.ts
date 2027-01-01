@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { ForbiddenException } from '@nestjs/common';
 import { ResourcesService } from './resources.service';
 import { RESOURCE_REGISTRY, type ResourceConfig } from './resource.registry';
@@ -8,9 +9,13 @@ const sam = { id: 'u-sam', role: 'END_USER', tenantId: 't1' } as AuthUser;
 const agent = { id: 'u-agent', role: 'AGENT', tenantId: 't1' } as AuthUser;
 
 function makeService() {
-  const serviceRequest = {
+  const serviceRequest: any = {
     count: jest.fn(async () => 0),
     create: jest.fn(async ({ data }: any) => ({ id: 'r1', ...data })),
+    findMany: jest.fn(async () => []),
+    findFirst: jest.fn(async () => null),
+    update: jest.fn(async ({ data }: any) => ({ id: 'r1', ...data })),
+    delete: jest.fn(async () => ({})),
   };
   const prisma: any = { serviceRequest };
   const audit = { log: jest.fn().mockResolvedValue(undefined) };
@@ -69,5 +74,77 @@ describe('ResourcesService self-service create (requests)', () => {
     expect(data.assigneeId).toBeUndefined();
     // The request workflow hook is invoked for the REQUEST entity.
     expect(workflow.run).toHaveBeenCalledWith('REQUEST', 'CREATE', expect.any(Object), sam);
+  });
+});
+
+
+describe('ResourcesService.list (query builder)', () => {
+  it('applies tenant scoping, filters, search and pagination', async () => {
+    const { service, serviceRequest } = makeService();
+    serviceRequest.findMany.mockResolvedValueOnce([
+      { id: 'r1', title: 'Laptop', formData: '{"model":"X1"}', tenantId: 't1' },
+    ]);
+    serviceRequest.count.mockResolvedValueOnce(1);
+
+    const page = await service.list('requests', RESOURCE_REGISTRY.requests, { status: 'APPROVED', q: 'laptop', page: '2', pageSize: '5' } as any, admin);
+
+    const args = serviceRequest.findMany.mock.calls[0][0];
+    expect(args.where).toEqual(expect.objectContaining({ tenantId: 't1', status: 'APPROVED' }));
+    // requests search spans number + title
+    expect(args.where.OR).toEqual([
+      { number: { contains: 'laptop' } },
+      { title: { contains: 'laptop' } },
+    ]);
+    expect(args.skip).toBe(5);
+    expect(args.take).toBe(5);
+    expect(page.meta.total).toBe(1);
+    expect(page.data[0].formData).toEqual({ model: 'X1' }); // hydrated JSON
+  });
+
+  it('scopes list queries to the owner for self-service users', async () => {
+    const { service, serviceRequest } = makeService();
+    serviceRequest.findMany.mockResolvedValueOnce([]);
+    serviceRequest.count.mockResolvedValueOnce(0);
+
+    await service.list('requests', RESOURCE_REGISTRY.requests, {} as any, sam);
+
+    const where = serviceRequest.findMany.mock.calls[0][0].where;
+    expect(where.requesterId).toBe('u-sam');
+  });
+});
+
+describe('ResourcesService.number generation', () => {
+  it('retries the business number on a unique-constraint collision', async () => {
+    const { service, serviceRequest } = makeService();
+    let calls = 0;
+    serviceRequest.count.mockImplementation(async () => ++calls);
+    serviceRequest.create
+      .mockImplementationOnce(() => { throw new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'test' }); })
+      .mockImplementationOnce(async ({ data }: any) => ({ id: 'r2', ...data }));
+
+    const created = await service.create('requests', RESOURCE_REGISTRY.requests, { title: 'Retry me' }, admin);
+
+    expect(serviceRequest.create).toHaveBeenCalledTimes(2);
+    // Two count calls happened (initial + post-collision recompute); the number
+    // is count+1, so the retry must carry a strictly higher business number.
+    expect(serviceRequest.count).toHaveBeenCalledTimes(2);
+    expect(created.number).toBe('REQ-2027-000003');
+  });
+});
+
+describe('ResourcesService.remove', () => {
+  it('soft-deletes resources flagged with deletedAt instead of destroying rows', async () => {
+    const { service, serviceRequest } = makeService();
+    const config = { ...RESOURCE_REGISTRY.requests };
+    serviceRequest.findFirst.mockResolvedValueOnce({ id: 'r1', deletedAt: null });
+    serviceRequest.update.mockResolvedValueOnce({ id: 'r1', deletedAt: new Date() });
+
+    const result = await service.remove('requests', config, 'r1', admin);
+
+    expect(result.success).toBe(true);
+    expect(serviceRequest.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ deletedAt: expect.any(Date) }) }),
+    );
+    expect(serviceRequest.delete).not.toHaveBeenCalled();
   });
 });
