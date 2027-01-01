@@ -271,7 +271,26 @@ export class ResourcesService {
       data.number = await this.nextNumber(config, user);
     }
 
-    const row = await this.delegate(config).create({ data });
+    // Numbered resources derive their business number from a count; retry a
+    // unique-constraint collision instead of failing the request.
+    let row: any;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        row = await this.delegate(config).create({ data });
+        break;
+      } catch (e) {
+        if (
+          e instanceof Prisma.PrismaClientKnownRequestError &&
+          e.code === 'P2002' &&
+          config.numberPrefix &&
+          attempt < 3
+        ) {
+          data.number = await this.nextNumber(config, user);
+          continue;
+        }
+        throw e;
+      }
+    }
     const hydrated = this.hydrate(config, row);
 
     await this.audit.log({

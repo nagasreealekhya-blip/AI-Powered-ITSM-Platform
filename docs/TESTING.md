@@ -34,7 +34,7 @@ npm run test:cov -w @resolveiq/api
 
 The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 
-**Current unit coverage — 24 API tests / 6 suites + 7 web tests / 2 files, all passing:**
+**Current unit coverage — 38 API tests / 9 suites + 7 web tests / 2 files, all passing:**
 
 - `src/sla/sla-time.spec.ts` — raw + business-hours/weekend SLA math.
 - `src/ai/local.engine.spec.ts` — classification, severity/priority, cosine/Jaccard similarity, runbooks.
@@ -42,6 +42,9 @@ The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 - `src/domain.spec.ts` — shared priority matrix, incident state graph, RBAC boundaries.
 - `src/workflow/workflow.engine.spec.ts` — condition operators, AND matching, JSON-array parsing.
 - `src/outbox/webhook.security.spec.ts` — HMAC signing and signature verification.
+- `src/incidents/incident-access.service.spec.ts` — staff/owner/assignee/watcher access and scoped where-clauses.
+- `src/requests/requests.service.spec.ts` — submit/approve/reject/fulfil/comment authorization and transitions.
+- `src/resources/resources.service.spec.ts` — permission matrix and self-service field/owner enforcement.
 - `apps/web/src/lib/utils.test.ts` (Vitest) — class merging, tone maps, initials.
 - `apps/web/src/lib/permissions.test.ts` (Vitest) — permission-aware nav filtering and OR permissions.
 
@@ -60,12 +63,14 @@ npx playwright test --config apps/web/playwright.config.ts
 $env:E2E_BASE_URL="http://localhost:5173"; npx playwright test --config apps/web/playwright.config.ts
 ```
 
-Specs — **8 Playwright tests total**:
+Specs — **10 Playwright tests total**:
 
 - `apps/web/e2e/app.spec.ts`:
   1. **Full walkthrough** — logs in, visits all 11 modules, asserts key headings, opens the AI copilot,
      switches to Kanban, captures 14 screenshots into `docs/screenshots/`, and fails on any uncaught `pageerror`.
   2. **Incident lifecycle in the UI** — opens the create modal, runs AI Analyze, submits and lands on the new detail page.
+- `apps/web/e2e/rbac.spec.ts` — **2 role-based-access tests**: an end user sees only self-service nav and gets
+  the no-access panel on `/admin` and `/reports`; an administrator sees the Admin area and approval queue.
 - `apps/web/e2e/a11y.spec.ts` — **6 accessibility tests** (Dashboard, Incidents, Incident detail, Catalog,
   Knowledge, Admin): logs in, runs axe-core with the `wcag2a`, `wcag21a`, `wcag2aa`, `wcag21aa` tags and fails
   on any critical/serious violation.
@@ -126,7 +131,7 @@ from a single development machine — use them for relative regressions, not pro
    uploaded as an artifact when a step fails.
 2. **Web — build, unit & E2E:** `npm ci` → Prisma generate → build all workspaces → web `tsc --noEmit`
    + Vitest → SQLite push + seed → install Chromium → start API and `vite preview` on :4173 →
-   Playwright walkthrough **and accessibility suite (8 tests)**. On failure the Playwright report and
+   Playwright walkthrough, RBAC **and accessibility suite (10 tests)**. On failure the Playwright report and
    server logs are uploaded as artifacts.
 
 Both jobs are self-contained and use SQLite, so no external services or repository secrets are required.

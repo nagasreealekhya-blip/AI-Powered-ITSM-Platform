@@ -74,12 +74,21 @@ A second pass closed the audit findings and turned the remaining "CRUD shell" mo
   (6 suites) and **7/7 Vitest**; **44/44 smoke checks**; **8/8 Playwright** (2 E2E + 6 a11y); full 11-page
   axe scan **0 violations**.
 
+### Hardening pass 2 — same day
+
+- Collision-safe business numbers with unique-constraint retry for incidents and generic numbered resources.
+- Production 5xx responses no longer leak raw internal/Prisma messages (full detail stays in server logs).
+- Added **14 API unit tests** (incident access scope, request lifecycle, resource authorization/self-write) and
+  **2 RBAC Playwright tests** (end-user nav/route guards vs admin approval queue).
+- **Final verification**: **38/38 API Jest (9 suites)**, **7/7 Vitest**, **44/44 smoke**, **10/10 Playwright**
+  (2 walkthrough + 2 RBAC + 6 a11y), 11-page axe scan **0 violations**; CI green on the pushed commit.
+
 ## Suggested next sprint
 
-- Expand Jest service-level coverage (resource registry/query builder, incident workflow) toward the 70% target.
+- Expand Jest service-level coverage (resource query builder, incident orchestration) toward the 70% target.
 - Commit a baseline Prisma migration history instead of using `prisma db push` only.
 - Add PostgreSQL RLS policies and a pgvector-backed semantic retrieval upgrade for the RAG assistant.
 - Wire SMTP email and S3/MinIO attachments behind environment configuration; move SLA scan and outbox relay into BullMQ workers.
 - Re-run the load harness against a PostgreSQL/Redis staging deployment and add a distributed k6/Artillery scenario if needed; publish Docker images and deploy the Compose stack to a VPS.
-- Add per-route auth throttling and a TOTP MFA enrollment/verification flow in the UI.
+- Add a TOTP MFA enrollment/verification flow in the UI (schema fields already exist).
 - Extend the axe-core gate to the remaining routes at mobile width and add keyboard-only interaction tests.

@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import {
   computePriority,
   INCIDENT_TRANSITIONS,
@@ -58,11 +59,16 @@ export class IncidentsService {
     const priority = dto.priority ?? computePriority(impact as any, urgency as any);
     const slaDates = await this.sla.computeDueDates(priority, dto.category);
 
-    const incident = await this.prisma.incident.create({
-      data: {
-        tenantId: user.tenantId,
-        number: await this.nextNumber(),
-        title: dto.title,
+    // Retry on the (tenantId, number) unique constraint: numbers are derived
+    // from a count, so two concurrent creates could otherwise collide.
+    let incident: any;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        incident = await this.prisma.incident.create({
+          data: {
+            tenantId: user.tenantId,
+            number: await this.nextNumber(),
+            title: dto.title,
         description: dto.description ?? null,
         category: dto.category ?? null,
         subcategory: dto.subcategory ?? null,
@@ -78,8 +84,14 @@ export class IncidentsService {
         tags: this.normalizeTags(dto.tags),
         responseDueAt: slaDates.responseDueAt,
         dueAt: slaDates.dueAt,
-      },
-    });
+          },
+        });
+        break;
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002' && attempt < 3) continue;
+        throw e;
+      }
+    }
 
     await this.prisma.incidentHistory.create({
       data: { incidentId: incident.id, actorId: user.id, action: 'CREATED', newValue: incident.status },

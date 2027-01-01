@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
+import { isProd } from '../config/env';
 
 /** Normalizes every error into the stable API error contract. */
 @Catch()
@@ -57,10 +58,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
 
+    // Never return raw internal messages (Prisma/stack details) for 5xx in
+    // production; the full detail is already written to the server log.
+    const safeMessage = status >= 500 && isProd ? 'Internal server error' : message;
+
     response.status(status).json({
       statusCode: status,
       error: code ?? HttpStatus[status] ?? 'Error',
-      message,
+      message: safeMessage,
       code,
       requestId: request.requestId,
       timestamp: new Date().toISOString(),
