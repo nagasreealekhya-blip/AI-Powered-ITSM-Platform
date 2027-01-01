@@ -12,7 +12,10 @@ ResolveIQ implements defense-in-depth appropriate for an internal/enterprise ITS
 - Public registration always assigns the `END_USER` role — clients cannot self-assign privileged roles.
 - Login history records success/failure, IP and user agent. Account status (`ACTIVE/INACTIVE/SUSPENDED`)
   is enforced at login.
-- Optional TOTP MFA fields exist on the user model; the challenge flow is a documented extension point.
+- **TOTP MFA (RFC 6238)** is implemented end-to-end without external dependencies: authenticated
+  `mfa/setup|enable|disable` endpoints, a login challenge (`{ mfaRequired: true }` until a valid 6-digit
+  code is supplied), a Profile enrollment/management UI, ±1 time-step drift tolerance and a smoke lifecycle test.
+  Secrets are stored in `User.mfaSecret`; consider encrypting them at rest with a KMS key in production.
 
 ## Authorization (RBAC)
 

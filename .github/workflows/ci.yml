@@ -44,10 +44,10 @@ jobs:
       - name: Unit tests (Jest)
         run: npm run test -w @resolveiq/api
 
-      - name: Create and seed SQLite database
+      - name: Apply migrations and seed SQLite database
         working-directory: apps/api
         run: |
-          npx prisma db push
+          npx prisma migrate deploy
           npm run db:seed
 
       - name: Start API and run smoke tests
@@ -91,10 +91,10 @@ jobs:
           npm run typecheck -w @resolveiq/web
           npm run test -w @resolveiq/web
 
-      - name: Create and seed SQLite database
+      - name: Apply migrations and seed SQLite database
         working-directory: apps/api
         run: |
-          npx prisma db push
+          npx prisma migrate deploy
           npm run db:seed
 
       - name: Install Playwright Chromium

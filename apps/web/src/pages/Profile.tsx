@@ -72,6 +72,8 @@ export default function Profile() {
           </CardContent>
         </Card>
 
+        <MfaCard />
+
         <Card>
           <CardHeader title="Notification preferences" subtitle="Choose what reaches you" icon={<Bell className="h-5 w-5" />} />
           <CardContent className="space-y-3">
@@ -112,5 +114,105 @@ function Info({ label, value }: { label: string; value: string }) {
       <p className="text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
       <p className="truncate text-[13px] font-bold">{value}</p>
     </div>
+  );
+}
+
+function MfaCard() {
+  const { user } = useAuth();
+  const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const enabled = Boolean(user?.mfaEnabled);
+
+  const syncUser = (mfaEnabled: boolean) =>
+    useAuth.setState((s) => ({ user: s.user ? { ...s.user, mfaEnabled } : s.user }));
+
+  const startSetup = async () => {
+    setBusy(true);
+    try {
+      const { data } = await api.post('/auth/mfa/setup');
+      setSetup({ secret: data.secret, otpauthUrl: data.otpauthUrl });
+      toast.success('Secret generated — add it to your authenticator app');
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const enable = async () => {
+    setBusy(true);
+    try {
+      await api.post('/auth/mfa/enable', { code });
+      syncUser(true);
+      setSetup(null);
+      setCode('');
+      toast.success('Two-factor authentication enabled');
+    } catch (e) {
+      toast.error(errorMessage(e, 'Invalid code'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disable = async () => {
+    setBusy(true);
+    try {
+      await api.post('/auth/mfa/disable', { code });
+      syncUser(false);
+      setCode('');
+      toast.success('Two-factor authentication disabled');
+    } catch (e) {
+      toast.error(errorMessage(e, 'Invalid code'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title="Two-factor authentication" subtitle="TOTP authenticator app · RFC 6238" icon={<ShieldCheck className="h-5 w-5" />} />
+      <CardContent className="space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : 'bg-border'}`} />
+          <p className="text-[13.5px] font-bold">{enabled ? 'Enabled — your account requires a 6-digit code at sign-in.' : 'Not enabled.'}</p>
+        </div>
+
+        {!enabled && !setup && (
+          <Button variant="outline" loading={busy} onClick={startSetup}>
+            <KeyRound className="h-4 w-4" /> Set up authenticator
+          </Button>
+        )}
+
+        {!enabled && setup && (
+          <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
+            <div>
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">1 · Add this secret</p>
+              <code className="mt-1 block select-all break-all rounded-lg bg-card px-3 py-2 font-mono text-[13px] font-bold tracking-widest">{setup.secret}</code>
+              <a href={setup.otpauthUrl} className="mt-1.5 inline-block text-[12.5px] font-bold text-primary hover:underline">
+                Or open the otpauth link in your authenticator app →
+              </a>
+            </div>
+            <div>
+              <p className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">2 · Enter the 6-digit code</p>
+              <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" inputMode="numeric" maxLength={6} className="max-w-[200px] text-center font-bold tracking-[0.4em]" />
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" loading={busy} disabled={code.length !== 6} onClick={enable}>Verify &amp; enable</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setSetup(null); setCode(''); }}>Cancel</Button>
+            </div>
+          </div>
+        )}
+
+        {enabled && (
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label="Confirm with a code to disable">
+              <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" inputMode="numeric" maxLength={6} className="w-[180px] text-center font-bold tracking-[0.4em]" />
+            </Field>
+            <Button variant="danger" size="sm" loading={busy} disabled={code.length !== 6} onClick={disable}>Disable MFA</Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

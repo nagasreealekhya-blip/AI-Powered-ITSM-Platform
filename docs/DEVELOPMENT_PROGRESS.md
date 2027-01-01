@@ -80,15 +80,25 @@ A second pass closed the audit findings and turned the remaining "CRUD shell" mo
 - Production 5xx responses no longer leak raw internal/Prisma messages (full detail stays in server logs).
 - Added **14 API unit tests** (incident access scope, request lifecycle, resource authorization/self-write) and
   **2 RBAC Playwright tests** (end-user nav/route guards vs admin approval queue).
-- **Final verification**: **38/38 API Jest (9 suites)**, **7/7 Vitest**, **44/44 smoke**, **10/10 Playwright**
+- **Final verification (Pass 2)**: **38/38 API Jest (9 suites)**, **7/7 Vitest**, **44/44 smoke**, **10/10 Playwright**
   (2 walkthrough + 2 RBAC + 6 a11y), 11-page axe scan **0 violations**; CI green on the pushed commit.
+
+### Pass 3 — migrations + TOTP MFA
+
+- Added the first committed **Prisma baseline migration** (`20270101000000_init`, SQLite), verified with
+  `migrate deploy` + seed on a fresh database; CI now runs `prisma migrate deploy` in both jobs.
+- Implemented dependency-free **RFC 6238 TOTP MFA**: `auth/totp.ts` (+spec), `mfa/setup|enable|disable`
+  endpoints, login challenge (`{ mfaRequired: true }`), auth-store/Login code step, and a Profile MFA card.
+- Smoke suite gained a 7-check MFA lifecycle (setup → enable → challenged login → valid/invalid code → disable).
+- **Final verification (Pass 3)**: **42/42 API Jest (10 suites)**, **7/7 Vitest**, **51/51 smoke**,
+  **10/10 Playwright**, 11-page axe scan **0 violations**.
 
 ## Suggested next sprint
 
 - Expand Jest service-level coverage (resource query builder, incident orchestration) toward the 70% target.
-- Commit a baseline Prisma migration history instead of using `prisma db push` only.
+- Add a PostgreSQL-specific migration history for production Postgres (the committed baseline is SQLite).
 - Add PostgreSQL RLS policies and a pgvector-backed semantic retrieval upgrade for the RAG assistant.
 - Wire SMTP email and S3/MinIO attachments behind environment configuration; move SLA scan and outbox relay into BullMQ workers.
 - Re-run the load harness against a PostgreSQL/Redis staging deployment and add a distributed k6/Artillery scenario if needed; publish Docker images and deploy the Compose stack to a VPS.
-- Add a TOTP MFA enrollment/verification flow in the UI (schema fields already exist).
+- Harden MFA with encrypted-at-rest secrets, recovery codes and optional WebAuthn.
 - Extend the axe-core gate to the remaining routes at mobile width and add keyboard-only interaction tests.

@@ -20,7 +20,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('register')
   @ApiOperation({ summary: 'Create a self-service account (END_USER role)' })
   register(@Body() dto: RegisterDto, @Req() req: Request) {
@@ -28,7 +28,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @HttpCode(200)
   @Post('login')
   @ApiOperation({ summary: 'Authenticate and receive access + refresh tokens' })
@@ -65,5 +65,26 @@ export class AuthController {
   @ApiOperation({ summary: 'Change password and revoke all sessions' })
   changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
     return this.auth.changePassword(user, dto.currentPassword, dto.newPassword);
+  }
+
+  @ApiBearerAuth()
+  @Post('mfa/setup')
+  @ApiOperation({ summary: 'Generate a TOTP secret and provisioning URI' })
+  setupMfa(@CurrentUser() user: AuthUser) {
+    return this.auth.setupMfa(user);
+  }
+
+  @ApiBearerAuth()
+  @Post('mfa/enable')
+  @ApiOperation({ summary: 'Verify the first TOTP code and enable MFA' })
+  enableMfa(@CurrentUser() user: AuthUser, @Body() body: { code?: string }) {
+    return this.auth.enableMfa(user, String(body.code ?? ''));
+  }
+
+  @ApiBearerAuth()
+  @Post('mfa/disable')
+  @ApiOperation({ summary: 'Verify a TOTP code and disable MFA' })
+  disableMfa(@CurrentUser() user: AuthUser, @Body() body: { code?: string }) {
+    return this.auth.disableMfa(user, String(body.code ?? ''));
   }
 }

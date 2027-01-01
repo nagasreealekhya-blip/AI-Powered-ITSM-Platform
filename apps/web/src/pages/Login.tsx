@@ -25,6 +25,8 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
 
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -35,8 +37,13 @@ export default function Login() {
         await api.post('/auth/register', { email, password, firstName, lastName });
         toast.success('Account created — signing you in');
       }
-      const user = await login(email.trim().toLowerCase(), password);
-      toast.success(`Welcome back, ${user.firstName ?? user.email}`);
+      const result = await login(email.trim().toLowerCase(), password, mfaRequired ? mfaCode : undefined);
+      if (result?.mfaRequired) {
+        setMfaRequired(true);
+        setLoading(false);
+        return;
+      }
+      toast.success(`Welcome back, ${result?.user?.firstName ?? result?.user?.email ?? ''}`);
       navigate(params.get('redirect') || '/');
     } catch (err) {
       setError(errorMessage(err, 'Unable to sign in'));
@@ -158,10 +165,34 @@ export default function Login() {
               </div>
             </div>
 
+            {mode === 'login' && mfaRequired && (
+              <div className="animate-fade-in">
+                <label className="label" htmlFor="mfaCode">Authenticator code</label>
+                <Input
+                  id="mfaCode"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="123456"
+                  autoFocus
+                  className="text-center text-lg font-bold tracking-[0.5em]"
+                />
+                <button
+                  type="button"
+                  onClick={() => { setMfaRequired(false); setMfaCode(''); }}
+                  className="mt-1.5 text-[12px] font-semibold text-muted-foreground hover:text-primary"
+                >
+                  Use a different account
+                </button>
+              </div>
+            )}
+
             {error && <div className="animate-fade-in rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] font-medium text-destructive">{error}</div>}
 
-            <Button type="submit" size="lg" className="w-full" loading={loading}>
-              {mode === 'login' ? 'Sign in' : 'Create account'} <ArrowRight className="h-4 w-4" />
+            <Button type="submit" size="lg" className="w-full" loading={loading} disabled={mfaRequired && mfaCode.length !== 6}>
+              {mfaRequired ? 'Verify code' : mode === 'login' ? 'Sign in' : 'Create account'} <ArrowRight className="h-4 w-4" />
             </Button>
           </form>
 

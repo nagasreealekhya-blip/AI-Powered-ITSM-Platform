@@ -20,10 +20,11 @@ The following audit findings were **closed** in the hardening/feature pass:
 
 ## Platform / infrastructure
 
-1. **Database provider switch** — the committed Prisma schema defaults to SQLite for zero-config demos.
-   PostgreSQL is supported by the same portable schema and the Docker entrypoint switches the provider,
-   but a committed Prisma migration history is not included (the project uses `prisma db push`).
-   Generate a baseline migration for production.
+1. **Database migrations / provider switch** — a SQLite **baseline migration** is committed under
+   `apps/api/prisma/migrations/20270101000000_init` and CI applies it with `prisma migrate deploy` on a fresh
+   database (verified against a clean DB + seed). The zero-config local/Docker path still uses `prisma db push`,
+   and the Docker entrypoint switches the provider to PostgreSQL and pushes the portable schema. A separate
+   PostgreSQL migration history should be generated for a production Postgres deployment.
 2. **Row-level security** — tenant isolation is enforced in the service/resource layer. Postgres RLS
    policies + a per-request tenant GUC are the recommended additional barrier (documented in `SECURITY.md`).
 3. **Redis/BullMQ** — Redis is included in Compose and the app is ready for it, but background work
@@ -34,7 +35,9 @@ The following audit findings were **closed** in the hardening/feature pass:
 5. **Rate-limit tuning** — `helmet()` security headers, a global `@nestjs/throttler` limit
    (300 req/min/IP, with `trust proxy` enabled) and a stricter 12 req/min policy on `/auth/*` are active.
    Add Redis-backed **distributed** limits when running multiple API instances (current limits are per-process).
-6. **MFA** — user fields and the security model reserve TOTP; the challenge/verification flow is not exposed in the UI.
+6. **MFA hardening** — TOTP enrollment, login challenge and disable are implemented (RFC 6238, no external
+   dependency) with a Profile UI. Remaining hardening: encrypt `mfaSecret` at rest, add recovery codes, and
+   optionally WebAuthn/passkeys.
 
 ## AI
 

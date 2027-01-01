@@ -1,4 +1,23 @@
 /* ResolveIQ API end-to-end smoke test. Usage: node scripts/smoke-test.mjs [baseUrl] */
+import { createHmac } from 'node:crypto';
+
+// Minimal RFC 6238 TOTP (base32 secret, SHA1, 6 digits, 30s) for the MFA checks.
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32Decode(s) {
+  const clean = s.replace(/=+$/g, '').toUpperCase();
+  let bits = 0, value = 0; const bytes = [];
+  for (const ch of clean) { const i = B32.indexOf(ch); if (i < 0) continue; value = (value << 5) | i; bits += 5; if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 255); bits -= 8; } }
+  return Buffer.from(bytes);
+}
+function totpNow(secret) {
+  const counter = Math.floor(Date.now() / 1000 / 30);
+  const buf = Buffer.alloc(8); buf.writeBigUInt64BE(BigInt(counter));
+  const h = createHmac('sha1', b32Decode(secret)).update(buf).digest();
+  const o = h[h.length - 1] & 0xf;
+  const n = ((h[o] & 0x7f) << 24) | ((h[o + 1] & 0xff) << 16) | ((h[o + 2] & 0xff) << 8) | (h[o + 3] & 0xff);
+  return String(n % 1_000_000).padStart(6, '0');
+}
+
 const BASE = process.argv[2] || process.env.BASE_URL || 'http://localhost:3001';
 const API = `${BASE}/api/v1`;
 
@@ -220,6 +239,31 @@ async function main() {
   // ── Manual SLA scan ───────────────────────────────────────────────────────
   const scan = await call('POST', '/sla/scan', {}, token);
   check('Manual SLA scan returns breach/escalation counts', [200, 201].includes(scan.status) && typeof scan.data?.response === 'number' && typeof scan.data?.escalations === 'number', JSON.stringify(scan.data).slice(0, 140));
+
+  // ── TOTP MFA lifecycle (always disables at the end) ───────────────────────
+  const adminEmail = 'admin@resolveiq.local';
+  const mfaSetup = await call('POST', '/auth/mfa/setup', {}, token);
+  const mfaSecret = mfaSetup.data?.secret;
+  check('MFA setup returns secret + otpauth URI', [200, 201].includes(mfaSetup.status) && /^[A-Z2-7]{32}$/.test(mfaSecret ?? '') && String(mfaSetup.data?.otpauthUrl ?? '').includes('otpauth://'), `got ${mfaSetup.status}`);
+  if (mfaSecret) {
+    const enable = await call('POST', '/auth/mfa/enable', { code: totpNow(mfaSecret) }, token);
+    check('MFA enable accepts a valid code', [200, 201].includes(enable.status) && enable.data?.enabled === true, `got ${enable.status}`);
+
+    const challenged = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123' });
+    check('Login without code is MFA-challenged', challenged.status === 200 && challenged.data?.mfaRequired === true, `got ${challenged.status}`);
+
+    const mfaLogin = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123', mfaCode: totpNow(mfaSecret) });
+    check('Login with valid MFA code returns tokens', mfaLogin.status === 200 && !!mfaLogin.data?.accessToken, `got ${mfaLogin.status}`);
+
+    const badCode = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123', mfaCode: '000000' });
+    check('Login rejects an invalid MFA code (401)', badCode.status === 401, `got ${badCode.status}`);
+
+    const disable = await call('POST', '/auth/mfa/disable', { code: totpNow(mfaSecret) }, token);
+    check('MFA disable accepts a valid code', [200, 201].includes(disable.status) && disable.data?.enabled === false, `got ${disable.status}`);
+
+    const normalLogin = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123' });
+    check('Password login works again after MFA disabled', normalLogin.status === 200 && !!normalLogin.data?.accessToken, `got ${normalLogin.status}`);
+  }
 
   console.log(`\n────────────────────────────────`);
   console.log(`Results: ${pass} passed, ${fail} failed`);

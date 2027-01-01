@@ -6,7 +6,7 @@ Use before tagging a release or deploying to a shared environment.
 
 - [ ] `npm run db:setup` completes on a clean database and seed logs demo credentials.
 - [ ] `npm run build` passes for shared, API and Web.
-- [ ] `node scripts/smoke-test.mjs` → 44/44.
+- [ ] `node scripts/smoke-test.mjs` → 51/51.
 - [ ] `npx playwright test --config apps/web/playwright.config.ts` → all pass.
 - [ ] Manual: login as admin, agent and end user; verify nav + row scope.
 - [ ] Incident create → AI Analyze → transition → comment (public + internal) → resolve.

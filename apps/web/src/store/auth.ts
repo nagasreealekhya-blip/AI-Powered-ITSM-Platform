@@ -13,6 +13,7 @@ export interface AuthUser {
   departmentId?: string | null;
   teamId?: string | null;
   avatarUrl?: string | null;
+  mfaEnabled?: boolean;
   permissions?: Permission[];
 }
 
@@ -20,7 +21,7 @@ interface AuthState {
   user: AuthUser | null;
   loading: boolean;
   initialized: boolean;
-  login: (email: string, password: string) => Promise<AuthUser>;
+  login: (email: string, password: string, mfaCode?: string) => Promise<any>;
   logout: () => Promise<void>;
   bootstrap: () => Promise<void>;
   has: (permission: Permission) => boolean;
@@ -31,11 +32,18 @@ export const useAuth = create<AuthState>((set, get) => ({
   loading: false,
   initialized: false,
 
-  login: async (email, password) => {
-    const { data } = await api.post('/auth/login', { email, password });
-    tokenStore.set(data.accessToken, data.refreshToken);
-    set({ user: data.user });
-    return data.user;
+  login: async (email, password, mfaCode) => {
+    const { data } = await api.post('/auth/login', {
+      email,
+      password,
+      ...(mfaCode ? { mfaCode } : {}),
+    });
+    // An MFA challenge returns { mfaRequired: true } without tokens.
+    if (data?.accessToken) {
+      tokenStore.set(data.accessToken, data.refreshToken);
+      set({ user: data.user });
+    }
+    return data;
   },
 
   logout: async () => {

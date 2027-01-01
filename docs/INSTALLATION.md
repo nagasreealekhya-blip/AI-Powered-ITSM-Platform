@@ -78,7 +78,7 @@ npm run db:push          # sync Prisma schema to the DB
 npm run db:seed          # (re)seed demo data
 npm run db:reset         # force-reset schema + reseed
 npm run test -w @resolveiq/api
-node scripts/smoke-test.mjs          # 44 API end-to-end checks
+node scripts/smoke-test.mjs          # 51 API end-to-end checks
 npx playwright test --config apps/web/playwright.config.ts   # browser E2E
 ```
 
