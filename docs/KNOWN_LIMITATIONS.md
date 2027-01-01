@@ -39,9 +39,9 @@ The following audit findings were **closed** in the hardening/feature pass:
 5. **Rate-limit tuning** — `helmet()` security headers, a global `@nestjs/throttler` limit
    (300 req/min/IP, with `trust proxy` enabled) and a stricter 12 req/min policy on `/auth/*` are active.
    Add Redis-backed **distributed** limits when running multiple API instances (current limits are per-process).
-6. **MFA hardening** — TOTP enrollment, login challenge and disable are implemented (RFC 6238, no external
-   dependency) with a Profile UI. Remaining hardening: encrypt `mfaSecret` at rest, add recovery codes, and
-   optionally WebAuthn/passkeys.
+6. **MFA hardening** - TOTP enrollment, login challenge and disable are implemented (RFC 6238, no external
+   dependency) with a Profile UI, **AES-256-GCM encrypted secrets at rest** and **10 single-use recovery
+   codes** (SHA-256 hashed). Remaining hardening: WebAuthn/passkeys and a KMS-backed encryption key.
 
 ## AI
 

@@ -10,7 +10,9 @@ export class LoginDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d{6}$/, { message: 'MFA code must be 6 digits' })
+  @Matches(/^(\d{6}|[A-Z0-9]{4}-[A-Z0-9]{4})$/i, {
+    message: 'MFA code must be 6 digits or a recovery code (XXXX-XXXX)',
+  })
   mfaCode?: string;
 }
 

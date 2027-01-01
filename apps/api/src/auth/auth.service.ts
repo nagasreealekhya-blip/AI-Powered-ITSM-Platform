@@ -14,6 +14,15 @@ import { DEFAULT_TENANT_ID, permissionsForRole } from '@resolveiq/shared';
 import type { AuthUser } from '../common/auth-user';
 import type { LoginDto, RegisterDto } from './dto/auth.dto';
 import { buildOtpauthUrl, generateMfaSecret, verifyTotp } from './totp';
+import {
+  decryptSecret,
+  encryptSecret,
+  generateRecoveryCodes,
+  hashRecoveryCode,
+  isRecoveryCodeFormat,
+  parseRecoveryHashes,
+  recoveryCodeMatches,
+} from './mfa-crypto';
 
 export interface TokenPair {
   accessToken: string;
@@ -136,13 +145,13 @@ export class AuthService {
       throw new UnauthorizedException(`Account is ${user.status.toLowerCase()}. Contact an administrator.`);
     }
 
-    // TOTP second factor. A missing code returns an explicit challenge so the
-    // UI can reveal the code input; a wrong code is rejected.
+    // TOTP second factor (or a single-use recovery code). A missing code
+    // returns an explicit challenge so the UI can reveal the code input.
     if (user.mfaEnabled) {
       if (!dto.mfaCode) {
         return { mfaRequired: true as const };
       }
-      if (!verifyTotp(user.mfaSecret, dto.mfaCode)) {
+      if (!this.verifyMfaChallenge(user, dto.mfaCode, true)) {
         await this.prisma.loginHistory.create({
           data: { userId: user.id, email, success: false, reason: 'BAD_MFA', ip: meta?.ip, userAgent: meta?.userAgent },
         });
@@ -231,29 +240,64 @@ export class AuthService {
     if (!user) throw new UnauthorizedException();
     if (user.mfaEnabled) throw new BadRequestException('Two-factor authentication is already enabled');
     const secret = generateMfaSecret();
-    await this.prisma.user.update({ where: { id: user.id }, data: { mfaSecret: secret } });
+    await this.prisma.user.update({ where: { id: user.id }, data: { mfaSecret: encryptSecret(secret) } });
     return { secret, otpauthUrl: buildOtpauthUrl(user.email, secret) };
   }
 
   async enableMfa(authUser: AuthUser, code: string) {
     const user = await this.prisma.user.findUnique({ where: { id: authUser.id } });
-    if (!user?.mfaSecret) throw new BadRequestException('Start authenticator setup first');
-    if (!verifyTotp(user.mfaSecret, code)) throw new BadRequestException('Invalid authentication code');
-    await this.prisma.user.update({ where: { id: user.id }, data: { mfaEnabled: true } });
-    return { enabled: true };
+    const secret = decryptSecret(user?.mfaSecret);
+    if (!user || !secret) throw new BadRequestException('Start authenticator setup first');
+    if (!verifyTotp(secret, code)) throw new BadRequestException('Invalid authentication code');
+    // Issue single-use recovery codes once; only their hashes are stored.
+    const recoveryCodes = generateRecoveryCodes(10);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        mfaEnabled: true,
+        mfaRecoveryCodes: JSON.stringify(recoveryCodes.map(hashRecoveryCode)),
+      },
+    });
+    return { enabled: true, recoveryCodes };
   }
 
   async disableMfa(authUser: AuthUser, code: string) {
     const user = await this.prisma.user.findUnique({ where: { id: authUser.id } });
     if (!user) throw new UnauthorizedException();
-    if (user.mfaEnabled && !verifyTotp(user.mfaSecret, code)) {
+    if (user.mfaEnabled && !this.verifyMfaChallenge(user, code, true)) {
       throw new BadRequestException('Invalid authentication code');
     }
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { mfaEnabled: false, mfaSecret: null },
+      data: { mfaEnabled: false, mfaSecret: null, mfaRecoveryCodes: null },
     });
     return { enabled: false };
+  }
+
+  /**
+   * Validate an MFA challenge: a 6-digit TOTP code against the decrypted
+   * secret, or a single-use recovery code (consumed when `consume` is set).
+   */
+  private verifyMfaChallenge(
+    user: { id: string; mfaSecret: string | null; mfaRecoveryCodes: string | null },
+    token: string,
+    consume: boolean,
+  ): boolean {
+    const secret = decryptSecret(user.mfaSecret);
+    if (secret && verifyTotp(secret, token)) return true;
+    if (isRecoveryCodeFormat(token)) {
+      const hashes = parseRecoveryHashes(user.mfaRecoveryCodes);
+      if (recoveryCodeMatches(token, hashes)) {
+        if (consume) {
+          const remaining = hashes.filter((h) => h !== hashRecoveryCode(token));
+          void this.prisma.user
+            .update({ where: { id: user.id }, data: { mfaRecoveryCodes: JSON.stringify(remaining) } })
+            .catch(() => undefined);
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   private withPermissions<T extends { role: string } | null>(user: T) {

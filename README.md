@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Stack](https://img.shields.io/badge/Stack-NestJS%20%C2%B7%20React%20%C2%B7%20Prisma%20%C2%B7%20SQLite%2FPostgres-6366f1)
 ![AI](https://img.shields.io/badge/AI-Local%20Engine%20%C2%B7%20Ollama%20%C2%B7%20OpenAI-8b5cf6)
-![Tests](https://img.shields.io/badge/Tests-45%20API%20%C2%B7%207%20Web%20%C2%B7%2054%20Smoke%20%C2%B7%2014%20Playwright-10b981)
+![Tests](https://img.shields.io/badge/Tests-52%20API%20%C2%B7%207%20Web%20%C2%B7%2056%20Smoke%20%C2%B7%2014%20Playwright-10b981)
 ![Accessibility](https://img.shields.io/badge/A11y-WCAG%202.1%20A%2FAA%20%C2%B7%200%20violations-0ea5e9)
 
 **Repository:** <https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform> · **Stack:** NestJS 10 · React 18 · Prisma 6 · TypeScript 5.7 · SQLite / PostgreSQL · Docker
@@ -29,7 +29,7 @@
 - **Accessible**: WCAG 2.1 A/AA audited with axe-core — **0 violations across 11 pages**, labelled icon controls, keyboard-focusable scrollable tables, colour-contrast-tuned theme tokens, and a Playwright accessibility gate in CI.
 - **Performance-tested**: a zero-dependency load harness (`scripts/load-test.mjs`) reports p50/p95/p99 latency, throughput and error rates across health, incident list, dashboard and AI triage; baseline published in [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - **One-command local run** with SQLite (no external services), **or** Docker Compose with PostgreSQL + Redis.
-- **Verified**: TypeScript API build, production web build, 45/45 API unit tests (Jest, 11 suites), 7/7 web unit tests (Vitest), 54/54 end-to-end API smoke checks (authz/BOLA, lifecycle, workflow, approvals, versioning, reports, SLA, TOTP MFA, attachment security, email), and 14/14 Playwright checks - 2 browser walkthroughs with zero uncaught page errors, 2 role-based-access E2E checks, 6 desktop accessibility checks and 4 mobile accessibility checks.
+- **Verified**: TypeScript API build, production web build, 52/52 API unit tests (Jest, 12 suites), 7/7 web unit tests (Vitest), 56/56 end-to-end API smoke checks (authz/BOLA, lifecycle, workflow, approvals, versioning, reports, SLA, TOTP MFA + recovery codes, attachment security, email), and 14/14 Playwright checks - 2 browser walkthroughs with zero uncaught page errors, 2 role-based-access E2E checks, 6 desktop accessibility checks and 4 mobile accessibility checks.
 - **Production data path**: a committed Prisma **baseline migration** (`prisma/migrations/...`) is applied with `prisma migrate deploy` in CI and verified on a fresh database; the zero-config local path still uses `db push` + seed.
 
 ---
@@ -211,7 +211,7 @@ circuit-friendly fallbacks, structured-output tolerance and an `AiInteraction` a
 
 ```powershell
 npm run build                 # type-checks API (tsc) and builds web (vite)
-node scripts/smoke-test.mjs   # 54 end-to-end API checks (requires API on :3001)
+node scripts/smoke-test.mjs   # 56 end-to-end API checks (requires API on :3001)
 npm run test -w @resolveiq/api
 npm run test:web              # Vitest unit tests (7 tests)
 npx playwright test --config apps/web/playwright.config.ts   # 2 walkthroughs + 2 RBAC + 6 accessibility
@@ -225,15 +225,16 @@ The same gates run automatically in GitHub Actions on every push to `main` and o
 - **API smoke suite** (`scripts/smoke-test.mjs`): auth, RBAC 401/403, incident create→transition→comment,
   AI endpoints, generic resources, end-user row scoping, **AI/analytics BOLA checks**, user-edit regression,
   **workflow auto-routing**, the full **request→approval→fulfil** lifecycle, **KB versioning**, saved-report runs,
-  the SLA scan, the TOTP MFA setup-challenge-login-disable lifecycle, **attachment upload security** (allowed types accepted, executables rejected) and the **email pipeline** test. **54/54 passing.**
+  the SLA scan, the TOTP MFA setup-challenge-login-disable lifecycle **with single-use recovery codes**, **attachment upload security** (allowed types accepted, executables rejected) and the **email pipeline** test. **56/56 passing.**
 - **Unit tests**: **45/45 API** (Jest, 11 suites: SLA math, AI engine, pagination, domain rules, workflow engine, webhook signing, incident access scope, request lifecycle, resource authorization/self-write, TOTP, SMTP email delivery) and **7/7 web** (Vitest: utils + permission/nav filtering).
 - **Playwright E2E**: login, dashboard, incidents, detail, knowledge, CMDB, admin and key interactions (**2/2**), role-based nav/route-guard checks (**2/2**), the axe accessibility gate (**6/6**) and mobile-viewport accessibility scans (**4/4**) - **14/14 passing.**
 - **Accessibility**: axe-core WCAG 2.1 A/AA scans of Dashboard, Incidents, Incident detail, Catalog, Knowledge and Admin run as Playwright tests (**6/6 passing**); the full 11-page audit reports **0 violations** in [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md).
 - **Performance**: baseline against the dev/SQLite API — health 401 req/s (p95 99 ms), incident list 139 req/s (p95 274 ms), dashboard 93 req/s (p95 192 ms), AI triage 16.5 req/s (p95 678 ms), 0% errors — see [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - Security: bcrypt password hashing, rotating refresh tokens (hashed at rest), **dependency-free TOTP MFA**
-  (RFC 6238, enrollment + login challenge + disable), JWT secrets via env with a production boot guard,
-  global validation pipe, CORS allow-list, Helmet + rate limiting, role/permission guards, tenant + owner
-  row scoping (REST, AI and analytics), HMAC-signed webhooks, CSV-injection hardening and an audit trail.
+  (RFC 6238 enrollment + login challenge, **single-use recovery codes**, and **AES-256-GCM encrypted secrets
+  at rest**), JWT secrets via env with a production boot guard, global validation pipe, CORS allow-list,
+  Helmet + rate limiting, role/permission guards, tenant + owner row scoping (REST, AI and analytics),
+  HMAC-signed webhooks, CSV-injection hardening and an audit trail.
 
 See [`docs/TESTING.md`](docs/TESTING.md) and [`docs/SECURITY.md`](docs/SECURITY.md).
 

@@ -120,6 +120,7 @@ function Info({ label, value }: { label: string; value: string }) {
 function MfaCard() {
   const { user } = useAuth();
   const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [recovery, setRecovery] = useState<string[] | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const enabled = Boolean(user?.mfaEnabled);
@@ -132,7 +133,7 @@ function MfaCard() {
     try {
       const { data } = await api.post('/auth/mfa/setup');
       setSetup({ secret: data.secret, otpauthUrl: data.otpauthUrl });
-      toast.success('Secret generated — add it to your authenticator app');
+      toast.success('Secret generated - add it to your authenticator app');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -143,10 +144,11 @@ function MfaCard() {
   const enable = async () => {
     setBusy(true);
     try {
-      await api.post('/auth/mfa/enable', { code });
+      const { data } = await api.post('/auth/mfa/enable', { code });
       syncUser(true);
       setSetup(null);
       setCode('');
+      setRecovery(Array.isArray(data.recoveryCodes) ? data.recoveryCodes : null);
       toast.success('Two-factor authentication enabled');
     } catch (e) {
       toast.error(errorMessage(e, 'Invalid code'));
@@ -169,13 +171,25 @@ function MfaCard() {
     }
   };
 
+  const codeInput = (maxLength: number) => (
+    <Input
+      value={code}
+      onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, maxLength))}
+      placeholder={enabled ? 'TOTP or recovery code' : '123456'}
+      inputMode="text"
+      autoCapitalize="characters"
+      maxLength={maxLength}
+      className="w-[200px] text-center font-bold tracking-[0.3em]"
+    />
+  );
+
   return (
     <Card>
-      <CardHeader title="Two-factor authentication" subtitle="TOTP authenticator app · RFC 6238" icon={<ShieldCheck className="h-5 w-5" />} />
+      <CardHeader title="Two-factor authentication" subtitle="TOTP authenticator app (RFC 6238)" icon={<ShieldCheck className="h-5 w-5" />} />
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2.5">
           <span className={`h-2.5 w-2.5 rounded-full ${enabled ? 'bg-success' : 'bg-border'}`} />
-          <p className="text-[13.5px] font-bold">{enabled ? 'Enabled — your account requires a 6-digit code at sign-in.' : 'Not enabled.'}</p>
+          <p className="text-[13.5px] font-bold">{enabled ? 'Enabled - sign-in requires a 6-digit code or a recovery code.' : 'Not enabled.'}</p>
         </div>
 
         {!enabled && !setup && (
@@ -187,14 +201,14 @@ function MfaCard() {
         {!enabled && setup && (
           <div className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-4">
             <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">1 · Add this secret</p>
+              <p className="text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">1 - Add this secret</p>
               <code className="mt-1 block select-all break-all rounded-lg bg-card px-3 py-2 font-mono text-[13px] font-bold tracking-widest">{setup.secret}</code>
               <a href={setup.otpauthUrl} className="mt-1.5 inline-block text-[12.5px] font-bold text-primary hover:underline">
-                Or open the otpauth link in your authenticator app →
+                Or open the otpauth link in your authenticator app
               </a>
             </div>
             <div>
-              <p className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">2 · Enter the 6-digit code</p>
+              <p className="mb-1 text-[11px] font-extrabold uppercase tracking-wide text-muted-foreground">2 - Enter the 6-digit code</p>
               <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" inputMode="numeric" maxLength={6} className="max-w-[200px] text-center font-bold tracking-[0.4em]" />
             </div>
             <div className="flex gap-2">
@@ -204,12 +218,31 @@ function MfaCard() {
           </div>
         )}
 
+        {recovery && (
+          <div className="animate-fade-in space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/[.06] p-4">
+            <p className="text-[12px] font-extrabold uppercase tracking-wide text-amber-700 dark:text-amber-300">Save your recovery codes now</p>
+            <p className="text-[12.5px] text-muted-foreground">Each code works once if you lose your authenticator. They are shown only this time.</p>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+              {recovery.map((rc) => (
+                <code key={rc} className="rounded-lg bg-card px-2 py-1 text-center font-mono text-[12.5px] font-bold">{rc}</code>
+              ))}
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => { void navigator.clipboard?.writeText(recovery.join('\n')); toast.success('Recovery codes copied'); }}
+            >
+              Copy codes
+            </Button>
+          </div>
+        )}
+
         {enabled && (
           <div className="flex flex-wrap items-end gap-2">
-            <Field label="Confirm with a code to disable">
-              <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" inputMode="numeric" maxLength={6} className="w-[180px] text-center font-bold tracking-[0.4em]" />
+            <Field label="Confirm with a TOTP or recovery code to disable">
+              {codeInput(9)}
             </Field>
-            <Button variant="danger" size="sm" loading={busy} disabled={code.length !== 6} onClick={disable}>Disable MFA</Button>
+            <Button variant="danger" size="sm" loading={busy} disabled={code.length < 6} onClick={disable}>Disable MFA</Button>
           </div>
         )}
       </CardContent>

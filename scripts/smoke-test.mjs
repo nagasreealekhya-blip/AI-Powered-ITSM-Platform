@@ -263,13 +263,21 @@ async function main() {
   check('MFA setup returns secret + otpauth URI', [200, 201].includes(mfaSetup.status) && /^[A-Z2-7]{32}$/.test(mfaSecret ?? '') && String(mfaSetup.data?.otpauthUrl ?? '').includes('otpauth://'), `got ${mfaSetup.status}`);
   if (mfaSecret) {
     const enable = await call('POST', '/auth/mfa/enable', { code: totpNow(mfaSecret) }, token);
-    check('MFA enable accepts a valid code', [200, 201].includes(enable.status) && enable.data?.enabled === true, `got ${enable.status}`);
+    const recoveryCodes = Array.isArray(enable.data?.recoveryCodes) ? enable.data.recoveryCodes : [];
+    check('MFA enable accepts a valid code and issues recovery codes', [200, 201].includes(enable.status) && enable.data?.enabled === true && recoveryCodes.length === 10, `got ${enable.status} codes=${recoveryCodes.length}`);
 
     const challenged = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123' });
     check('Login without code is MFA-challenged', challenged.status === 200 && challenged.data?.mfaRequired === true, `got ${challenged.status}`);
 
     const mfaLogin = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123', mfaCode: totpNow(mfaSecret) });
     check('Login with valid MFA code returns tokens', mfaLogin.status === 200 && !!mfaLogin.data?.accessToken, `got ${mfaLogin.status}`);
+
+    if (recoveryCodes.length) {
+      const recoveryLogin = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123', mfaCode: recoveryCodes[0] });
+      check('Login with a recovery code returns tokens', recoveryLogin.status === 200 && !!recoveryLogin.data?.accessToken, `got ${recoveryLogin.status}`);
+      const reuse = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123', mfaCode: recoveryCodes[0] });
+      check('Recovery code is single-use (reuse rejected 401)', reuse.status === 401, `got ${reuse.status}`);
+    }
 
     const badCode = await call('POST', '/auth/login', { email: adminEmail, password: 'Resolve@123', mfaCode: '000000' });
     check('Login rejects an invalid MFA code (401)', badCode.status === 401, `got ${badCode.status}`);

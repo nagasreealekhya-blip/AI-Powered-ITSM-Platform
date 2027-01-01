@@ -47,6 +47,7 @@ model User {
   teamId        String?
   mfaEnabled    Boolean   @default(false)
   mfaSecret     String?
+  mfaRecoveryCodes String? // JSON array of SHA-256-hashed single-use recovery codes
   lastLoginAt   DateTime?
   lastLoginIp   String?
   emailVerifiedAt DateTime?

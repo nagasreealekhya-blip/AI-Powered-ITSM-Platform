@@ -38,6 +38,9 @@ const schema = z.object({
   SMTP_SECURE: z.enum(['true', 'false']).default('false'),
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
+  // AES-256 key material for MFA secrets at rest; falls back to a derivation
+  // from JWT_ACCESS_SECRET when unset (dev only — set a dedicated key in prod).
+  MFA_ENCRYPTION_KEY: z.string().default(''),
 
   // Rate limiting (milliseconds window + max requests per IP per window).
   THROTTLE_TTL: z.coerce.number().default(60_000),

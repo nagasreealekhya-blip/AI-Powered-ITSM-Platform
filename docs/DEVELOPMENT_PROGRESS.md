@@ -114,6 +114,19 @@ A second pass closed the audit findings and turned the remaining "CRUD shell" mo
   (+3: .txt accepted, .exe rejected, email test), **14/14 Playwright** (2 walkthrough + 2 RBAC + 6 desktop a11y
   + 4 mobile a11y) — all green locally and in CI.
 
+### Pass 5 — MFA hardening
+
+- **Recovery codes**: 10 single-use codes issued at MFA enrollment (only SHA-256 hashes stored in the new
+  `User.mfaRecoveryCodes` column); login and disable accept a TOTP code or a recovery code; a used code is
+  consumed and replay is rejected. Profile UI shows the codes once with copy-to-clipboard.
+- **Secrets encrypted at rest**: TOTP secrets are stored AES-256-GCM encrypted (`MFA_ENCRYPTION_KEY`, derived
+  from the JWT secret for zero-config dev); legacy plaintext values still verify; tampered ciphertext fails
+  closed. Covered by `mfa-crypto.spec.ts` (7 tests).
+- Second committed Prisma migration `20270101020000_mfa_recovery` (verified `migrate deploy` on a fresh DB);
+  CI applies it in both jobs.
+- **Verification (Pass 5)**: **52/52 API Jest (12 suites)**, **7/7 Vitest**, **56/56 smoke checks**
+  (+2: recovery-code login accepted, replay rejected), **14/14 Playwright** — green locally and in CI.
+
 ## Suggested next sprint
 
 - Expand Jest service-level coverage (resource query builder, incident orchestration) toward the 70% target.

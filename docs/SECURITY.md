@@ -14,8 +14,10 @@ ResolveIQ implements defense-in-depth appropriate for an internal/enterprise ITS
   is enforced at login.
 - **TOTP MFA (RFC 6238)** is implemented end-to-end without external dependencies: authenticated
   `mfa/setup|enable|disable` endpoints, a login challenge (`{ mfaRequired: true }` until a valid 6-digit
-  code is supplied), a Profile enrollment/management UI, ±1 time-step drift tolerance and a smoke lifecycle test.
-  Secrets are stored in `User.mfaSecret`; consider encrypting them at rest with a KMS key in production.
+  code is supplied), a Profile enrollment/management UI, +/-1 time-step drift tolerance and a smoke lifecycle test.
+  **Secrets are encrypted at rest** with AES-256-GCM (`MFA_ENCRYPTION_KEY`; derived from the JWT secret for
+  zero-config dev, tampered ciphertext fails closed) and **10 single-use recovery codes** are issued at
+  enrollment (only SHA-256 hashes are stored; a used code is consumed and cannot be replayed).
 
 ## Authorization (RBAC)
 
