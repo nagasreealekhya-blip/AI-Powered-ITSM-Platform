@@ -48,7 +48,7 @@ export default function Notifications() {
                   {!n.readAt && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">{n.body}</p>
-                <p className="mt-1 text-[11.5px] text-muted-foreground/80">{formatDateTime(n.createdAt)}</p>
+                <p className="mt-1 text-[11.5px] font-medium text-muted-foreground">{formatDateTime(n.createdAt)}</p>
               </div>
               {n.link && <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />}
             </button>

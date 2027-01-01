@@ -9,7 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Stack](https://img.shields.io/badge/Stack-NestJS%20%C2%B7%20React%20%C2%B7%20Prisma%20%C2%B7%20SQLite%2FPostgres-6366f1)
 ![AI](https://img.shields.io/badge/AI-Local%20Engine%20%C2%B7%20Ollama%20%C2%B7%20OpenAI-8b5cf6)
-![Tests](https://img.shields.io/badge/Tests-15%20API%20%C2%B7%203%20Web%20%C2%B7%2024%20Smoke%20%C2%B7%208%20Playwright-10b981)
+![Tests](https://img.shields.io/badge/Tests-24%20API%20%C2%B7%207%20Web%20%C2%B7%2044%20Smoke%20%C2%B7%208%20Playwright-10b981)
 ![Accessibility](https://img.shields.io/badge/A11y-WCAG%202.1%20A%2FAA%20%C2%B7%200%20violations-0ea5e9)
 
 **Repository:** <https://github.com/nagasreealekhya-blip/AI-Powered-ITSM-Platform> · **Stack:** NestJS 10 · React 18 · Prisma 6 · TypeScript 5.7 · SQLite / PostgreSQL · Docker
@@ -22,13 +22,14 @@
 - **Full incident lifecycle**: validated state machine, impact×urgency→priority matrix, SLA due dates + background breach scanner, comments/public-vs-internal notes, attachments, watchers, history timeline, relations and duplicate linking.
 - **9 AI capabilities** behind one provider interface with an automatic fallback chain — the app is fully functional **offline with zero API keys**.
 - **RAG knowledge assistant** with lexical retrieval + citations; Markdown article authoring with one-click AI drafting.
-- **Real-time** notifications over Socket.IO, transactional **outbox → webhook** relay with retries, and an in-app notification center.
-- **RBAC** with 6 roles and ~40 fine-grained permissions shared between API guards and the React UI; owner/role-based row scoping.
+- **Real-time** notifications over Socket.IO, transactional **outbox → signed webhook** relay with HMAC signatures, exponential-backoff retries and per-endpoint delivery records, plus an in-app notification center.
+- **Real ITSM workflows**: a condition→action **rules engine** (auto-priority/assignment/team/tags/notifications), request **submit → approve/reject → fulfil** lifecycle with a polymorphic approval queue for requests and changes, **escalation rules** executed by the SLA scanner, and **knowledge article version snapshots**.
+- **RBAC** with 6 roles and ~40 fine-grained permissions shared between API guards and the React UI — nav, routes, buttons and the Admin tabs are all permission-aware; owner/role-based row scoping is enforced on REST **and** AI/analytics endpoints.
 - **Polished UI**: light/dark themes, responsive layout, table + Kanban views, Recharts analytics, React Flow CMDB graph, command-style navigation, toasts, modals and skeletons.
 - **Accessible**: WCAG 2.1 A/AA audited with axe-core — **0 violations across 11 pages**, labelled icon controls, keyboard-focusable scrollable tables, colour-contrast-tuned theme tokens, and a Playwright accessibility gate in CI.
 - **Performance-tested**: a zero-dependency load harness (`scripts/load-test.mjs`) reports p50/p95/p99 latency, throughput and error rates across health, incident list, dashboard and AI triage; baseline published in [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).
 - **One-command local run** with SQLite (no external services), **or** Docker Compose with PostgreSQL + Redis.
-- **Verified**: TypeScript API build, production web build, 15/15 API unit tests (Jest), 3/3 web unit tests (Vitest), 24/24 end-to-end API smoke checks, 2/2 Playwright browser E2E checks with zero uncaught page errors, and 6/6 accessibility checks in the Playwright suite.
+- **Verified**: TypeScript API build, production web build, 24/24 API unit tests (Jest, 6 suites), 7/7 web unit tests (Vitest), 44/44 end-to-end API smoke checks (authz/BOLA, lifecycle, workflow, approvals, versioning, reports, SLA), 2/2 Playwright browser E2E checks with zero uncaught page errors, and 6/6 accessibility checks in the Playwright suite.
 
 ---
 
@@ -176,15 +177,15 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/DATABASE_DESIGN.md`](
 | Domain | What is included |
 |---|---|
 | **Incident management** | Create/register, categorize, impact/urgency/priority, assignment, ownership, validated status transitions, escalation, public/internal comments, attachments, watchers, activity history, resolution + reopen, duplicate relations |
-| **Service catalog & requests** | Categories, dynamic form schemas, request submission, approvals, fulfilment workflow, comments, SLA |
+| **Service catalog & requests** | Categories, dynamic form schemas, request submission, **submit→approve/reject→fulfil lifecycle**, requester/staff comments, polymorphic approvals for requests and changes, SLA |
 | **Problem management** | Problems, incident links, root cause, workarounds, known errors |
 | **Change management** | Change requests, type/risk/impact, CAB approvals, tasks, scheduling, rollback/test/implementation plans, PIR & lessons |
-| **Knowledge** | Categories, Markdown articles, versioning, publish workflow, feedback, full-text-ish search, incident linking, AI drafting, RAG chat |
+| **Knowledge** | Categories, Markdown articles, **real version snapshots + history**, publish workflow, feedback, full-text-ish search, incident linking, AI drafting, RAG chat |
 | **CMDB / assets** | Assets with lifecycle, configuration items, relationships, asset history, dependency graph |
-| **SLA** | Policies per priority/category, response & resolution targets, business-hours calendar math, background breach detection, escalation rules |
+| **SLA** | Policies per priority/category, response & resolution targets, business-hours calendar math, background breach detection, **executed escalation rules** (notifications + optional reassignment), on-demand scan API |
 | **Users & teams** | Users, departments, teams, membership, 6 roles, ~40 permissions, account status, login history |
-| **Notifications** | In-app + realtime + email-ready channel model, preferences, templates, outbox events, signed webhooks with retries |
-| **Workflow** | Condition→action rules engine (JSON conditions/actions) |
+| **Notifications** | In-app + realtime + email-ready channel model, preferences, templates, outbox events, **HMAC-signed webhooks with exponential-backoff retries** |
+| **Workflow** | **Executed** condition→action rules engine (JSON conditions/actions): priority/category/status, assignment/team/tags, notifications; hooks incident and request/change writes |
 | **Reporting** | Live dashboard, trends/distributions/workload, agent performance, CSV export for every domain, report definitions |
 | **Administration** | User CRUD, teams/departments, workflow, catalog, webhooks, AI prompts/provider governance, audit logs, settings |
 
@@ -209,11 +210,11 @@ circuit-friendly fallbacks, structured-output tolerance and an `AiInteraction` a
 
 ```powershell
 npm run build                 # type-checks API (tsc) and builds web (vite)
-node scripts/smoke-test.mjs   # 24 end-to-end API checks (requires API on :3001)
+node scripts/smoke-test.mjs   # 44 end-to-end API checks (requires API on :3001)
 npm run test -w @resolveiq/api
-npm run test:web              # Vitest unit tests (3 tests)
+npm run test:web              # Vitest unit tests (7 tests)
 npx playwright test --config apps/web/playwright.config.ts   # 2 E2E walkthroughs + 6 accessibility checks
-node apps/web/e2e/a11y-scan.mjs   # full 11-page axe-core audit → docs/ACCESSIBILITY.md (web on :5173)
+node apps/web/e2e/a11y-scan.mjs   # full 11-page axe-core audit → docs/ACCESSIBILITY.md (web on :5173 or :4173)
 node scripts/load-test.mjs        # load benchmark → docs/PERFORMANCE.md (API on :3001, THROTTLE_LIMIT=100000)
 ```
 
@@ -221,8 +222,10 @@ The same gates run automatically in GitHub Actions on every push to `main` and o
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)): the API job builds, runs Jest, pushes and seeds SQLite, starts the API and runs the 24 smoke checks; the web job builds, runs Vitest, installs Chromium and runs the Playwright walkthrough **and accessibility suite** against the production preview.
 
 - **API smoke suite** (`scripts/smoke-test.mjs`): auth, RBAC 401/403, incident create→transition→comment,
-  AI endpoints, generic resources, end-user row scoping. **24/24 passing.**
-- **Unit tests**: **15/15 API** (Jest, 4 suites: SLA math, AI engine, pagination, domain rules) and **3/3 web** (Vitest).
+  AI endpoints, generic resources, end-user row scoping, **AI/analytics BOLA checks**, user-edit regression,
+  **workflow auto-routing**, the full **request→approval→fulfil** lifecycle, **KB versioning**, saved-report runs
+  and the SLA scan. **44/44 passing.**
+- **Unit tests**: **24/24 API** (Jest, 6 suites: SLA math, AI engine, pagination, domain rules, workflow engine, webhook signing) and **7/7 web** (Vitest: utils + permission/nav filtering).
 - **Playwright E2E**: login, dashboard, incidents, detail, knowledge, CMDB, admin and key interactions. **2/2 passing.**
 - **Accessibility**: axe-core WCAG 2.1 A/AA scans of Dashboard, Incidents, Incident detail, Catalog, Knowledge and Admin run as Playwright tests (**6/6 passing**); the full 11-page audit reports **0 violations** in [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md).
 - **Performance**: baseline against the dev/SQLite API — health 401 req/s (p95 99 ms), incident list 139 req/s (p95 274 ms), dashboard 93 req/s (p95 192 ms), AI triage 16.5 req/s (p95 678 ms), 0% errors — see [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md).

@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Permissions } from '@resolveiq/shared';
-import { UsersService, type UpsertUserDto } from './users.service';
+import { UsersService } from './users.service';
+import { UpsertUserDto } from './dto/user.dto';
 import { RequirePermissions } from '../common/decorators';
 
 @ApiTags('users')

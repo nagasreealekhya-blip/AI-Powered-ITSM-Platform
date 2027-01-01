@@ -6,6 +6,7 @@ import {
   Bell, ChevronRight, LogOut, Menu, Plus, Search, Settings, Sparkles, UserRound, X, CheckCheck,
 } from 'lucide-react';
 import { NAV_GROUPS } from '@/resources/config';
+import { filterNavGroups } from '@/lib/permissions';
 import { useAuth } from '@/store/auth';
 import { api, tokenStore } from '@/lib/api';
 import { cn, formatDateTime, fullName, initialsAvatarColor } from '@/lib/utils';
@@ -20,10 +21,12 @@ export default function Layout() {
   const [query, setQuery] = useState('');
   const { dark, toggle } = useTheme();
   const { user, logout } = useAuth();
+  const has = useAuth((s) => s.has);
   const navigate = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
   const notifRef = useRef<HTMLDivElement>(null);
+  const navGroups = filterNavGroups(NAV_GROUPS, has);
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -81,7 +84,7 @@ export default function Layout() {
       </div>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4 scroll-thin">
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.label}>
             <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-sidebar-foreground/50">{group.label}</p>
             <div className="space-y-0.5">
@@ -164,9 +167,13 @@ export default function Layout() {
 
             {/* Notifications */}
             <div className="relative" ref={notifRef}>
-              <button aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)} className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground">
-                <Bell className="h-[18px] w-[18px]" />
-                {unread > 0 && <span className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9.5px] font-extrabold text-white">{unread > 9 ? '9+' : unread}</span>}
+              <button
+                aria-label={unread > 0 ? `Notifications, ${unread > 9 ? '9+' : unread} unread` : 'Notifications'}
+                onClick={() => setNotifOpen((v) => !v)}
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              >
+                <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
+                {unread > 0 && <span aria-hidden="true" className="absolute right-1.5 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9.5px] font-extrabold text-white">{unread > 9 ? '9+' : unread}</span>}
               </button>
               {notifOpen && (
                 <div className="absolute right-0 mt-2 w-[min(92vw,380px)] animate-scale-in overflow-hidden rounded-2xl border border-border bg-popover shadow-lift">
@@ -198,7 +205,7 @@ export default function Layout() {
                           <span className="min-w-0">
                             <span className="block text-[13px] font-bold leading-snug">{n.title}</span>
                             <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{n.body}</span>
-                            <span className="mt-1 block text-[11px] text-muted-foreground/80">{formatDateTime(n.createdAt)}</span>
+                            <span className="mt-1 block text-[11px] font-medium text-muted-foreground">{formatDateTime(n.createdAt)}</span>
                           </span>
                         </button>
                       ))

@@ -9,9 +9,11 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ResourcesModule } from './resources/resources.module';
 import { IncidentsModule } from './incidents/incidents.module';
+import { RequestsModule } from './requests/requests.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { SlaModule } from './sla/sla.module';
 import { AiModule } from './ai/ai.module';
+import { KnowledgeModule } from './knowledge/knowledge.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { HealthModule } from './health/health.module';
 import { JwtAuthGuard } from './common/jwt-auth.guard';
@@ -31,9 +33,11 @@ import { env } from './config/env';
     UsersModule,
     ResourcesModule,
     IncidentsModule,
+    RequestsModule,
     NotificationsModule,
     SlaModule,
     AiModule,
+    KnowledgeModule,
     AnalyticsModule,
     HealthModule,
   ],

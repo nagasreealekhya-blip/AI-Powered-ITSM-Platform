@@ -75,7 +75,7 @@ export class SlaService implements OnModuleInit {
     return { responseDueAt, dueAt, policyId: policy?.id ?? null };
   }
 
-  async scanBreaches(): Promise<{ response: number; resolution: number }> {
+  async scanBreaches(): Promise<{ response: number; resolution: number; escalations: number }> {
     const now = new Date();
     let response = 0;
     let resolution = 0;
@@ -159,9 +159,91 @@ export class SlaService implements OnModuleInit {
       });
     }
 
-    if (response || resolution) {
-      this.logger.warn(`SLA scan: ${response} response, ${resolution} resolution breaches recorded`);
+    const escalations = await this.runEscalations(now);
+
+    if (response || resolution || escalations) {
+      this.logger.warn(
+        `SLA scan: ${response} response, ${resolution} resolution breaches, ${escalations} escalations`,
+      );
     }
-    return { response, resolution };
+    return { response, resolution, escalations };
+  }
+
+  /**
+   * Evaluate active EscalationRule rows against overdue/open incidents and
+   * create one Escalation per incident+level, notifying the target user/team.
+   */
+  private async runEscalations(now: Date): Promise<number> {
+    const rules = await this.prisma.escalationRule.findMany({ where: { isActive: true } });
+    if (!rules.length) return 0;
+    let created = 0;
+
+    for (const rule of rules) {
+      const cutoff = new Date(now.getTime() - rule.triggerAfterMinutes * 60_000);
+      const policy = rule.slaPolicyId
+        ? await this.prisma.slaPolicy.findUnique({ where: { id: rule.slaPolicyId } })
+        : null;
+
+      const incidentWhere: any = {
+        deletedAt: null,
+        status: { notIn: ['RESOLVED', 'CLOSED'] },
+        createdAt: { lte: cutoff },
+      };
+      if (policy?.priority) incidentWhere.priority = policy.priority;
+      if (policy?.category) incidentWhere.category = policy.category;
+
+      const incidents = await this.prisma.incident.findMany({ where: incidentWhere, take: 50 });
+
+      for (const inc of incidents) {
+        const existing = await this.prisma.escalation.findFirst({
+          where: { incidentId: inc.id, level: rule.level },
+        });
+        if (existing) continue;
+
+        await this.prisma.escalation.create({
+          data: {
+            tenantId: inc.tenantId,
+            incidentId: inc.id,
+            level: rule.level,
+            reason: rule.name,
+            notifyUserId: rule.notifyUserId,
+            notifiedAt: now,
+          },
+        });
+
+        const recipientIds = new Set<string>();
+        if (rule.notifyUserId) recipientIds.add(rule.notifyUserId);
+        if (rule.notifyTeamId) {
+          const members = await this.prisma.teamMember.findMany({
+            where: { teamId: rule.notifyTeamId },
+            select: { userId: true },
+          });
+          members.forEach((m) => recipientIds.add(m.userId));
+        }
+        for (const userId of recipientIds) {
+          await this.notifications.create({
+            userId,
+            type: 'ESCALATION',
+            title: `Escalation ${rule.level}: ${inc.number ?? inc.title}`,
+            body: rule.name,
+            link: `/incidents/${inc.id}`,
+            tenantId: inc.tenantId,
+          });
+        }
+
+        if ((rule.action ?? '').includes('REASSIGN') && rule.notifyUserId) {
+          await this.prisma.incident
+            .update({ where: { id: inc.id }, data: { assigneeId: rule.notifyUserId } })
+            .catch(() => undefined);
+        }
+
+        await this.outbox.record({
+          aggregateType: 'incident', aggregateId: inc.id, eventType: 'sla.escalated',
+          payload: { incidentId: inc.id, level: rule.level }, tenantId: inc.tenantId,
+        });
+        created++;
+      }
+    }
+    return created;
   }
 }

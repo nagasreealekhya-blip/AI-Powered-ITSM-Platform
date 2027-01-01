@@ -3,6 +3,14 @@ import bcrypt from 'bcryptjs';
 import { PrismaService } from '../database/prisma.service';
 import { env } from '../config/env';
 import { DEFAULT_TENANT_ID } from '@resolveiq/shared';
+import type { UpsertUserDto } from './dto/user.dto';
+
+// Fields an administrator is allowed to change on a user record. `password`
+// is handled separately (hashed into passwordHash) and never sent to Prisma.
+const UPDATABLE_FIELDS = [
+  'email', 'firstName', 'lastName', 'role', 'status',
+  'phone', 'jobTitle', 'departmentId', 'teamId',
+] as const;
 
 const SAFE = {
   id: true,
@@ -21,19 +29,6 @@ const SAFE = {
   lastLoginAt: true,
   createdAt: true,
 } as const;
-
-export interface UpsertUserDto {
-  email?: string;
-  password?: string;
-  firstName?: string;
-  lastName?: string;
-  role?: string;
-  status?: string;
-  phone?: string;
-  jobTitle?: string;
-  departmentId?: string | null;
-  teamId?: string | null;
-}
 
 @Injectable()
 export class UsersService {
@@ -86,12 +81,20 @@ export class UsersService {
 
   async update(id: string, dto: UpsertUserDto) {
     await this.findOne(id);
-    const data: any = { ...dto };
-    if (dto.password) {
-      data.passwordHash = await bcrypt.hash(dto.password, env.BCRYPT_ROUNDS);
-      delete data.password;
+
+    // Never spread the whole body into Prisma: unknown keys (e.g. an empty
+    // `password` from the edit form) make Prisma reject the update. Copy only
+    // known columns and treat the password as a hash-only side channel.
+    const data: Record<string, unknown> = {};
+    for (const field of UPDATABLE_FIELDS) {
+      const value = dto[field];
+      if (value !== undefined) data[field] = value;
     }
     if (dto.email) data.email = dto.email.toLowerCase();
+    if (dto.password && dto.password.length > 0) {
+      data.passwordHash = await bcrypt.hash(dto.password, env.BCRYPT_ROUNDS);
+    }
+
     return this.prisma.user.update({ where: { id }, data, select: SAFE });
   }
 

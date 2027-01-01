@@ -129,6 +129,98 @@ async function main() {
   const adminOnly = await call('GET', '/resources/audit-logs', null, userToken);
   check('End user blocked from audit logs (403)', adminOnly.status === 403, `got ${adminOnly.status}`);
 
+  // ── Hardening regression: user edit without a password ────────────────────
+  const newUser = await call('POST', '/users', {
+    email: `smoke.user.${Date.now()}@resolveiq.local`, password: 'Smoke@12345',
+    firstName: 'Smoke', lastName: 'Tester', role: 'AGENT',
+  }, token);
+  const newUserId = newUser.data?.id;
+  check('Admin creates a user', newUser.status === 201 && !!newUserId, `got ${newUser.status}`);
+  if (newUserId) {
+    const editNoPw = await call('PATCH', `/users/${newUserId}`, { jobTitle: 'Updated Title' }, token);
+    check('Edit user without password succeeds (regression)', editNoPw.status === 200 && editNoPw.data?.jobTitle === 'Updated Title', `got ${editNoPw.status}`);
+    const loginStill = await call('POST', '/auth/login', { email: newUser.data.email, password: 'Smoke@12345' });
+    check('Password unchanged after password-less edit', loginStill.status === 200 && !!loginStill.data?.accessToken);
+  }
+
+  // ── AI object-level authorization (BOLA) ─────────────────────────────────
+  const bola = await call('POST', '/ai/draft-reply', { incidentId: 'inc-002' }, userToken);
+  check('AI draft-reply denies access to another user’s incident (403)', bola.status === 403, `got ${bola.status}`);
+  const ownAi = await call('POST', '/ai/draft-reply', { incidentId: 'inc-001' }, userToken);
+  check('AI draft-reply works for an owned incident', ownAi.status === 201 && typeof ownAi.data?.body === 'string', `got ${ownAi.status}`);
+
+  // ── Scoped analytics for end users ───────────────────────────────────────
+  const userDash = await call('GET', '/analytics/dashboard', null, userToken);
+  check('Scoped dashboard returns KPIs', userDash.status === 200 && typeof userDash.data?.kpis?.total === 'number', `got ${userDash.status}`);
+  check('End-user dashboard recent list is row-scoped', Array.isArray(userDash.data?.recentIncidents) && userDash.data.recentIncidents.every((i) => i.requesterId === 'u-sam' || i.assigneeId === 'u-sam'));
+
+  // ── Generic resource authorization / visibility ────────────────────────────
+  const approvalsForUser = await call('GET', '/resources/approvals', null, userToken);
+  check('End user blocked from approvals resource (403)', approvalsForUser.status === 403, `got ${approvalsForUser.status}`);
+  const articlesForUser = await call('GET', '/resources/articles?pageSize=100', null, userToken);
+  check('End user only sees PUBLISHED knowledge articles', articlesForUser.status === 200 && articlesForUser.data.data.every((a) => a.status === 'PUBLISHED'));
+
+  // ── Workflow rules engine (seeded wf-1: Network → team-net + P2) ─────────
+  const wfIncident = await call('POST', '/incidents', {
+    title: 'Smoke workflow: network switch flapping',
+    description: 'Packet loss and port errors on the floor 2 access switch.',
+    category: 'Network', impact: 'MEDIUM', urgency: 'MEDIUM',
+  }, token);
+  check('Workflow auto-routes Network incident (team + priority)', wfIncident.status === 201 && wfIncident.data?.teamId === 'team-net' && wfIncident.data?.priority === 'P2', `team=${wfIncident.data?.teamId} priority=${wfIncident.data?.priority}`);
+
+  // ── Request → approval → fulfilment lifecycle ─────────────────────────────
+  const approvableService = await call('POST', '/resources/services', {
+    name: `Smoke Approvable Service ${Date.now()}`, requiresApproval: true, isActive: true,
+  }, token);
+  const serviceId = approvableService.data?.id;
+  const createdRequest = await call('POST', '/resources/requests', {
+    title: 'Smoke request needing approval', serviceId, formData: { laptop: 'X1' },
+  }, userToken);
+  const requestId = createdRequest.data?.id;
+  check('End user creates a service request', createdRequest.status === 201 && !!requestId, `got ${createdRequest.status}`);
+  if (requestId) {
+    const submit = await call('POST', `/requests/${requestId}/submit`, {}, userToken);
+    check('Submit moves request to PENDING_APPROVAL', [200, 201].includes(submit.status) && submit.data?.status === 'PENDING_APPROVAL', `got ${submit.status} ${submit.data?.status ?? ''}`);
+    const userApprove = await call('POST', `/requests/${requestId}/approve`, { comment: 'nope' }, userToken);
+    check('End user cannot approve (403)', userApprove.status === 403, `got ${userApprove.status}`);
+
+    const leadLogin = await call('POST', '/auth/login', { email: 'lead@resolveiq.local', password: 'Resolve@123' });
+    const leadToken = leadLogin.data?.accessToken;
+    const approve = await call('POST', `/requests/${requestId}/approve`, { comment: 'Approved by smoke lead' }, leadToken);
+    check('Team lead approves request', [200, 201].includes(approve.status) && approve.data?.status === 'APPROVED', `got ${approve.status} ${approve.data?.status ?? ''}`);
+
+    const agentLogin = await call('POST', '/auth/login', { email: 'agent@resolveiq.local', password: 'Resolve@123' });
+    const agentToken = agentLogin.data?.accessToken;
+    const fulfill = await call('POST', `/requests/${requestId}/fulfill`, { notes: 'Provisioned and delivered' }, agentToken);
+    check('Agent fulfils approved request', [200, 201].includes(fulfill.status) && fulfill.data?.status === 'FULFILLED', `got ${fulfill.status}`);
+
+    const requestComment = await call('POST', `/requests/${requestId}/comments`, { body: 'Thanks, received.' }, userToken);
+    check('Requester can comment on their request', requestComment.status === 201 && requestComment.data?.visibility === 'PUBLIC');
+  }
+
+  // ── Knowledge versioning ──────────────────────────────────────────────────
+  const smokeArticle = await call('POST', '/resources/articles', { title: `Smoke KB ${Date.now()}`, content: 'Version one body.', status: 'DRAFT' }, token);
+  const articleId = smokeArticle.data?.id;
+  if (articleId) {
+    const updateArticle = await call('PATCH', `/knowledge/articles/${articleId}`, { content: 'Version two body.' }, token);
+    check('Versioned article update increments version', updateArticle.status === 200 && updateArticle.data?.version === 2, `v=${updateArticle.data?.version}`);
+    const versions = await call('GET', `/knowledge/articles/${articleId}/versions`, null, token);
+    check('Article version snapshot is listed', versions.status === 200 && Array.isArray(versions.data) && versions.data.length >= 1, `got ${versions.status}`);
+  }
+
+  // ── Saved report runner ───────────────────────────────────────────────────
+  const reportDef = await call('POST', '/resources/reports', {
+    name: `Smoke Report ${Date.now()}`, type: 'INCIDENT_SUMMARY', entity: 'incident', format: 'CSV',
+  }, token);
+  if (reportDef.data?.id) {
+    const run = await call('POST', `/analytics/reports/${reportDef.data.id}/run`, {}, token);
+    check('Saved report runs and returns CSV', [200, 201].includes(run.status) && typeof run.data === 'string' && run.data.includes(','), `got ${run.status}`);
+  }
+
+  // ── Manual SLA scan ───────────────────────────────────────────────────────
+  const scan = await call('POST', '/sla/scan', {}, token);
+  check('Manual SLA scan returns breach/escalation counts', [200, 201].includes(scan.status) && typeof scan.data?.response === 'number' && typeof scan.data?.escalations === 'number', JSON.stringify(scan.data).slice(0, 140));
+
   console.log(`\n────────────────────────────────`);
   console.log(`Results: ${pass} passed, ${fail} failed`);
   if (fail) {

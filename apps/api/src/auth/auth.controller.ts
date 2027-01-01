@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
@@ -19,6 +20,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
   @Post('register')
   @ApiOperation({ summary: 'Create a self-service account (END_USER role)' })
   register(@Body() dto: RegisterDto, @Req() req: Request) {
@@ -26,6 +28,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
   @HttpCode(200)
   @Post('login')
   @ApiOperation({ summary: 'Authenticate and receive access + refresh tokens' })
@@ -34,6 +37,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @HttpCode(200)
   @Post('refresh')
   @ApiOperation({ summary: 'Rotate a refresh token' })

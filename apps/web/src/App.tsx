@@ -1,9 +1,12 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Permissions } from '@resolveiq/shared';
 import { useAuth } from '@/store/auth';
 import Layout from '@/components/Layout';
 import { PageLoader } from '@/components/ui';
+import { RequirePerm } from '@/components/RequirePerm';
+import { ADMIN_PERMISSIONS } from '@/lib/permissions';
 import Login from '@/pages/Login';
 
 // Route-level code splitting keeps the initial bundle small; heavy libraries
@@ -12,6 +15,7 @@ const Dashboard = lazy(() => import('@/pages/Dashboard'));
 const Incidents = lazy(() => import('@/pages/Incidents'));
 const IncidentDetail = lazy(() => import('@/pages/IncidentDetail'));
 const Catalog = lazy(() => import('@/pages/Catalog'));
+const Requests = lazy(() => import('@/pages/Requests'));
 const Knowledge = lazy(() => import('@/pages/Knowledge'));
 const Cmdb = lazy(() => import('@/pages/Cmdb'));
 const Sla = lazy(() => import('@/pages/Sla'));
@@ -71,16 +75,16 @@ export default function App() {
             <Route path="incidents" element={<Incidents />} />
             <Route path="incidents/:id" element={<IncidentDetail />} />
             <Route path="catalog" element={<Catalog />} />
-            <Route path="requests" element={<ResourcePage resourceKey="requests" />} />
-            <Route path="problems" element={<ResourcePage resourceKey="problems" />} />
-            <Route path="changes" element={<ResourcePage resourceKey="changes" />} />
+            <Route path="requests" element={<Requests />} />
+            <Route path="problems" element={<RequirePerm perm={Permissions.PROBLEM_READ}><ResourcePage resourceKey="problems" /></RequirePerm>} />
+            <Route path="changes" element={<RequirePerm perm={Permissions.CHANGE_READ}><ResourcePage resourceKey="changes" /></RequirePerm>} />
             <Route path="knowledge" element={<Knowledge />} />
             <Route path="knowledge/:id" element={<Knowledge />} />
             <Route path="cmdb" element={<Cmdb />} />
-            <Route path="sla" element={<Sla />} />
-            <Route path="reports" element={<Reports />} />
+            <Route path="sla" element={<RequirePerm perm={Permissions.SLA_READ}><Sla /></RequirePerm>} />
+            <Route path="reports" element={<RequirePerm perm={Permissions.REPORTS_READ}><Reports /></RequirePerm>} />
             <Route path="notifications" element={<Notifications />} />
-            <Route path="admin" element={<Admin />} />
+            <Route path="admin" element={<RequirePerm anyPerm={ADMIN_PERMISSIONS}><Admin /></RequirePerm>} />
             <Route path="profile" element={<Profile />} />
             <Route path="resource/:resourceKey" element={<ResourceRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />

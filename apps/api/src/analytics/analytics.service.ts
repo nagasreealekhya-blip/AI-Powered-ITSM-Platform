@@ -1,43 +1,54 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { RESOURCE_REGISTRY } from '../resources/resource.registry';
+import { IncidentAccessService } from '../incidents/incident-access.service';
+import type { AuthUser } from '../common/auth-user';
 
+/** Neutralize CSV formula injection (= + - @, tab/CR prefixes). */
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return '';
-  const s = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  let s = typeof value === 'object' ? JSON.stringify(value) : String(value);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 @Injectable()
 export class AnalyticsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: IncidentAccessService,
+  ) {}
 
-  async dashboard() {
+  async dashboard(user: AuthUser) {
     const now = new Date();
     const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
     const openStatuses = ['NEW', 'TRIAGED', 'IN_PROGRESS', 'PENDING', 'REOPENED'];
+
+    // Row-level scope: staff see the whole tenant; end users only their own,
+    // assigned or watched incidents — across every widget, not just the list.
+    const scope = await this.access.scopeWhere(user);
 
     const [
       total, open, inProgress, resolved, closed, breached, createdToday, resolvedToday,
       statusGroups, priorityGroups, categoryGroups, assigneeGroups, recent, dueSoon,
       withFirstResponse, resolvedRows,
     ] = await Promise.all([
-      this.prisma.incident.count({ where: { deletedAt: null } }),
-      this.prisma.incident.count({ where: { deletedAt: null, status: { in: openStatuses } } }),
-      this.prisma.incident.count({ where: { deletedAt: null, status: 'IN_PROGRESS' } }),
-      this.prisma.incident.count({ where: { deletedAt: null, status: 'RESOLVED' } }),
-      this.prisma.incident.count({ where: { deletedAt: null, status: 'CLOSED' } }),
-      this.prisma.incident.count({ where: { deletedAt: null, slaBreached: true } }),
-      this.prisma.incident.count({ where: { createdAt: { gte: todayStart } } }),
-      this.prisma.incident.count({ where: { resolvedAt: { gte: todayStart } } }),
-      this.prisma.incident.groupBy({ by: ['status'], _count: { _all: true } }),
-      this.prisma.incident.groupBy({ by: ['priority'], _count: { _all: true } }),
-      this.prisma.incident.groupBy({ by: ['category'], _count: { _all: true }, orderBy: { _count: { category: 'desc' } }, take: 8 }),
-      this.prisma.incident.groupBy({ by: ['assigneeId'], _count: { _all: true } }),
-      this.prisma.incident.findMany({ where: { deletedAt: null }, orderBy: { createdAt: 'desc' }, take: 8 }),
-      this.prisma.incident.count({ where: { deletedAt: null, status: { in: openStatuses }, dueAt: { lte: new Date(Date.now() + 24 * 3600_000) } } }),
-      this.prisma.incident.findMany({ where: { firstRespondedAt: { not: null } }, select: { createdAt: true, firstRespondedAt: true }, take: 500 }),
-      this.prisma.incident.findMany({ where: { resolvedAt: { not: null } }, select: { createdAt: true, resolvedAt: true }, take: 500 }),
+      this.prisma.incident.count({ where: scope }),
+      this.prisma.incident.count({ where: { ...scope, status: { in: openStatuses } } }),
+      this.prisma.incident.count({ where: { ...scope, status: 'IN_PROGRESS' } }),
+      this.prisma.incident.count({ where: { ...scope, status: 'RESOLVED' } }),
+      this.prisma.incident.count({ where: { ...scope, status: 'CLOSED' } }),
+      this.prisma.incident.count({ where: { ...scope, slaBreached: true } }),
+      this.prisma.incident.count({ where: { ...scope, createdAt: { gte: todayStart } } }),
+      this.prisma.incident.count({ where: { ...scope, resolvedAt: { gte: todayStart } } }),
+      this.prisma.incident.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
+      this.prisma.incident.groupBy({ by: ['priority'], where: scope, _count: { _all: true } }),
+      this.prisma.incident.groupBy({ by: ['category'], where: scope, _count: { _all: true }, orderBy: { _count: { category: 'desc' } }, take: 8 }),
+      this.prisma.incident.groupBy({ by: ['assigneeId'], where: scope, _count: { _all: true } }),
+      this.prisma.incident.findMany({ where: scope, orderBy: { createdAt: 'desc' }, take: 8 }),
+      this.prisma.incident.count({ where: { ...scope, status: { in: openStatuses }, dueAt: { lte: new Date(Date.now() + 24 * 3600_000) } } }),
+      this.prisma.incident.findMany({ where: { ...scope, firstRespondedAt: { not: null } }, select: { createdAt: true, firstRespondedAt: true }, take: 500 }),
+      this.prisma.incident.findMany({ where: { ...scope, resolvedAt: { not: null } }, select: { createdAt: true, resolvedAt: true }, take: 500 }),
     ]);
 
     const avgFirstResponseMinutes = withFirstResponse.length
@@ -56,7 +67,7 @@ export class AnalyticsService {
     // 14-day trend
     const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - 13);
     const all = await this.prisma.incident.findMany({
-      where: { createdAt: { gte: since } },
+      where: { ...scope, createdAt: { gte: since } },
       select: { createdAt: true, resolvedAt: true },
     });
     const trend: { date: string; created: number; resolved: number }[] = [];
@@ -151,11 +162,38 @@ export class AnalyticsService {
     }
 
     const config = RESOURCE_REGISTRY[resource];
-    if (!config) throw new Error(`Unknown export resource: ${resource}`);
+    if (!config) throw new NotFoundException(`Unknown export resource: ${resource}`);
     const delegate = (this.prisma as any)[config.model];
     const rows = await delegate.findMany({ take: 5000, orderBy: { createdAt: 'desc' } });
     const columns = rows.length ? Object.keys(rows[0]) : ['id'];
     const lines = rows.map((r: any) => columns.map((c) => csvCell(r[c])).join(','));
     return { filename: `${resource}-${Date.now()}.csv`, csv: [columns.join(','), ...lines].join('\n') };
+  }
+
+  /** Execute a saved report definition and record an execution row. */
+  async runReport(id: string, user?: AuthUser): Promise<{ executionId: string; filename: string; csv: string; rowCount: number }> {
+    const def = await this.prisma.reportDefinition.findUnique({ where: { id } });
+    if (!def) throw new NotFoundException('Report definition not found');
+
+    const resource = !def.entity || def.entity === 'incident' ? 'incidents' : def.entity;
+    const { csv } = await this.exportCsv(resource);
+    const rowCount = Math.max(0, csv.split('\n').length - 1);
+    const safeName = def.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'report';
+    const filename = `${safeName}-${Date.now()}.csv`;
+
+    const execution = await this.prisma.reportExecution.create({
+      data: {
+        reportId: def.id,
+        status: 'SUCCESS',
+        format: def.format || 'CSV',
+        rowCount,
+        createdById: user?.id ?? null,
+      },
+    });
+    await this.prisma.reportDefinition
+      .update({ where: { id: def.id }, data: { lastRunAt: new Date() } })
+      .catch(() => undefined);
+
+    return { executionId: execution.id, filename, csv, rowCount };
   }
 }

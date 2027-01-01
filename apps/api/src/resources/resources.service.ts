@@ -12,6 +12,7 @@ import { OutboxService } from '../outbox/outbox.service';
 import { buildMeta, parsePagination, type PageQuery } from '../common/pagination';
 import type { AuthUser } from '../common/auth-user';
 import { RESOURCE_REGISTRY, STAFF_ROLES, type ResourceConfig } from './resource.registry';
+import { WorkflowService, type WorkflowEntity } from '../workflow/workflow.service';
 
 const SYSTEM_FIELDS = new Set(['id', 'createdAt', 'updatedAt', 'deletedAt', 'tenantId']);
 
@@ -29,7 +30,15 @@ export class ResourcesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly workflow: WorkflowService,
   ) {}
+
+  /** Map a generic resource model to a workflow entity, if automation applies. */
+  private workflowEntity(config: ResourceConfig): WorkflowEntity | null {
+    if (config.model === 'serviceRequest') return 'REQUEST';
+    if (config.model === 'changeRequest') return 'CHANGE';
+    return null;
+  }
 
   // ---------------------------------------------------------------------------
   // Model metadata (Prisma DMMF)
@@ -124,17 +133,28 @@ export class ResourcesService {
     return row;
   }
 
-  private writableFields(config: ResourceConfig): string[] {
-    if (config.writable) return config.writable;
-    const fields = this.fields(config);
-    return [...fields.values()]
-      .filter((f) => f.kind === 'scalar' && !SYSTEM_FIELDS.has(f.name))
-      .filter((f) => !(config.numberPrefix && f.name === 'number'))
-      .map((f) => f.name);
+  private writableFields(config: ResourceConfig, user?: AuthUser): string[] {
+    let fields: string[];
+    if (config.writable) {
+      fields = config.writable;
+    } else {
+      const dmmf = this.fields(config);
+      fields = [...dmmf.values()]
+        .filter((f) => f.kind === 'scalar' && !SYSTEM_FIELDS.has(f.name))
+        .filter((f) => !(config.numberPrefix && f.name === 'number'))
+        .map((f) => f.name);
+    }
+    // Self-service callers may only write the explicitly allowed fields, even
+    // though the model exposes more scalar columns (status, approvals, ...).
+    if (user && !STAFF_ROLES.includes(user.role) && config.selfWritable) {
+      const self = new Set(config.selfWritable);
+      fields = fields.filter((f) => self.has(f));
+    }
+    return fields;
   }
 
-  private buildWriteData(config: ResourceConfig, body: any): Record<string, any> {
-    const allowed = new Set(this.writableFields(config));
+  private buildWriteData(config: ResourceConfig, body: any, user?: AuthUser): Record<string, any> {
+    const allowed = new Set(this.writableFields(config, user));
     const fields = this.fields(config);
     const data: Record<string, any> = {};
     for (const [key, raw] of Object.entries(body ?? {})) {
@@ -161,6 +181,14 @@ export class ResourcesService {
     }
     if (config.ownerField && !STAFF_ROLES.includes(user.role)) {
       where[config.ownerField] = user.id;
+    }
+
+    // Non-staff visibility restrictions (internal notes, drafts, ...).
+    if (!STAFF_ROLES.includes(user.role)) {
+      if (config.visibilityField) {
+        where[config.visibilityField] = config.publicValue ?? 'PUBLIC';
+      }
+      if (config.publicWhere) Object.assign(where, config.publicWhere);
     }
 
     const p = parsePagination(query);
@@ -231,11 +259,13 @@ export class ResourcesService {
   async create(key: string, config: ResourceConfig, body: any, user: AuthUser, meta?: RequestMeta) {
     this.authorize(user, config, 'create');
     const fields = this.fields(config);
-    const data = this.buildWriteData(config, body);
+    const data = this.buildWriteData(config, body, user);
 
     if (fields.has('tenantId')) data.tenantId = user.tenantId ?? 'tenant-default';
-    if (config.ownerCreateField && !data[config.ownerCreateField]) {
-      data[config.ownerCreateField] = user.id;
+    if (config.ownerCreateField) {
+      // Never trust a client-supplied owner/requester id for self-service users.
+      if (!STAFF_ROLES.includes(user.role)) data[config.ownerCreateField] = user.id;
+      else if (!data[config.ownerCreateField]) data[config.ownerCreateField] = user.id;
     }
     if (config.numberPrefix && fields.has('number') && !data.number) {
       data.number = await this.nextNumber(config, user);
@@ -252,6 +282,8 @@ export class ResourcesService {
       aggregateType: config.model, aggregateId: row.id,
       eventType: `${config.model}.created`, payload: hydrated, tenantId: user.tenantId,
     });
+    const createdEntity = this.workflowEntity(config);
+    if (createdEntity) await this.workflow.run(createdEntity, 'CREATE', row, user);
     return hydrated;
   }
 
@@ -261,7 +293,7 @@ export class ResourcesService {
     const existing = await this.delegate(config).findFirst({ where: { ...where, id } });
     if (!existing) throw new NotFoundException(`${config.label} record not found`);
 
-    const data = this.buildWriteData(config, body);
+    const data = this.buildWriteData(config, body, user);
     if (Object.keys(data).length === 0) return this.hydrate(config, existing);
 
     const row = await this.delegate(config).update({ where: { id }, data });
@@ -275,6 +307,8 @@ export class ResourcesService {
       aggregateType: config.model, aggregateId: id,
       eventType: `${config.model}.updated`, payload: hydrated, tenantId: user.tenantId,
     });
+    const updatedEntity = this.workflowEntity(config);
+    if (updatedEntity) await this.workflow.run(updatedEntity, 'UPDATE', row, user);
     return hydrated;
   }
 

@@ -17,6 +17,8 @@ import { OutboxService } from '../outbox/outbox.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../common/auth-user';
 import { buildMeta, parsePagination } from '../common/pagination';
+import { IncidentAccessService } from './incident-access.service';
+import { WorkflowService } from '../workflow/workflow.service';
 import type { CreateCommentDto, CreateIncidentDto, TransitionIncidentDto, UpdateIncidentDto } from './dto/incident.dto';
 
 @Injectable()
@@ -27,6 +29,8 @@ export class IncidentsService {
     private readonly notifications: NotificationsService,
     private readonly outbox: OutboxService,
     private readonly audit: AuditService,
+    private readonly access: IncidentAccessService,
+    private readonly workflow: WorkflowService,
   ) {}
 
   private isStaff(user: AuthUser): boolean {
@@ -100,6 +104,9 @@ export class IncidentsService {
       tenantId: user.tenantId,
     });
     await this.audit.log({ action: 'CREATE', resourceType: 'Incident', resourceId: incident.id, user });
+
+    // Condition→action automation (assignment, priority, notifications, ...).
+    await this.workflow.run('INCIDENT', 'CREATE', incident, user);
 
     return this.detail(incident.id, user);
   }
@@ -194,23 +201,13 @@ export class IncidentsService {
     }
   }
 
-  private async assertView(incident: { id: string; requesterId: string; assigneeId: string | null }, user: AuthUser) {
-    if (this.isStaff(user)) return;
-    if (incident.requesterId === user.id || incident.assigneeId === user.id) return;
-    const watcher = await this.prisma.incidentWatcher.findUnique({
-      where: { incidentId_userId: { incidentId: incident.id, userId: user.id } },
-    }).catch(() => null);
-    if (watcher) return;
-    throw new ForbiddenException('You do not have access to this incident');
-  }
-
   // ---------------------------------------------------------------------------
   // DETAIL
   // ---------------------------------------------------------------------------
   async detail(id: string, user: AuthUser) {
     const incident = await this.prisma.incident.findFirst({ where: { id, deletedAt: null } });
     if (!incident) throw new NotFoundException('Incident not found');
-    await this.assertView(incident, user);
+    await this.access.assertView(incident, user);
 
     const staff = this.isStaff(user);
     const [comments, attachments, history, relations, watchers] = await Promise.all([
@@ -258,7 +255,7 @@ export class IncidentsService {
   async update(id: string, dto: UpdateIncidentDto, user: AuthUser) {
     const incident = await this.prisma.incident.findFirst({ where: { id, deletedAt: null } });
     if (!incident) throw new NotFoundException('Incident not found');
-    await this.assertView(incident, user);
+    await this.access.assertView(incident, user);
 
     const staff = this.isStaff(user);
     const data: any = {};
@@ -304,6 +301,7 @@ export class IncidentsService {
         aggregateType: 'incident', aggregateId: id, eventType: 'incident.updated',
         payload: { id, changes: changes.map((c) => c.field) }, tenantId: user.tenantId,
       });
+      await this.workflow.run('INCIDENT', 'UPDATE', { ...incident, ...data }, user);
     }
     return this.detail(id, user);
   }
@@ -314,7 +312,7 @@ export class IncidentsService {
   async transition(id: string, dto: TransitionIncidentDto, user: AuthUser) {
     const incident = await this.prisma.incident.findFirst({ where: { id, deletedAt: null } });
     if (!incident) throw new NotFoundException('Incident not found');
-    await this.assertView(incident, user);
+    await this.access.assertView(incident, user);
     if (!this.isStaff(user)) throw new ForbiddenException('Only support staff can change status');
 
     const current = incident.status as IncidentStatus;
@@ -363,6 +361,7 @@ export class IncidentsService {
       payload: { id, number: incident.number, from: current, to: target }, tenantId: user.tenantId,
     });
     await this.audit.log({ action: 'TRANSITION', resourceType: 'Incident', resourceId: id, user, metadata: { from: current, to: target } });
+    await this.workflow.run('INCIDENT', 'TRANSITION', { ...incident, status: target }, user);
 
     return this.detail(id, user);
   }
@@ -373,7 +372,7 @@ export class IncidentsService {
   async addComment(id: string, dto: CreateCommentDto, user: AuthUser) {
     const incident = await this.prisma.incident.findFirst({ where: { id, deletedAt: null } });
     if (!incident) throw new NotFoundException('Incident not found');
-    await this.assertView(incident, user);
+    await this.access.assertView(incident, user);
 
     const visibility = dto.visibility ?? 'PUBLIC';
     if (visibility === 'INTERNAL' && !this.isStaff(user)) {
@@ -410,7 +409,7 @@ export class IncidentsService {
   // WATCHERS
   // ---------------------------------------------------------------------------
   async watch(id: string, user: AuthUser) {
-    await this.assertView(await this.prisma.incident.findFirstOrThrow({ where: { id } }), user);
+    await this.access.assertView(await this.prisma.incident.findFirstOrThrow({ where: { id } }), user);
     await this.prisma.incidentWatcher.upsert({
       where: { incidentId_userId: { incidentId: id, userId: user.id } },
       create: { incidentId: id, userId: user.id },
@@ -430,7 +429,7 @@ export class IncidentsService {
   async addAttachment(id: string, file: Express.Multer.File, user: AuthUser) {
     const incident = await this.prisma.incident.findFirst({ where: { id, deletedAt: null } });
     if (!incident) throw new NotFoundException('Incident not found');
-    await this.assertView(incident, user);
+    await this.access.assertView(incident, user);
     const attachment = await this.prisma.incidentAttachment.create({
       data: {
         incidentId: id,
@@ -451,7 +450,7 @@ export class IncidentsService {
     const attachment = await this.prisma.incidentAttachment.findUnique({ where: { id: attachmentId } });
     if (!attachment) throw new NotFoundException('Attachment not found');
     const incident = await this.prisma.incident.findUnique({ where: { id: attachment.incidentId } });
-    if (incident) await this.assertView(incident, user);
+    if (incident) await this.access.assertView(incident, user);
     return attachment;
   }
 

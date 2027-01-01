@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  BookOpen, Search, Plus, Sparkles, ThumbsUp, ThumbsDown, Pencil, ArrowLeft, FileText, Loader2, Send,
+  BookOpen, Search, Plus, Sparkles, ThumbsUp, ThumbsDown, Pencil, ArrowLeft, FileText, Loader2, Send, History,
 } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/store/auth';
@@ -158,6 +158,7 @@ function ArticleReader({ article, categoryName, isStaff, onBack, onEdit, onFeedb
       </div>
       <div className="p-6 md:p-8">
         <Markdown content={article.content} />
+        {isStaff && <VersionHistory articleId={article.id} />}
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
           <p className="text-[13px] font-bold text-muted-foreground">Was this helpful?</p>
           <div className="flex items-center gap-2">
@@ -216,7 +217,7 @@ function ArticleEditor({ article, categories, onClose, onSaved }: { article: any
   const save = useMutation({
     mutationFn: async () => {
       const payload = { ...form, tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean) };
-      if (article) return api.patch(`/resources/articles/${article.id}`, payload);
+      if (article) return api.patch(`/knowledge/articles/${article.id}`, payload);
       return api.post('/resources/articles', payload);
     },
     onSuccess: () => { toast.success('Article saved'); onSaved(); },
@@ -250,5 +251,30 @@ function ArticleEditor({ article, categories, onClose, onSaved }: { article: any
         <Field label="Content (Markdown)" required><Textarea rows={14} className="font-mono text-[12.5px]" value={form.content} onChange={(e) => set('content', e.target.value)} placeholder="# Title&#10;Steps…" /></Field>
       </div>
     </Modal>
+  );
+}
+
+function VersionHistory({ articleId }: { articleId: string }) {
+  const { data: versions } = useQuery({
+    queryKey: ['kb-versions', articleId],
+    queryFn: async () => (await api.get(`/knowledge/articles/${articleId}/versions`)).data as any[],
+  });
+  if (!versions?.length) return null;
+  return (
+    <div className="mt-8 rounded-2xl border border-border/70 bg-muted/20 p-4">
+      <p className="mb-2 flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-wide text-muted-foreground">
+        <History className="h-3.5 w-3.5" /> Version history ({versions.length})
+      </p>
+      <ol className="space-y-1.5">
+        {versions.map((v) => (
+          <li key={v.id} className="flex items-center gap-2 text-[12.5px]">
+            <span className="chip bg-primary/10 text-primary">v{v.version}</span>
+            <span className="truncate font-semibold">{v.title}</span>
+            {v.changeNote && <span className="truncate text-muted-foreground">— {v.changeNote}</span>}
+            <span className="ml-auto whitespace-nowrap text-[11px] text-muted-foreground">{formatDate(v.createdAt)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

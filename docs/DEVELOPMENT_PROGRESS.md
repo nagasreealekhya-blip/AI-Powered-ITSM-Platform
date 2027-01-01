@@ -53,6 +53,27 @@
 5. **Junction path** (`C:\dev\resolveiq`) to neutralize the Windows `&` path issue without moving files.
 6. **Verified with real browsers**, not just builds — missing-import runtime errors were caught and fixed.
 
+## Completion & hardening pass — 2027-01-01
+
+A second pass closed the audit findings and turned the remaining "CRUD shell" modules into executed workflows:
+
+- **Security**: fixed the password-less user-edit 500 (explicit DTO + field allowlist); closed AI/analytics BOLA
+  with a shared `IncidentAccessService`; scoped the dashboard to the caller; locked down generic resources
+  (approvals, comments visibility, draft articles, watchers/relations/teams) and added self-write field
+  whitelists so requesters cannot self-approve; CSV-injection neutralization; stricter `/auth` throttling;
+  production JWT-secret guard; HMAC webhook signatures.
+- **Real workflows**: new `WorkflowModule` condition/action engine hooked into incident + request/change writes;
+  new `RequestsModule` with submit/approve/reject/fulfil/comments and a polymorphic `/approvals/:id/decide`;
+  escalation execution inside the SLA scanner + `POST /sla/scan`; real KB version snapshots + history endpoint/UI;
+  outbox relay now respects `availableAt`, signs payloads and only publishes after all endpoints accept;
+  saved-report runner.
+- **Frontend**: permission-filtered nav, `RequirePerm` route guards, permission-aware Admin tabs (with a new
+  Approvals queue) and generic CRUD buttons, a new lifecycle-driven Requests page, KB version history,
+  saved-report runner; fixed the notification-badge accessible-name and a contrast issue.
+- **Verification (re-run locally)**: API `tsc` clean; web `tsc` + production build clean; **24/24 API Jest**
+  (6 suites) and **7/7 Vitest**; **44/44 smoke checks**; **8/8 Playwright** (2 E2E + 6 a11y); full 11-page
+  axe scan **0 violations**.
+
 ## Suggested next sprint
 
 - Expand Jest service-level coverage (resource registry/query builder, incident workflow) toward the 70% target.

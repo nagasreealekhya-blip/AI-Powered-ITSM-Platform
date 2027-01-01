@@ -3,6 +3,21 @@
 ResolveIQ is a complete, runnable ITSM platform, but the following items are intentionally scoped or are
 good next steps for a production/grade-10 hardening pass.
 
+## Completion pass — 2027-01-01
+
+The following audit findings were **closed** in the hardening/feature pass:
+
+- **Workflow engine is executed** (conditions/actions run on incident and request/change writes), not just stored.
+- **Request lifecycle is real**: submit → approve/reject → fulfil, with comments and a polymorphic approval queue for requests and changes.
+- **Escalation rules execute** during the SLA scan (notifications + optional reassignment); `POST /sla/scan` triggers it on demand.
+- **Knowledge versioning creates real snapshots** with a history view.
+- **Webhooks are HMAC-signed** and retried with exponential backoff; events are only marked published after all endpoints accept.
+- **The React UI enforces RBAC**: filtered nav, route guards, permission-aware Admin tabs and CRUD buttons.
+- **AI + analytics endpoints enforce the same row scope** as the incident REST API (BOLA closed).
+- **User-edit bug fixed** (password-less PATCH no longer sends an unknown `password` argument).
+- **CSV formula injection neutralized**, **auth routes throttled**, and a **production secret guard** added.
+- Smoke suite expanded 24 → **44 checks**; unit tests 15+3 → **24 API + 7 web**; the 11-page axe scan is back to **0 violations**.
+
 ## Platform / infrastructure
 
 1. **Database provider switch** — the committed Prisma schema defaults to SQLite for zero-config demos.
@@ -16,9 +31,9 @@ good next steps for a production/grade-10 hardening pass.
    Move these to BullMQ workers for horizontal scaling.
 4. **Email & object storage** — notification records and templates exist; actual SMTP sending and S3/MinIO
    attachment storage are behind environment configuration and not fully wired. Attachments use local disk.
-5. **Rate-limit tuning** — `helmet()` security headers and a global `@nestjs/throttler` limit
-   (300 req/min/IP, with `trust proxy` enabled) are active. Add stricter per-route limits on `/auth/*`
-   and Redis-backed distributed limits when running multiple API instances.
+5. **Rate-limit tuning** — `helmet()` security headers, a global `@nestjs/throttler` limit
+   (300 req/min/IP, with `trust proxy` enabled) and a stricter 12 req/min policy on `/auth/*` are active.
+   Add Redis-backed **distributed** limits when running multiple API instances (current limits are per-process).
 6. **MFA** — user fields and the security model reserve TOTP; the challenge/verification flow is not exposed in the UI.
 
 ## AI
@@ -42,17 +57,19 @@ good next steps for a production/grade-10 hardening pass.
 
 ## Testing / DevOps
 
-14. **Unit coverage** — 15 API tests (Jest: SLA math, AI engine, pagination, domain rules) and 3 web tests
-    (Vitest) pass in CI; service-level specs for the resource registry/query builder and incident workflow
-    are the next step toward the documented 70–80% target.
+14. **Unit coverage** — 24 API tests (Jest: SLA math, AI engine, pagination, domain rules, workflow engine,
+    webhook signing) and 7 web tests (Vitest: utils + permission/nav filtering) pass in CI; service-level
+    specs for the resource registry/query builder, incident workflow and request lifecycle are the next step
+    toward the documented 70–80% target.
 15. **Load testing** — `scripts/load-test.mjs` provides a zero-dependency concurrent benchmark and the baseline
     is published in `docs/PERFORMANCE.md`. Results are from a single dev machine on SQLite; capacity planning
     against PostgreSQL/Redis on production-like hardware (or a distributed k6/Artillery run) is still needed.
 16. **Kubernetes manifests / Grafana dashboards** — not included in this rebuilt version; Docker Compose +
     Nginx + health checks + structured logs are provided.
-17. **Accessibility** — automated axe-core scans report 0 WCAG 2.1 A/AA violations across 11 desktop pages, and
-    6 routes are gated in CI at 1280×720. Manual screen-reader testing, keyboard-only end-to-end flows and
-    mobile-width scans are recommended before claiming full WCAG conformance.
+17. **Accessibility** — automated axe-core scans report 0 WCAG 2.1 A/AA violations across 11 desktop pages
+    (including the notification-badge accessible-name and muted-text contrast fixes from the hardening pass),
+    and 6 routes are gated in CI. Manual screen-reader testing, keyboard-only end-to-end flows and
+    mobile-width scans are still recommended before claiming full WCAG conformance.
 
 ## Notes on the legacy audit documents
 

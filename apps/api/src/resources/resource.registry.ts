@@ -30,6 +30,14 @@ export interface ResourceConfig {
   deletePerm?: Permission;
   /** Explicit mass-assignment whitelist (otherwise scalar fields are derived). */
   writable?: string[];
+  /** Extra fields non-staff (self-service) callers may write. When set, non-staff writes are restricted to this list. */
+  selfWritable?: string[];
+  /** Non-staff list/read queries are forced to `{ [visibilityField]: publicValue }`. */
+  visibilityField?: string;
+  /** Value considered public for `visibilityField` (default PUBLIC). */
+  publicValue?: string;
+  /** Extra where-clause forced onto non-staff reads (e.g. only PUBLISHED articles). */
+  publicWhere?: Record<string, unknown>;
   /** No create/update/delete. */
   readonly?: boolean;
 }
@@ -45,7 +53,7 @@ export const RESOURCE_REGISTRY: Record<string, ResourceConfig> = {
   // --- Organization / identity support -------------------------------------
   departments: R({ model: 'department', label: 'Departments', search: ['name'], filters: ['name'], writePerm: Permissions.TEAM_MANAGE }),
   teams: R({ model: 'team', label: 'Teams', search: ['name'], filters: ['name'], writePerm: Permissions.TEAM_MANAGE }),
-  'team-members': R({ model: 'teamMember', label: 'Team members', filters: ['teamId', 'userId', 'teamRole'], writePerm: Permissions.TEAM_MANAGE }),
+  'team-members': R({ model: 'teamMember', label: 'Team members', filters: ['teamId', 'userId', 'teamRole'], readPerm: Permissions.TEAM_MANAGE, writePerm: Permissions.TEAM_MANAGE }),
   calendars: R({ model: 'businessCalendar', label: 'Business calendars', search: ['name'], jsonFields: ['workingDays', 'holidays'], writePerm: Permissions.SLA_MANAGE, readPerm: Permissions.SLA_READ }),
 
   // --- Service catalog & requests ------------------------------------------
@@ -56,26 +64,29 @@ export const RESOURCE_REGISTRY: Record<string, ResourceConfig> = {
     filters: ['status', 'serviceId', 'requesterId', 'assigneeId', 'priority'],
     jsonFields: ['formData'], softDelete: true, numberPrefix: 'REQ',
     ownerField: 'requesterId', ownerCreateField: 'requesterId',
+    // Self-service requesters may only edit the content they submitted; status,
+    // assignment and approval fields are staff-only via the dedicated lifecycle API.
+    selfWritable: ['title', 'serviceId', 'formData'],
     readPerm: Permissions.REQUEST_READ, createPerm: Permissions.REQUEST_CREATE,
     updatePerm: Permissions.REQUEST_READ,
   }),
-  'request-comments': R({ model: 'requestComment', label: 'Request comments', filters: ['requestId', 'visibility'] }),
-  approvals: R({ model: 'approval', label: 'Approvals', filters: ['targetType', 'targetId', 'status', 'approverId'] }),
+  'request-comments': R({ model: 'requestComment', label: 'Request comments', filters: ['requestId', 'visibility'], visibilityField: 'visibility', readPerm: Permissions.REQUEST_READ }),
+  approvals: R({ model: 'approval', label: 'Approvals', filters: ['targetType', 'targetId', 'status', 'approverId'], readPerm: Permissions.REQUEST_APPROVE }),
 
   // --- Problem management ---------------------------------------------------
   problems: R({ model: 'problem', label: 'Problems', search: ['number', 'title', 'rootCause'], filters: ['status', 'priority', 'ownerId', 'category'], softDelete: true, numberPrefix: 'PRB', readPerm: Permissions.PROBLEM_READ, writePerm: Permissions.PROBLEM_MANAGE }),
-  'problem-links': R({ model: 'problemIncidentLink', label: 'Problem-incident links', filters: ['problemId', 'incidentId'] }),
+  'problem-links': R({ model: 'problemIncidentLink', label: 'Problem-incident links', filters: ['problemId', 'incidentId'], readPerm: Permissions.PROBLEM_READ }),
   'known-errors': R({ model: 'knownError', label: 'Known errors', search: ['title', 'workaround', 'rootCause'], filters: ['problemId', 'status'], readPerm: Permissions.PROBLEM_READ, writePerm: Permissions.PROBLEM_MANAGE }),
 
   // --- Change management ----------------------------------------------------
   changes: R({ model: 'changeRequest', label: 'Changes', search: ['number', 'title'], filters: ['status', 'type', 'risk', 'ownerId', 'requesterId'], softDelete: true, numberPrefix: 'CHG', readPerm: Permissions.CHANGE_READ, writePerm: Permissions.CHANGE_MANAGE }),
-  'change-tasks': R({ model: 'changeTask', label: 'Change tasks', filters: ['changeId', 'status', 'assigneeId'] }),
+  'change-tasks': R({ model: 'changeTask', label: 'Change tasks', filters: ['changeId', 'status', 'assigneeId'], readPerm: Permissions.CHANGE_READ }),
 
   // --- Knowledge ------------------------------------------------------------
   'kb-categories': R({ model: 'kbCategory', label: 'Knowledge categories', search: ['name'], writePerm: Permissions.KB_MANAGE, readPerm: Permissions.KB_READ }),
-  articles: R({ model: 'kbArticle', label: 'Knowledge articles', search: ['title', 'summary', 'content', 'tags'], filters: ['status', 'categoryId', 'authorId'], jsonFields: ['tags'], softDelete: true, readPerm: Permissions.KB_READ, writePerm: Permissions.KB_CREATE }),
-  'article-versions': R({ model: 'kbArticleVersion', label: 'Article versions', filters: ['articleId'] }),
-  'kb-feedback': R({ model: 'kbFeedback', label: 'Article feedback', filters: ['articleId', 'helpful'] }),
+  articles: R({ model: 'kbArticle', label: 'Knowledge articles', search: ['title', 'summary', 'content', 'tags'], filters: ['status', 'categoryId', 'authorId'], jsonFields: ['tags'], softDelete: true, publicWhere: { status: 'PUBLISHED' }, readPerm: Permissions.KB_READ, writePerm: Permissions.KB_CREATE }),
+  'article-versions': R({ model: 'kbArticleVersion', label: 'Article versions', filters: ['articleId'], readPerm: Permissions.KB_CREATE }),
+  'kb-feedback': R({ model: 'kbFeedback', label: 'Article feedback', filters: ['articleId', 'helpful'], ownerCreateField: 'userId', readPerm: Permissions.KB_CREATE, createPerm: Permissions.KB_READ }),
 
   // --- CMDB -----------------------------------------------------------------
   assets: R({ model: 'cmdbAsset', label: 'Assets', search: ['name', 'assetTag', 'serialNumber', 'manufacturer', 'model'], filters: ['status', 'type', 'ownerId', 'assignedToId', 'location'], jsonFields: ['configuration'], softDelete: true, readPerm: Permissions.CMDB_READ, writePerm: Permissions.CMDB_MANAGE }),
@@ -87,10 +98,10 @@ export const RESOURCE_REGISTRY: Record<string, ResourceConfig> = {
   'sla-policies': R({ model: 'slaPolicy', label: 'SLA policies', search: ['name'], filters: ['priority', 'category', 'isActive'], readPerm: Permissions.SLA_READ, writePerm: Permissions.SLA_MANAGE }),
   'sla-breaches': R({ model: 'slaBreach', label: 'SLA breaches', filters: ['incidentId', 'breachType', 'acknowledged'], readPerm: Permissions.SLA_READ, writePerm: Permissions.SLA_MANAGE }),
   'escalation-rules': R({ model: 'escalationRule', label: 'Escalation rules', filters: ['slaPolicyId', 'level', 'isActive'], writePerm: Permissions.SLA_MANAGE, readPerm: Permissions.SLA_READ }),
-  escalations: R({ model: 'escalation', label: 'Escalations', filters: ['incidentId', 'level', 'resolved'] }),
+  escalations: R({ model: 'escalation', label: 'Escalations', filters: ['incidentId', 'level', 'resolved'], readPerm: Permissions.SLA_READ }),
 
   // --- Notifications templates (user notifications are custom) --------------
-  'notification-templates': R({ model: 'notificationTemplate', label: 'Notification templates', search: ['key', 'subject'], filters: ['channel', 'key'], writePerm: Permissions.NOTIFICATION_MANAGE }),
+  'notification-templates': R({ model: 'notificationTemplate', label: 'Notification templates', search: ['key', 'subject'], filters: ['channel', 'key'], readPerm: Permissions.NOTIFICATION_MANAGE, writePerm: Permissions.NOTIFICATION_MANAGE }),
 
   // --- Integration / events -------------------------------------------------
   outbox: R({ model: 'outboxEvent', label: 'Outbox events', filters: ['status', 'eventType', 'aggregateType'], readonly: true, readPerm: Permissions.WEBHOOK_MANAGE }),
@@ -112,8 +123,8 @@ export const RESOURCE_REGISTRY: Record<string, ResourceConfig> = {
   'ai-suggestions': R({ model: 'aiSuggestion', label: 'AI suggestions', filters: ['feature', 'incidentId', 'accepted'], readPerm: Permissions.AI_MANAGE, writePerm: Permissions.AI_MANAGE }),
 
   // --- Incident auxiliary ---------------------------------------------------
-  'incident-relations': R({ model: 'incidentRelation', label: 'Incident relations', filters: ['incidentId', 'relatedIncidentId', 'type'] }),
-  watchers: R({ model: 'incidentWatcher', label: 'Incident watchers', filters: ['incidentId', 'userId'] }),
+  'incident-relations': R({ model: 'incidentRelation', label: 'Incident relations', filters: ['incidentId', 'relatedIncidentId', 'type'], readPerm: Permissions.INCIDENT_ASSIGN }),
+  watchers: R({ model: 'incidentWatcher', label: 'Incident watchers', filters: ['incidentId', 'userId'], ownerField: 'userId' }),
 };
 
 export function getResource(key: string): ResourceConfig | undefined {

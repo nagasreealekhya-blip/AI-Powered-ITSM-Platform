@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { env } from '../config/env';
 import {
@@ -13,6 +13,8 @@ import {
 } from './local.engine';
 import { OllamaProvider, OpenAiProvider } from './providers';
 import type { AiProvider, ChatMessage, Citation, ScoredDocument } from './ai.types';
+import type { AuthUser } from '../common/auth-user';
+import { IncidentAccessService } from '../incidents/incident-access.service';
 
 interface TrackResult<T> {
   result: T;
@@ -26,7 +28,10 @@ export class AiService {
   private readonly ollama = env.OLLAMA_BASE_URL ? new OllamaProvider() : null;
   private readonly openai = env.OPENAI_API_KEY ? new OpenAiProvider() : null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: IncidentAccessService,
+  ) {}
 
   // ---------------------------------------------------------------------------
   // Telemetry wrapper
@@ -119,9 +124,12 @@ export class AiService {
     return docs.map((d) => ({ id: d.id, title: d.title, type: 'KB', score: d.score }));
   }
 
-  private async retrieveIncidents(query: string, limit = 5, excludeId?: string) {
+  private async retrieveIncidents(query: string, limit = 5, excludeId?: string, user?: AuthUser) {
     const incidents = await this.prisma.incident.findMany({
-      where: { deletedAt: null, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      where: {
+        ...(user ? await this.access.scopeWhere(user) : { deletedAt: null }),
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
       orderBy: { createdAt: 'desc' },
       take: 300,
     });
@@ -138,7 +146,7 @@ export class AiService {
   // ---------------------------------------------------------------------------
   // 1. TRIAGE
   // ---------------------------------------------------------------------------
-  async triage(input: { title?: string; description?: string; impact?: any; urgency?: any }, userId?: string) {
+  async triage(input: { title?: string; description?: string; impact?: any; urgency?: any }, user?: AuthUser) {
     return this.track('TRIAGE', input, async () => {
       const text = `${input.title ?? ''}\n${input.description ?? ''}`;
       const classification = classifyText(text);
@@ -178,21 +186,22 @@ export class AiService {
         provider: 'local',
       };
       await this.prisma.aiSuggestion.create({
-        data: { feature: 'TRIAGE', suggestion: JSON.stringify(result), confidence: classification.confidence, createdById: userId ?? null },
+        data: { feature: 'TRIAGE', suggestion: JSON.stringify(result), confidence: classification.confidence, createdById: user?.id ?? null },
       }).catch(() => undefined);
       return { result, provider: 'local' };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 2. TROUBLESHOOTING ASSISTANT
   // ---------------------------------------------------------------------------
-  async troubleshoot(input: { incidentId?: string; title?: string; description?: string; category?: string }, userId?: string) {
+  async troubleshoot(input: { incidentId?: string; title?: string; description?: string; category?: string }, user?: AuthUser) {
     return this.track('TROUBLESHOOT', input, async () => {
       let { title, description, category } = input;
       if (input.incidentId) {
-        const inc = await this.prisma.incident.findUnique({ where: { id: input.incidentId } });
-        if (inc) {
+        if (!user) throw new ForbiddenException('Authentication required');
+        const inc = await this.access.loadViewable(input.incidentId, user);
+        {
           title = inc.title;
           description = inc.description ?? '';
           category = inc.category ?? category;
@@ -218,27 +227,28 @@ export class AiService {
         result: { summary: summarize(description ?? title ?? '', 2), answer, steps, citations: this.toCitations(articles) },
         provider: llm.provider, model: llm.model,
       };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 3. ROOT CAUSE ANALYSIS
   // ---------------------------------------------------------------------------
-  async rootCause(input: { problemId?: string; incidentIds?: string[]; category?: string }, userId?: string) {
+  async rootCause(input: { problemId?: string; incidentIds?: string[]; category?: string }, user?: AuthUser) {
     return this.track('ROOT_CAUSE', input, async () => {
       let incidents: any[] = [];
       let problem: any = null;
+      const scope = user ? await this.access.scopeWhere(user) : { deletedAt: null };
       if (input.problemId) {
         problem = await this.prisma.problem.findUnique({ where: { id: input.problemId } });
         const links = await this.prisma.problemIncidentLink.findMany({ where: { problemId: input.problemId } });
         const ids = links.map((l) => l.incidentId);
-        incidents = await this.prisma.incident.findMany({ where: { id: { in: ids } } });
+        incidents = await this.prisma.incident.findMany({ where: { id: { in: ids }, ...scope } });
       } else if (input.incidentIds?.length) {
-        incidents = await this.prisma.incident.findMany({ where: { id: { in: input.incidentIds } } });
+        incidents = await this.prisma.incident.findMany({ where: { id: { in: input.incidentIds }, ...scope } });
       }
       if (!incidents.length) {
         incidents = await this.prisma.incident.findMany({
-          where: { deletedAt: null, ...(input.category ? { category: input.category } : {}) },
+          where: { ...scope, ...(input.category ? { category: input.category } : {}) },
           orderBy: { createdAt: 'desc' }, take: 25,
         });
       }
@@ -284,13 +294,13 @@ export class AiService {
         },
         provider: llm.provider, model: llm.model,
       };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 4. KNOWLEDGE ASSISTANT (RAG CHAT)
   // ---------------------------------------------------------------------------
-  async knowledgeChat(input: { message: string; history?: { role: string; content: string }[] }, userId?: string) {
+  async knowledgeChat(input: { message: string; history?: { role: string; content: string }[] }, user?: AuthUser) {
     return this.track('KNOWLEDGE_CHAT', input, async () => {
       const docs = await this.retrieveArticles(input.message, 4);
       const context = docs.map((d, i) => `[${i + 1}] ${d.title}\n${d.content.slice(0, 1200)}`).join('\n\n');
@@ -305,16 +315,16 @@ export class AiService {
         result: { answer: llm.text || local, citations: this.toCitations(docs) },
         provider: llm.provider, model: llm.model,
       };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 5. RESPONSE DRAFTING
   // ---------------------------------------------------------------------------
-  async draftReply(input: { incidentId: string; tone?: string }, userId?: string) {
+  async draftReply(input: { incidentId: string; tone?: string }, user?: AuthUser) {
     return this.track('DRAFT_REPLY', input, async () => {
-      const inc = await this.prisma.incident.findUnique({ where: { id: input.incidentId } });
-      if (!inc) throw new Error('Incident not found');
+      if (!user) throw new ForbiddenException('Authentication required');
+      const inc = await this.access.loadViewable(input.incidentId, user);
       const requester = await this.prisma.user.findUnique({ where: { id: inc.requesterId } });
       const name = requester?.firstName || 'there';
       const localBody = [
@@ -335,22 +345,27 @@ export class AiService {
         result: { subject: `Re: ${inc.title} [${inc.number}]`, body: llm.text || localBody },
         provider: llm.provider, model: llm.model,
       };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 6. DUPLICATE DETECTION
   // ---------------------------------------------------------------------------
-  async detectDuplicates(input: { incidentId?: string; title?: string; description?: string }, userId?: string) {
+  async detectDuplicates(input: { incidentId?: string; title?: string; description?: string }, user?: AuthUser) {
     return this.track('DUPLICATE_DETECTION', input, async () => {
       let self: any = null;
       let text = `${input.title ?? ''} ${input.description ?? ''}`;
       if (input.incidentId) {
-        self = await this.prisma.incident.findUnique({ where: { id: input.incidentId } });
-        if (self) text = `${self.title} ${self.description ?? ''}`;
+        if (!user) throw new ForbiddenException('Authentication required');
+        self = await this.access.loadViewable(input.incidentId, user);
+        text = `${self.title} ${self.description ?? ''}`;
       }
       const candidates = await this.prisma.incident.findMany({
-        where: { deletedAt: null, status: { not: 'CLOSED' }, ...(input.incidentId ? { id: { not: input.incidentId } } : {}) },
+        where: {
+          ...(user ? await this.access.scopeWhere(user) : { deletedAt: null }),
+          status: { not: 'CLOSED' },
+          ...(input.incidentId ? { id: { not: input.incidentId } } : {}),
+        },
         orderBy: { createdAt: 'desc' }, take: 200,
       });
       const duplicates = candidates
@@ -368,20 +383,22 @@ export class AiService {
 
       if (input.incidentId && duplicates.length) {
         await this.prisma.aiSuggestion.create({
-          data: { incidentId: input.incidentId, feature: 'DUPLICATE_DETECTION', suggestion: JSON.stringify(duplicates), confidence: duplicates[0]?.similarity ?? null, createdById: userId ?? null },
+          data: { incidentId: input.incidentId, feature: 'DUPLICATE_DETECTION', suggestion: JSON.stringify(duplicates), confidence: duplicates[0]?.similarity ?? null, createdById: user?.id ?? null },
         }).catch(() => undefined);
       }
       return { result: { duplicates }, provider: 'local' };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 7. OPERATIONAL INSIGHTS
   // ---------------------------------------------------------------------------
-  async insights(_input: Record<string, never>, userId?: string) {
+  async insights(_input: Record<string, never>, user?: AuthUser) {
     return this.track('INSIGHTS', {}, async () => {
       const since = new Date(Date.now() - 90 * 24 * 3600 * 1000);
-      const incidents = await this.prisma.incident.findMany({ where: { createdAt: { gte: since } } });
+      const incidents = await this.prisma.incident.findMany({
+        where: { createdAt: { gte: since }, ...(user ? await this.access.scopeWhere(user) : {}) },
+      });
       const total = incidents.length;
       const open = incidents.filter((i) => !['RESOLVED', 'CLOSED'].includes(i.status)).length;
       const breached = incidents.filter((i) => i.slaBreached).length;
@@ -431,7 +448,7 @@ export class AiService {
         },
         provider: llm.provider, model: llm.model,
       };
-    }, userId);
+    }, user?.id);
   }
 
   private countBy<T>(arr: T[], key: (item: T) => string): Record<string, number> {
@@ -446,14 +463,15 @@ export class AiService {
   // ---------------------------------------------------------------------------
   // 8. KNOWLEDGE ARTICLE GENERATION
   // ---------------------------------------------------------------------------
-  async generateKb(input: { incidentId?: string; topic?: string }, userId?: string) {
+  async generateKb(input: { incidentId?: string; topic?: string }, user?: AuthUser) {
     return this.track('KB_GENERATION', input, async () => {
       let title = input.topic ?? 'Knowledge article';
       let context = input.topic ?? '';
       let category: string | null = null;
       if (input.incidentId) {
-        const inc = await this.prisma.incident.findUnique({ where: { id: input.incidentId } });
-        if (inc) {
+        if (!user) throw new ForbiddenException('Authentication required');
+        const inc = await this.access.loadViewable(input.incidentId, user);
+        {
           title = input.topic ?? inc.title;
           context = `${inc.title}\n${inc.description ?? ''}\nResolution: ${inc.resolutionSummary ?? ''}`;
           category = inc.category;
@@ -465,19 +483,23 @@ export class AiService {
         context || title,
       );
       return { result: { title, content: llm.text || local, category }, provider: llm.provider, model: llm.model };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------
   // 9. SERVICE DESK COPILOT
   // ---------------------------------------------------------------------------
-  async copilot(input: { message: string; history?: { role: string; content: string }[] }, userId?: string) {
+  async copilot(input: { message: string; history?: { role: string; content: string }[] }, user?: AuthUser) {
     return this.track('COPILOT', input, async () => {
+      const openStatus = { in: ['NEW', 'TRIAGED', 'IN_PROGRESS', 'PENDING', 'REOPENED'] };
+      const scope = user ? await this.access.scopeWhere(user) : { deletedAt: null };
       const [articles, similar, openCount, myOpen] = await Promise.all([
         this.retrieveArticles(input.message, 3),
-        this.retrieveIncidents(input.message, 3),
-        this.prisma.incident.count({ where: { status: { in: ['NEW', 'TRIAGED', 'IN_PROGRESS', 'PENDING', 'REOPENED'] }, deletedAt: null } }),
-        userId ? this.prisma.incident.count({ where: { assigneeId: userId, status: { in: ['NEW', 'TRIAGED', 'IN_PROGRESS', 'PENDING', 'REOPENED'] } } }) : Promise.resolve(0),
+        this.retrieveIncidents(input.message, 3, undefined, user),
+        this.prisma.incident.count({ where: { ...scope, status: openStatus } }),
+        user?.id
+          ? this.prisma.incident.count({ where: { assigneeId: user.id, status: openStatus, deletedAt: null } })
+          : Promise.resolve(0),
       ]);
 
       const stats = `Live service desk stats: ${openCount} open incidents; ${myOpen} assigned to the current user.`;
@@ -501,7 +523,7 @@ export class AiService {
         result: { reply: llm.text || local, citations: this.toCitations(articles), suggestedActions },
         provider: llm.provider, model: llm.model,
       };
-    }, userId);
+    }, user?.id);
   }
 
   // ---------------------------------------------------------------------------

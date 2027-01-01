@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Pencil, Plus, Trash2, Database, RefreshCw } from 'lucide-react';
+import { Permissions } from '@resolveiq/shared';
 import { api, errorMessage, getPage } from '@/lib/api';
 import { useAuth } from '@/store/auth';
+import { canWriteResource } from '@/lib/permissions';
 import { cn, formatDate, formatDateTime, fullName } from '@/lib/utils';
 import { Button, ConfirmDialog, EmptyState, Field, Input, Modal, PageLoader, Pagination, Select, StatusBadge, PriorityBadge, Switch, Textarea } from '@/components/ui';
 import { toast } from '@/components/Toast';
@@ -43,7 +45,10 @@ export default function ResourcePage({ resourceKey, embedded = false, config: co
   const config = configProp ?? getResourceConfig(resourceKey);
   const qc = useQueryClient();
   const user = useAuth((s) => s.user);
+  const has = useAuth((s) => s.has);
   const isStaff = ['AGENT', 'TEAM_LEAD', 'MANAGER', 'ADMIN', 'SUPER_ADMIN'].includes(user?.role ?? '');
+  const canWrite = !config.readOnly && canWriteResource(resourceKey, has, isStaff);
+  const canExport = has(Permissions.REPORTS_READ);
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -190,17 +195,17 @@ export default function ResourcePage({ resourceKey, embedded = false, config: co
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} /> Refresh</Button>
-            {isStaff && <Button variant="outline" size="sm" onClick={exportCsv}><Download className="h-4 w-4" /> Export</Button>}
-            {!config.readOnly && (
+            {canExport && <Button variant="outline" size="sm" onClick={exportCsv}><Download className="h-4 w-4" /> Export</Button>}
+            {canWrite && (
               <Button size="sm" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New {config.singular}</Button>
             )}
           </div>
         </div>
       )}
 
-      {embedded && !config.readOnly && (
+      {embedded && canWrite && (
         <div className="mb-3 flex justify-end gap-2">
-          {isStaff && <Button variant="outline" size="sm" onClick={exportCsv}><Download className="h-4 w-4" /> Export</Button>}
+          {canExport && <Button variant="outline" size="sm" onClick={exportCsv}><Download className="h-4 w-4" /> Export</Button>}
           <Button size="sm" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> New</Button>
         </div>
       )}
@@ -239,21 +244,21 @@ export default function ResourcePage({ resourceKey, embedded = false, config: co
           <EmptyState icon={<Database className="h-6 w-6" />} title="Could not load records" description={errorMessage(error)} action={<Button variant="outline" size="sm" onClick={() => refetch()}>Retry</Button>} />
         ) : rows.length === 0 ? (
           <EmptyState icon={<Database className="h-6 w-6" />} title={`No ${config.title.toLowerCase()} yet`} description={config.readOnly ? 'Events will appear here as the system runs.' : 'Create the first record to get started.'}
-            action={!config.readOnly ? <Button size="sm" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Create</Button> : undefined} />
+            action={canWrite ? <Button size="sm" onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> Create</Button> : undefined} />
         ) : (
           <div className="table-wrap" role="region" aria-label={`${config.title} table`} tabIndex={0}>
             <table className="data-table">
               <thead>
                 <tr>
                   {columns.map((c) => <th key={c}>{c.replace(/([A-Z])/g, ' $1').replace(/^./, (x) => x.toUpperCase())}</th>)}
-                  {!config.readOnly && <th className="w-[90px] text-right">Actions</th>}
+                  {canWrite && <th className="w-[90px] text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody>
                 {rows.map((row) => (
                   <tr key={row.id}>
                     {columns.map((c) => <td key={c}>{renderCell(c, row)}</td>)}
-                    {!config.readOnly && (
+                    {canWrite && (
                       <td>
                         <div className="flex items-center justify-end gap-1">
                           <button aria-label={`Edit ${config.singular}`} onClick={() => setEditing(row)} className="rounded-lg p-1.5 text-muted-foreground transition hover:bg-primary/10 hover:text-primary" title="Edit">

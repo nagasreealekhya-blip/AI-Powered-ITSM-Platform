@@ -4,6 +4,7 @@ import {
   Tags, Users, Webhook, Workflow, BookOpen, AlertTriangle, Building2, Timer,
   BellRing, MessagesSquare, Link2, History, Cpu, Lightbulb, Eye, LayoutDashboard,
 } from 'lucide-react';
+import { Permissions, type Permission } from '@resolveiq/shared';
 
 export type FieldType = 'text' | 'textarea' | 'number' | 'select' | 'date' | 'datetime' | 'boolean' | 'json';
 
@@ -442,38 +443,50 @@ export function getResourceConfig(key: string): ResourceConfig {
 }
 
 // ---- Navigation -------------------------------------------------------------
-export interface NavItem { to: string; label: string; icon: any; match?: string[]; badge?: string }
+export interface NavItem { to: string; label: string; icon: any; match?: string[]; badge?: string; perm?: Permission; anyPerm?: Permission[] }
 export interface NavGroup { label: string; items: NavItem[] }
+
+/** Any one of these permissions unlocks the Administration area. */
+export const ADMIN_NAV_PERMS: Permission[] = [
+  Permissions.USER_MANAGE,
+  Permissions.TEAM_MANAGE,
+  Permissions.WORKFLOW_MANAGE,
+  Permissions.CATALOG_MANAGE,
+  Permissions.WEBHOOK_MANAGE,
+  Permissions.AI_MANAGE,
+  Permissions.AUDIT_READ,
+  Permissions.SETTINGS_MANAGE,
+];
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Overview',
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-      { to: '/incidents', label: 'Incidents', icon: AlertTriangle },
+      { to: '/incidents', label: 'Incidents', icon: AlertTriangle, perm: Permissions.INCIDENT_READ },
       { to: '/catalog', label: 'Service Catalog', icon: AppWindow },
-      { to: '/requests', label: 'Requests', icon: ListChecks },
+      { to: '/requests', label: 'Requests', icon: ListChecks, perm: Permissions.REQUEST_READ },
     ],
   },
   {
     label: 'ITSM Processes',
     items: [
-      { to: '/problems', label: 'Problems', icon: Lightbulb },
-      { to: '/changes', label: 'Changes', icon: GitBranch },
-      { to: '/knowledge', label: 'Knowledge Base', icon: BookOpen },
-      { to: '/cmdb', label: 'CMDB & Assets', icon: Network },
-      { to: '/sla', label: 'SLA & Escalations', icon: Timer },
+      { to: '/problems', label: 'Problems', icon: Lightbulb, perm: Permissions.PROBLEM_READ },
+      { to: '/changes', label: 'Changes', icon: GitBranch, perm: Permissions.CHANGE_READ },
+      { to: '/knowledge', label: 'Knowledge Base', icon: BookOpen, perm: Permissions.KB_READ },
+      { to: '/cmdb', label: 'CMDB & Assets', icon: Network, perm: Permissions.CMDB_READ },
+      { to: '/sla', label: 'SLA & Escalations', icon: Timer, perm: Permissions.SLA_READ },
     ],
   },
   {
     label: 'Insights',
-    items: [{ to: '/reports', label: 'Reports & Analytics', icon: FileBarChart }],
+    items: [{ to: '/reports', label: 'Reports & Analytics', icon: FileBarChart, perm: Permissions.REPORTS_READ }],
   },
   {
     label: 'System',
     items: [
-      { to: '/notifications', label: 'Notifications', icon: BellRing },
-      { to: '/admin', label: 'Administration', icon: ShieldCheck },
+      { to: '/notifications', label: 'Notifications', icon: BellRing, perm: Permissions.NOTIFICATION_READ },
+      { to: '/admin', label: 'Administration', icon: ShieldCheck, anyPerm: ADMIN_NAV_PERMS },
     ],
   },
 ];

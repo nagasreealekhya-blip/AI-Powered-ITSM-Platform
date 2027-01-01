@@ -17,12 +17,18 @@ ResolveIQ implements defense-in-depth appropriate for an internal/enterprise ITS
 ## Authorization (RBAC)
 
 - Six roles: `END_USER`, `AGENT`, `TEAM_LEAD`, `MANAGER`, `ADMIN`, `SUPER_ADMIN`.
-- ~40 fine-grained permissions in `packages/shared/permissions.ts`, shared by API guards and the React UI.
+- ~40 fine-grained permissions in `packages/shared/permissions.ts`, shared by API guards **and** the React UI:
+  the sidebar, route guards (`RequirePerm`), Admin tabs and generic CRUD buttons all filter on the same map.
 - Global `JwtAuthGuard` (honors `@Public()`) then `PermissionsGuard` (enforces `@RequirePermissions` / `@Roles`).
 - **Row-level scoping**: end users only see incidents they requested, are assigned to, or watch; the generic
-  resource engine applies `ownerField` scoping and always applies tenant filtering.
-- Administrative resources (audit, settings, webhooks, AI governance, user management) require elevated permissions;
-  the E2E suite verifies an end user receives **403** for audit logs.
+  resource engine applies `ownerField` scoping and tenant filtering. The same incident scope is enforced inside
+  the **AI endpoints** (triage-adjacent lookups, draft, RCA, duplicates, copilot, insights) and the
+  **analytics dashboard**, so AI/analytics cannot be used as a side channel around `/incidents` authorization.
+- Generic resources apply least-privilege read permissions, `visibilityField` filtering (internal request
+  comments), `publicWhere` filtering (drafts hidden from end users), and role-aware `selfWritable` field
+  whitelists (requesters cannot self-approve requests or change status/assignee).
+- Administrative resources (audit, settings, webhooks, approvals, AI governance, user management) require elevated permissions;
+  the smoke suite verifies an end user receives **403** for audit logs, approvals and approval actions.
 
 ## Multi-tenancy
 
@@ -42,8 +48,13 @@ ResolveIQ implements defense-in-depth appropriate for an internal/enterprise ITS
 ## HTTP security
 
 - CORS allow-list from `CORS_ORIGINS` (never `*` with credentials in production).
-- Recommended: add Helmet (`helmet()`) for security headers and `@nestjs/throttler` for rate limiting,
-  especially on `/auth/*` (tracked in `KNOWN_LIMITATIONS.md` as a hardening task).
+- **Helmet** security headers are applied globally and **`@nestjs/throttler`** enforces a global per-IP limit
+  (default 300 req/min), with a stricter **12 req/min** policy on login/register/refresh.
+- **Production secret guard**: the API refuses to boot with the built-in development JWT secrets when
+  `NODE_ENV=production` unless `ALLOW_INSECURE_DEFAULTS=true` (set only for the bundled Compose demo).
+- **CSV injection hardening**: exported cells beginning with `= + - @` (or tab/CR) are neutralized.
+- **Webhook signing**: outbound webhooks carry `X-ResolveIQ-Signature: sha256=<HMAC-SHA256(secret, body)>`;
+  failed deliveries are recorded and retried with exponential backoff.
 - Centralized exception filter avoids leaking stack traces in production responses (full stacks are logged server-side).
 - Request correlation IDs (`x-request-id`) on every response and audit record.
 
@@ -55,9 +66,12 @@ ResolveIQ implements defense-in-depth appropriate for an internal/enterprise ITS
 
 ## Audit & compliance
 
-- `AuditLog` records create/update/delete, login, transition, approval and AI-generation actions with actor,
-  resource, IP, user agent and request id.
-- Incident `IncidentHistory` provides ticket-level field audit; `OutboxEvent`/`WebhookDelivery` provide integration traceability.
+- `AuditLog` records resource create/update/delete, incident transitions, request submissions, approval
+  decisions, fulfilment, workflow-rule executions and attachment uploads with actor, resource, IP, user agent
+  and request id. Logins are recorded separately in `LoginHistory` (success/failure, IP, user agent), and every
+  AI call is recorded in `AiInteraction` (feature, provider, latency, success/error).
+- Incident `IncidentHistory` provides ticket-level field audit (including automated `WORKFLOW` changes);
+  `OutboxEvent`/`WebhookDelivery` provide integration traceability.
 - Data deletion is soft-delete for core aggregates; define a retention/archival policy for audit, outbox and breach tables.
 
 ## Responsible disclosure

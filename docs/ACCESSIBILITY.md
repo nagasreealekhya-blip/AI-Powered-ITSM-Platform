@@ -1,7 +1,7 @@
 # Accessibility Report (WCAG 2.1 A/AA)
 
-**Generated:** 2026-12-31T17:12:11.992Z
-**Target:** http://localhost:5173
+**Generated:** 2027-01-01T08:41:10.574Z
+**Target:** http://localhost:4173
 **Tool:** [axe-core](https://github.com/dequelabs/axe-core) via `@axe-core/playwright`
 **Pages scanned:** 11 (authenticated as administrator, 1440×900)
 

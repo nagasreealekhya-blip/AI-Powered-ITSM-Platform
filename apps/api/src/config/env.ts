@@ -34,13 +34,34 @@ const schema = z.object({
   // Rate limiting (milliseconds window + max requests per IP per window).
   THROTTLE_TTL: z.coerce.number().default(60_000),
   THROTTLE_LIMIT: z.coerce.number().default(300),
+
+  // Explicit opt-in for the bundled docker-compose demo, which ships local
+  // default secrets. Real production deployments must set strong secrets.
+  ALLOW_INSECURE_DEFAULTS: z.enum(['true', 'false']).default('false'),
 });
+
+const DEV_ACCESS_SECRET = 'resolveiq-dev-access-secret-change-me-0123456789';
+const DEV_REFRESH_SECRET = 'resolveiq-dev-refresh-secret-change-me-0123456789';
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
   // eslint-disable-next-line no-console
   console.error('❌ Invalid environment configuration:', parsed.error.flatten().fieldErrors);
   throw new Error('Invalid environment configuration');
+}
+
+if (
+  parsed.data.NODE_ENV === 'production' &&
+  parsed.data.ALLOW_INSECURE_DEFAULTS !== 'true' &&
+  (parsed.data.JWT_ACCESS_SECRET === DEV_ACCESS_SECRET ||
+    parsed.data.JWT_REFRESH_SECRET === DEV_REFRESH_SECRET ||
+    parsed.data.JWT_ACCESS_SECRET.length < 16 ||
+    parsed.data.JWT_REFRESH_SECRET.length < 16)
+) {
+  throw new Error(
+    'Insecure JWT secrets in production. Set strong JWT_ACCESS_SECRET/JWT_REFRESH_SECRET ' +
+      '(or set ALLOW_INSECURE_DEFAULTS=true only for an isolated demo).',
+  );
 }
 
 export const env = parsed.data;

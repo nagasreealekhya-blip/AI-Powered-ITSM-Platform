@@ -2,7 +2,7 @@
 
 The project uses layered testing: fast API smoke/E2E checks, Jest/Vitest unit tests, Playwright for browser E2E, axe-core for WCAG 2.1 A/AA accessibility scans, and a zero-dependency load harness for performance baselines.
 
-## 1. API smoke suite (24 checks, currently passing)
+## 1. API smoke suite (44 checks, currently passing)
 
 With the API running on `:3001` and the database seeded:
 
@@ -18,7 +18,12 @@ It verifies:
 - incident list/detail, create → `NEW`, transition → `IN_PROGRESS`, illegal jump → 400, internal comment
 - AI triage, duplicates, RAG knowledge chat, insights, copilot
 - generic resources (assets, articles, problems, webhooks)
-- **end-user row scoping** (only own incidents) and **403** on audit logs
+- **end-user row scoping** (only own incidents) and **403** on audit logs/approvals
+- **AI BOLA**: end users cannot use AI actions on incidents they cannot view; scoped dashboard counts
+- **user-edit regression**: password-less PATCH keeps the existing password
+- **workflow engine**: seeded Network rule auto-assigns team and priority
+- **request lifecycle**: create → submit → lead approve → agent fulfil → comment, with 403 for end-user approval
+- **knowledge versioning**, **saved-report execution**, and the **manual SLA scan**
 
 ## 2. Unit tests (Jest + ts-jest)
 
@@ -29,13 +34,16 @@ npm run test:cov -w @resolveiq/api
 
 The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 
-**Current unit coverage — 15 API tests / 4 suites + 3 web tests, all passing:**
+**Current unit coverage — 24 API tests / 6 suites + 7 web tests / 2 files, all passing:**
 
 - `src/sla/sla-time.spec.ts` — raw + business-hours/weekend SLA math.
 - `src/ai/local.engine.spec.ts` — classification, severity/priority, cosine/Jaccard similarity, runbooks.
 - `src/common/pagination.spec.ts` — pagination clamping, search/sort parsing, metadata, filter cleanup.
 - `src/domain.spec.ts` — shared priority matrix, incident state graph, RBAC boundaries.
+- `src/workflow/workflow.engine.spec.ts` — condition operators, AND matching, JSON-array parsing.
+- `src/outbox/webhook.security.spec.ts` — HMAC signing and signature verification.
 - `apps/web/src/lib/utils.test.ts` (Vitest) — class merging, tone maps, initials.
+- `apps/web/src/lib/permissions.test.ts` (Vitest) — permission-aware nav filtering and OR permissions.
 
 Add further `*.spec.ts` next to services; mock `PrismaService`, `NotificationsService` and providers.
 Next priority targets: the resource registry/query builder and the incident service workflow.
@@ -114,7 +122,7 @@ from a single development machine — use them for relative regressions, not pro
 `.github/workflows/ci.yml` runs on every push to `main`/`master` and on every pull request, with two jobs:
 
 1. **API — build, unit & smoke:** `npm ci` → build `@resolveiq/shared` → Prisma generate → build API →
-   Jest unit tests → `prisma db push` + seed (SQLite) → start API → 24 smoke checks. The API log is
+   Jest unit tests → `prisma db push` + seed (SQLite) → start API → 44 smoke checks. The API log is
    uploaded as an artifact when a step fails.
 2. **Web — build, unit & E2E:** `npm ci` → Prisma generate → build all workspaces → web `tsc --noEmit`
    + Vitest → SQLite push + seed → install Chromium → start API and `vite preview` on :4173 →
