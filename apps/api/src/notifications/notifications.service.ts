@@ -1,7 +1,17 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { NotificationsGateway } from './notifications.gateway';
+import { EmailService } from './email.service';
 import { buildMeta, parsePagination, type PageQuery } from '../common/pagination';
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export interface CreateNotificationInput {
   userId: string;
@@ -21,6 +31,7 @@ export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: NotificationsGateway,
+    private readonly email: EmailService,
   ) {}
 
   /** Persist + push a notification. Never throws into the caller's flow. */
@@ -44,11 +55,42 @@ export class NotificationsService {
       this.gateway.emitToUser(input.userId, 'notification:unread', {
         count: await this.unreadCount(input.userId),
       });
+      // Email delivery is best-effort and never blocks the caller's request.
+      if (this.email.isEnabled()) {
+        void this.deliverEmail(input, notification.title, notification.body, notification.link).catch(
+          (err) => this.logger.warn(`Email delivery failed: ${(err as Error).message}`),
+        );
+      }
       return notification;
     } catch (err) {
       this.logger.warn(`Failed to create notification: ${(err as Error).message}`);
       return null;
     }
+  }
+
+  private async deliverEmail(
+    input: CreateNotificationInput,
+    title: string,
+    body: string,
+    link: string | null,
+  ): Promise<void> {
+    const [user, preferences] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: input.userId },
+        select: { email: true, status: true, deletedAt: true },
+      }),
+      this.prisma.notificationPreference.findUnique({ where: { userId: input.userId } }),
+    ]);
+    if (!user?.email || user.deletedAt || user.status !== 'ACTIVE') return;
+    // Preferences default to email enabled when no row exists yet.
+    if (preferences && preferences.emailEnabled === false) return;
+
+    const text = link ? `${body}\n\nOpen in ResolveIQ: ${link}` : body;
+    const html = [
+      `<p>${escapeHtml(body).replace(/\n/g, '<br />')}</p>`,
+      link ? `<p><a href="${escapeHtml(link)}">Open in ResolveIQ</a></p>` : '',
+    ].join('');
+    await this.email.sendEmail({ to: user.email, subject: `[ResolveIQ] ${title}`, text, html });
   }
 
   async listForUser(userId: string, query: PageQuery) {

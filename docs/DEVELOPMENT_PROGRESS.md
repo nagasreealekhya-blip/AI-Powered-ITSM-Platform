@@ -93,12 +93,21 @@ A second pass closed the audit findings and turned the remaining "CRUD shell" mo
 - **Final verification (Pass 3)**: **42/42 API Jest (10 suites)**, **7/7 Vitest**, **51/51 smoke**,
   **10/10 Playwright**, 11-page axe scan **0 violations**.
 
+### Pass 4 — SMTP email delivery
+
+- Added `notifications/email.service.ts`: nodemailer transport driven by `SMTP_*` / `EMAIL_FROM` /
+  `EMAIL_NOTIFICATIONS_ENABLED`, with a safe in-memory JSON transport fallback when `SMTP_HOST` is unset.
+- `NotificationsService.create()` now sends a best-effort email alongside the in-app + Socket.IO notification,
+  honoring the user's `emailEnabled` preference and skipping inactive/deleted accounts.
+- Added 3 Jest tests for the email service (success, missing recipient, transport failure).
+- **Verification (Pass 4)**: **45/45 API Jest (11 suites)**, 7/7 Vitest, web + API TypeScript builds clean.
+
 ## Suggested next sprint
 
 - Expand Jest service-level coverage (resource query builder, incident orchestration) toward the 70% target.
 - Add a PostgreSQL-specific migration history for production Postgres (the committed baseline is SQLite).
 - Add PostgreSQL RLS policies and a pgvector-backed semantic retrieval upgrade for the RAG assistant.
-- Wire SMTP email and S3/MinIO attachments behind environment configuration; move SLA scan and outbox relay into BullMQ workers.
+- Wire S3/MinIO attachment storage behind environment configuration; encrypt MFA secrets at rest; move SLA scan, email delivery and outbox relay into BullMQ workers.
 - Re-run the load harness against a PostgreSQL/Redis staging deployment and add a distributed k6/Artillery scenario if needed; publish Docker images and deploy the Compose stack to a VPS.
 - Harden MFA with encrypted-at-rest secrets, recovery codes and optional WebAuthn.
 - Extend the axe-core gate to the remaining routes at mobile width and add keyboard-only interaction tests.

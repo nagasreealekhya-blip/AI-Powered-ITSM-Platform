@@ -30,6 +30,14 @@ const schema = z.object({
   MAX_ATTACHMENT_SIZE_MB: z.coerce.number().default(25),
   UPLOAD_DIR: z.string().default('uploads'),
   EMAIL_FROM: z.string().default('ResolveIQ <no-reply@resolveiq.local>'),
+  // When no SMTP host is set, mail uses nodemailer's in-memory JSON transport
+  // (safe local/dev/test fallback — nothing leaves the machine).
+  EMAIL_NOTIFICATIONS_ENABLED: z.enum(['true', 'false']).default('true'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_SECURE: z.enum(['true', 'false']).default('false'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
 
   // Rate limiting (milliseconds window + max requests per IP per window).
   THROTTLE_TTL: z.coerce.number().default(60_000),

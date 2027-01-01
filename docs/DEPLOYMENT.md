@@ -60,7 +60,9 @@ Build the web app (`npm run build -w @resolveiq/web`) and point Nginx root at `a
 - `CORS_ORIGINS` → exact frontend origin(s), never `*`.
 - Put secrets in a manager (Vault / Key Vault / Secrets Manager), not `.env` in the image.
 - Set `AI_PROVIDER` and keys; the local engine remains the fallback.
-- Configure SMTP (`SMTP_*`) and object storage (S3/MinIO) when enabling email and durable attachments.
+- Configure SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`,
+  `EMAIL_NOTIFICATIONS_ENABLED`) for real email delivery; without `SMTP_HOST` mail uses a safe in-memory JSON
+  transport. Object storage (S3/MinIO) is still future work for durable attachments.
 
 ## 4. PostgreSQL migration path
 

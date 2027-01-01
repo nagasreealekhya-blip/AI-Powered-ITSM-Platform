@@ -72,7 +72,9 @@ Rules are ordered by `priority` and evaluated on create/update. Keep rules idemp
 
 - **Notification templates** (`notification-templates`) define channel-specific subject/body text by key.
 - User preferences are managed by users in Profile; defaults are created automatically.
-- The in-app + realtime channels are built in; email delivery requires SMTP environment variables.
+- The in-app + realtime channels are built in. Email delivery uses nodemailer: set `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_SECURE`, `SMTP_USER`/`SMTP_PASS` and `EMAIL_FROM` (with `EMAIL_NOTIFICATIONS_ENABLED=true`). Without
+  `SMTP_HOST`, mail is routed to an in-memory JSON transport so nothing leaves the machine.
 
 ## 7. Webhooks & integration
 

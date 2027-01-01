@@ -35,7 +35,7 @@ npm run test:cov -w @resolveiq/api
 
 The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 
-**Current unit coverage — 42 API tests / 10 suites + 7 web tests / 2 files, all passing:**
+**Current unit coverage — 45 API tests / 11 suites + 7 web tests / 2 files, all passing:**
 
 - `src/sla/sla-time.spec.ts` — raw + business-hours/weekend SLA math.
 - `src/ai/local.engine.spec.ts` — classification, severity/priority, cosine/Jaccard similarity, runbooks.
@@ -47,6 +47,7 @@ The Jest config lives in `apps/api/package.json`. Specs sit next to the code.
 - `src/requests/requests.service.spec.ts` — submit/approve/reject/fulfil/comment authorization and transitions.
 - `src/resources/resources.service.spec.ts` — permission matrix and self-service field/owner enforcement.
 - `src/auth/totp.spec.ts` — base32 round-trip, TOTP generation/verification and provisioning URI.
+- `src/notifications/email.service.spec.ts` — nodemailer send success, missing recipient and transport failure handling.
 - `apps/web/src/lib/utils.test.ts` (Vitest) — class merging, tone maps, initials.
 - `apps/web/src/lib/permissions.test.ts` (Vitest) — permission-aware nav filtering and OR permissions.
 

@@ -30,8 +30,9 @@ The following audit findings were **closed** in the hardening/feature pass:
 3. **Redis/BullMQ** — Redis is included in Compose and the app is ready for it, but background work
    (SLA scan, outbox relay) currently runs as in-process timers so the app works with zero external services.
    Move these to BullMQ workers for horizontal scaling.
-4. **Email & object storage** — notification records and templates exist; actual SMTP sending and S3/MinIO
-   attachment storage are behind environment configuration and not fully wired. Attachments use local disk.
+4. **Email & object storage** — SMTP email delivery via nodemailer is wired behind `SMTP_*` /
+   `EMAIL_NOTIFICATIONS_ENABLED` (with an in-memory JSON transport fallback when no host is set) and respects
+   per-user `emailEnabled` preferences. S3/MinIO attachment storage is not wired; attachments use local disk.
 5. **Rate-limit tuning** — `helmet()` security headers, a global `@nestjs/throttler` limit
    (300 req/min/IP, with `trust proxy` enabled) and a stricter 12 req/min policy on `/auth/*` are active.
    Add Redis-backed **distributed** limits when running multiple API instances (current limits are per-process).
